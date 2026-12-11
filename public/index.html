@@ -131,6 +131,8 @@ p{margin:.35em 0}
 a{color:var(--gold2)}
 button{font:inherit; cursor:pointer}
 :focus-visible{outline:2px solid var(--gold2); outline-offset:2px}
+.sr-only{position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
+.map-frame canvas:focus-visible{outline:3px solid var(--gold2); outline-offset:-3px}
 ::selection{background:var(--gold); color:var(--ink)}
 
 /* ---------- ornamen bersama ---------- */
@@ -1127,10 +1129,58 @@ html[data-lang="zh"] body{line-height:1.65}
 .hero .lang-row{margin:2px auto 14px;max-width:520px}
 .panel .lang-row{justify-content:flex-start}
 
+/* hitungan kerajaan: dua angka besar yang tidak bisa tertukar sumbernya */
+.kingdom-totals{margin:14px 0 12px;padding:14px;border:1.5px solid #8a6d2f;border-radius:7px;
+  background:linear-gradient(165deg,rgba(255,248,228,.9),rgba(232,211,168,.68));
+  box-shadow:inset 0 0 0 4px rgba(201,162,75,.13),0 4px 12px rgba(70,48,16,.18)}
+.kingdom-totals h2{margin:0 0 10px;text-align:center;font-size:20px;color:#5e181d;letter-spacing:.05em}
+.kingdom-total-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kingdom-total{position:relative;min-width:0;padding:13px 12px 11px;text-align:center;
+  border:1px solid var(--line);border-radius:6px;
+  background:linear-gradient(180deg,rgba(255,251,238,.82),rgba(230,205,160,.42))}
+.kingdom-total.mine{box-shadow:inset 0 3px 0 var(--wine2)}
+.kingdom-total.global{box-shadow:inset 0 3px 0 #8a6d2f}
+.kingdom-total-icon{display:grid;place-items:center;width:34px;height:34px;margin:0 auto 4px;
+  border-radius:50%;color:#5c421c;border:1px solid #9a7a3e;
+  background:radial-gradient(circle at 35% 28%,#f7ecd0,#ddc28c 62%,#b9955c)}
+.kingdom-total-icon svg{width:19px;height:19px}
+.kingdom-total .v{font-family:var(--serif);font-size:38px;font-weight:700;line-height:1.05;
+  color:#3a270e;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kingdom-total .k{margin-top:3px;font-family:var(--serif);font-size:13px;font-weight:700;
+  line-height:1.35;color:#5e181d}
+.kingdom-total p{margin:5px 0 0;font-size:11.5px;line-height:1.45;color:var(--muted)}
+.kingdom-total-note{margin:9px 0 0;text-align:center;font-size:11.5px;line-height:1.45;color:var(--muted)}
+.board-stats.two{grid-template-columns:1fr 1fr}
+.hero .kingdom-totals{width:min(430px,100%);margin:4px 0 0;padding:12px 12px 10px;
+  border-color:rgba(201,162,75,.65);color:#e8d5ae;
+  background:linear-gradient(170deg,rgba(43,28,12,.94),rgba(17,11,5,.96));
+  box-shadow:var(--shadow),inset 0 0 0 4px rgba(201,162,75,.07)}
+.hero .kingdom-totals h2{margin-bottom:8px;font-size:16px;color:#f0d48a;letter-spacing:.1em;text-transform:uppercase}
+.hero .kingdom-total{padding:10px 8px 8px;border-color:rgba(201,162,75,.42);
+  background:linear-gradient(180deg,rgba(255,240,200,.1),rgba(201,162,75,.05))}
+.hero .kingdom-total-icon{width:29px;height:29px;margin-bottom:2px}
+.hero .kingdom-total-icon svg{width:16px;height:16px}
+.hero .kingdom-total .v{font-size:32px;color:#f0d48a}
+.hero .kingdom-total .k{font-size:12px;color:#f2dfb2}
+.hero .kingdom-total p,.hero .kingdom-total-note{font-size:10.5px;color:#cdb27e}
+.hero .kingdom-total-note{margin-top:7px}
+.hero-card{margin-top:14px}
+@media(max-width:560px){
+  .kingdom-totals{padding:12px 10px 10px}
+  .kingdom-total-grid{gap:8px}
+  .kingdom-total{padding:11px 7px 9px}
+  .kingdom-total .v{font-size:34px}
+  .kingdom-total .k{font-size:12px}
+  .kingdom-total p{font-size:10.5px}
+  .hero .kingdom-total .v{font-size:30px}
+}
+html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
+
 </style>
 </head>
 <body>
-<main id="app" aria-live="polite"></main>
+<main id="app"></main>
+<div id="sr-announce" class="sr-only" aria-live="polite"></div>
 <div id="toast-root" aria-live="assertive"></div>
 <div id="dialog-root"></div>
 <noscript><p style="padding:24px;font-family:Georgia,serif">CIVITAS: DYNASTIES membutuhkan JavaScript untuk menjalankan simulasi dinastinya.</p><p style="padding:0 24px 24px;font-family:Georgia,serif"><a href="https://corinthinteractive.my.id/">Corinth Interactive</a> — Khalid Talal Muhammad Zain Al-Ghunaim · <a href="https://parlementer.my.id/">Parlementer</a></p></noscript>
@@ -9659,6 +9709,9 @@ CivitasI18N.registerPatterns('en', [
    dan utang), " di bawah " = " under " (guru dan kerajaan). Tiga
    tabrakan arti yang tidak bisa netral ditangani pola di dasar berkas. */
 CivitasI18N.register('en', 'ui', {
+  "corinthinteractive@gmail.com": "corinthinteractive@gmail.com",
+  "Dukungan": "Support",
+  "Pertanyaan, laporan bug, atau masukan? Hubungi kami di ": "Questions, bug reports or feedback? Contact us at ",
   " kapal, ": " ships, ",
   " kapal; skor perang bergeser ": " ships; the war score shifted ",
   " kehilangan ": " lost ",
@@ -10870,7 +10923,8 @@ CivitasI18N.register('en', 'ui', {
   "Iman": "Faith",
   "keyakinan mayoritas tiap provinsi dan seberapa kuat ia memegang tanahnya": "each province's majority faith and how firmly it holds its land",
   "Mode peta": "Map mode",
-  "Peta dunia interaktif": "Interactive world map",
+  "Peta dunia interaktif. Tombol panah menggeser peta, tambah dan kurang memperbesar dan memperkecil, nol mengatur ulang, koma dan titik memilih provinsi, Enter membuka catatan provinsi.": "Interactive world map. Arrow keys pan the map, plus and minus zoom in and out, zero resets, comma and period choose a province, Enter opens its record.",
+  ", tanah merdeka": ", free land",
   "Kontrol peta": "Map controls",
   "Lompat ke wilayah kerajaanku": "Jump to my kingdom's territory",
   "Wilayahku": "My Lands",
@@ -11322,7 +11376,18 @@ CivitasI18N.register('en', 'ui', {
   "penyimpanan terblokir": "storage is blocked",
   "penyimpanan tidak menjawab": "storage is not responding",
   "penyimpanan tidak tersedia": "storage is unavailable",
-  "sudah diberikan — ": "granted — "
+  "sudah diberikan — ": "granted — ",
+  "Belum ada dinasti di perangkat ini.": "No dynasty on this device yet.",
+  "Butuh online untuk melihat total semua pemain.": "Go online to see the total for all players.",
+  "Dari pemain terdaftar yang sudah mengirim skor.": "From registered players who have submitted a score.",
+  "Data online terakhir; sambungkan internet untuk memperbarui.": "The latest online data; connect to the internet to update it.",
+  "Dinasti terakhirmu di perangkat ini.": "Your latest dynasty on this device.",
+  "Dinasti yang sedang kamu mainkan di perangkat ini.": "The dynasty you are playing on this device.",
+  "Kerajaan terbentuk oleh semua pemain": "Kingdoms formed by all players",
+  "Kerajaan yang kamu dirikan": "Kingdoms you founded",
+  "Kerajaan yang Sudah Berdiri": "Kingdoms Already Founded",
+  "Mengambil total online terbaru…": "Fetching the latest online total…",
+  "Tamu dan skor yang belum terkirim tidak masuk total online.": "Guests and scores not yet submitted are not included in the online total."
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -12395,6 +12460,9 @@ CivitasI18N.registerPatterns('zh', [
    CivitasI18N.registerPatterns() di dasar berkas ini (lihat src/i18n.js).
    Selesai bila test/i18n-coverage.js hijau. */
 CivitasI18N.register('zh', 'ui', {
+  "corinthinteractive@gmail.com": "corinthinteractive@gmail.com",
+  "Dukungan": "支持",
+  "Pertanyaan, laporan bug, atau masukan? Hubungi kami di ": "有疑问、漏洞报告或建议？请通过以下邮箱联系我们：",
   " kapal, ": "艘船，",
   " kapal; skor perang bergeser ": "艘船；战争分数变动",
   " kehilangan ": "损失了",
@@ -13609,7 +13677,8 @@ CivitasI18N.register('zh', 'ui', {
   "Peta adalah papan caturmu": "地图是你的棋盘",
   "Peta Adalah Papan Caturmu": "地图是你的棋盘",
   "Peta Dunia": "世界地图",
-  "Peta dunia interaktif": "互动世界地图",
+  "Peta dunia interaktif. Tombol panah menggeser peta, tambah dan kurang memperbesar dan memperkecil, nol mengatur ulang, koma dan titik memilih provinsi, Enter membuka catatan provinsi.": "互动世界地图。方向键移动地图，加号和减号放大缩小，零重置，逗号和句号选择省份，Enter 打开省份记录。",
+  ", tanah merdeka": "，自由土地",
   "Peta punya mode Politik, Tanah, Ekonomi, Pangan, Perang, dan Iman. Tombol kaca pembesar di bilah atas mencari provinsi, kerajaan, dan karakter — ketuk hasil untuk langsung membuka detail atau petanya.": "地图有政治、土地、经济、粮食、战争和信仰模式。顶栏放大镜按钮可搜索省份、王国和人物 —— 点击结果直接打开详情或地图。",
   "Peta — dunia & provinsi": "地图 —— 世界与省份",
   "Peter Paul Rubens": "Peter Paul Rubens",
@@ -14058,7 +14127,18 @@ CivitasI18N.register('zh', 'ui', {
   "penyimpanan terblokir": "存储被阻止",
   "penyimpanan tidak menjawab": "存储没有响应",
   "penyimpanan tidak tersedia": "存储不可用",
-  "sudah diberikan — ": "已发放——"
+  "sudah diberikan — ": "已发放——",
+  "Belum ada dinasti di perangkat ini.": "此设备上尚无王朝。",
+  "Butuh online untuk melihat total semua pemain.": "需要联网才能查看所有玩家的总数。",
+  "Dari pemain terdaftar yang sudah mengirim skor.": "来自已提交分数的注册玩家。",
+  "Data online terakhir; sambungkan internet untuk memperbarui.": "最近的在线数据；连接互联网即可更新。",
+  "Dinasti terakhirmu di perangkat ini.": "你在此设备上的最近一个王朝。",
+  "Dinasti yang sedang kamu mainkan di perangkat ini.": "你正在此设备上游玩的王朝。",
+  "Kerajaan terbentuk oleh semua pemain": "所有玩家建立的王国",
+  "Kerajaan yang kamu dirikan": "你建立的王国",
+  "Kerajaan yang Sudah Berdiri": "已经建立的王国",
+  "Mengambil total online terbaru…": "正在获取最新在线总数…",
+  "Tamu dan skor yang belum terkirim tidak masuk total online.": "访客和尚未提交的分数不计入在线总数。"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -17736,24 +17816,88 @@ function titleLabel(ch, title) {
     .replace(/Raja\/Ratu|Ratu\/Raja/g, ch.gender === 'f' ? 'Ratu' : 'Raja');
 }
 var dialogCleanup = null;
-function closeDialog() {
-  document.getElementById('dialog-root').innerHTML = '';
+var dialogReturnFocus = null;   /* elemen pembuka dialog, untuk fokus kembali */
+/* HUD/tab/dialog digambar ulang (innerHTML) — tanpa ini fokus keyboard
+   hancur ke <body> tiap 220 ms / tiap bulan / tiap fase singgasana.
+   Deskriptor fokus = id atau data-act(+data-v/id/type/choice), dipulihkan
+   ke elemen setara sesudah render. Input tidak direbut: ketikan pemain
+   tidak boleh diganggu render latar. */
+function focusDesc(el) {
+  if (!el || el === document.body || !el.getAttribute) return null;
+  if (/INPUT|SELECT|TEXTAREA/.test(el.tagName)) return null;
+  var d = {};
+  ['id', 'data-act', 'data-v', 'data-id', 'data-type', 'data-choice', 'data-pill']
+    .forEach(function (a) { var v = el.getAttribute(a); if (v != null) d[a] = v; });
+  return (d.id || d['data-act']) ? d : null;
+}
+function captureFocus(rootEl) {
+  var ae = document.activeElement;
+  if (!ae || (rootEl && !rootEl.contains(ae))) return null;
+  return focusDesc(ae);
+}
+function restoreFocus(desc, rootEl) {
+  if (!desc) return false;
+  var scope = rootEl || document;
+  var cands = desc.id ? [document.getElementById(desc.id)]
+    : scope.querySelectorAll('[data-act="' + desc['data-act'] + '"]');
+  for (var i = 0; i < cands.length; i++) {
+    var el = cands[i]; if (!el) continue;
+    var ok = true;
+    for (var a in desc) if (a !== 'id' && el.getAttribute(a) !== desc[a]) { ok = false; break; }
+    if (ok) { el.focus({ preventScroll: true }); return true; }
+  }
+  return false;
+}
+function announceSR(msg) {
+  var el = document.getElementById('sr-announce'); if (!el) return;
+  el.textContent = '';
+  setTimeout(function () { el.textContent = msg; }, 30);
+}
+function dialogFocusables(root) {
+  return Array.prototype.filter.call(
+    root.querySelectorAll('button,input,select,textarea,a[href],[tabindex]'),
+    function (el) { return !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null; });
+}
+function closeDialog(keepReturnFocus) {
+  var root = document.getElementById('dialog-root');
+  var wasOpen = !!root.children.length;
+  root.innerHTML = '';
   if (dialogCleanup) { var f = dialogCleanup; dialogCleanup = null; f(); }
+  if (wasOpen && dialogReturnFocus && !keepReturnFocus) {
+    var back = dialogReturnFocus; dialogReturnFocus = null;
+    restoreFocus(back);
+  }
 }
 function openSheet(html) {
-  closeDialog();
   var root = document.getElementById('dialog-root');
-  root.innerHTML = '<div class="scrim" data-scrim><div class="sheet panel" role="dialog" aria-modal="true">' +
+  if (!root.children.length) dialogReturnFocus = captureFocus(null);
+  closeDialog(true);   /* mengganti dialog: pembuka asal tetap tujuan fokus kembali */
+  root.innerHTML = '<div class="scrim" data-scrim><div class="sheet panel" role="dialog" aria-modal="true" tabindex="-1">' +
     '<button class="close-x" data-act="close-dialog" aria-label="Tutup">&times;</button>' + html + '</div></div>';
   root.querySelector('[data-scrim]').addEventListener('pointerdown', function (ev) {
     if (ev.target === ev.currentTarget) closeDialog();
   });
+  var sheet = root.querySelector('.sheet');
+  var h2 = sheet.querySelector('h2');
+  if (h2) { h2.id = 'dialog-title'; sheet.setAttribute('aria-labelledby', 'dialog-title'); }
   var first = root.querySelector('input,select,button:not(.close-x)');
-  if (first && window.innerWidth > 760) first.focus();
+  /* HP: fokus tetap masuk dialog (pembaca layar + keyboard), tetapi bila
+     elemen pertama isian, fokus ke lembarnya — papan ketik layar tidak
+     boleh melompat membuka sendiri. */
+  if (first && !(/INPUT|SELECT|TEXTAREA/.test(first.tagName) && window.innerWidth <= 760))
+    first.focus({ preventScroll: true });
+  else sheet.focus({ preventScroll: true });
   return root;
 }
 document.addEventListener('keydown', function (ev) {
-  if (ev.key === 'Escape') closeDialog();
+  var root = document.getElementById('dialog-root');
+  if (ev.key === 'Escape') { closeDialog(); return; }
+  if (ev.key !== 'Tab' || !root.children.length) return;
+  var items = dialogFocusables(root);
+  if (!items.length) { ev.preventDefault(); return; }
+  var first = items[0], last = items[items.length - 1], ae = document.activeElement;
+  if (ev.shiftKey && (ae === first || !root.contains(ae))) { ev.preventDefault(); last.focus(); }
+  else if (!ev.shiftKey && (ae === last || !root.contains(ae))) { ev.preventDefault(); first.focus(); }
 });
 /* Konfirmasi dalam halaman sendiri — bukan jendela bawaan peramban. */
 function confirmSheet(title, body, yesLabel, onYes) {
@@ -18034,6 +18178,7 @@ function trySyncScore(announce) {
   return apiFetch('/api/submit', { method: 'POST', body: body })
     .then(function () {
       ls('civitas_pending_score', null);
+      kingdomGlobalMemory = null;
       if (announce) toast('Skor dinastimu terkirim ke leaderboard.');
       return true;
     })
@@ -18860,6 +19005,7 @@ function renderHome() {
     '<div class="rule"><span class="diamond"></span></div>' +
     '<p class="slogan">Bangun Kerajaan. Bentuk Dinasti. Ukir Sejarah.</p>' +
     languageControls() +
+    kingdomTotalsHTML(initialKingdomGlobal()) +
     '<div class="hero-card">' +
       (who ? '<p class="who">' + (who.mode === 'account' ? 'Masuk sebagai ' : 'Profil tamu: ') +
         '<b>' + profileNameHTML(who) + '</b>' +
@@ -18888,6 +19034,7 @@ function renderHome() {
     'Sepenuhnya bisa dimainkan offline, tanpa akun.</span></p>' +
   '</section>';
   window.scrollTo(0, 0);
+  refreshHomeKingdomTotals();
   if (homeSaves === null) {
     storeAll().then(function (rows) {
       homeSaves = rows || [];
@@ -19012,6 +19159,8 @@ function renderCredits() {
         }).join('') + '</div>'
       : '<p>Aset visual CC0/public domain, dipilih dan diolah oleh Tim Aset Corinth Interactive. ' +
         'Ornamen, lambang, potret, dan peta juga digambar langsung oleh game.</p>') +
+    '<h3>Dukungan</h3><p>Pertanyaan, laporan bug, atau masukan? Hubungi kami di ' +
+    '<a href="mailto:corinthinteractive@gmail.com" data-no-i18n style="word-break:break-all">corinthinteractive@gmail.com</a>.</p>' +
     '<div class="rule"><span class="diamond"></span></div>' +
     '<p class="center small muted">Corinth Interactive — terima kasih sudah menulis sejarah bersamamu.</p>' +
     '<div class="btn-row"><button class="btn primary" data-act="home">Kembali ke Menu</button></div>' +
@@ -19177,6 +19326,89 @@ function localPlayers(cached) {
     rows.push(mine);
   return rows;
 }
+/* Hitungan kerajaan yang sengaja dibuat besar dan terpisah sumbernya.
+   Milik pemain = dinasti aktif/terakhir di perangkat ini. Global HANYA
+   totalKingdomsFormed dari /api/dashboard (akun terdaftar yang sudah
+   mengirim skor), tidak pernah dijumlah dari baris leaderboard yang
+   bisa terpotong limit dan tidak pernah dikarang saat offline. Cache
+   dashboard terakhir boleh tampil, selalu berlabel sebagai data lama. */
+var kingdomGlobalMemory = null, kingdomGlobalFetch = null;
+function ownKingdomsFormed() {
+  if (S) {
+    var st = statsOf(S);
+    return { value: Math.max(0, Math.round(Number(
+      st.playerKingdomsFormed != null ? st.playerKingdomsFormed : st.kingdomsFormed) || 0)),
+      has: true, current: true };
+  }
+  var mine = lsJSON('civitas_local_player', null);
+  if (mine && isFinite(Number(mine.kingdomsFormed)))
+    return { value: Math.max(0, Math.round(Number(mine.kingdomsFormed) || 0)),
+      has: true, current: false };
+  return { value: 0, has: false, current: false };
+}
+function kingdomGlobalValue(v) {
+  return v != null && isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : null;
+}
+function cachedKingdomGlobal() {
+  var c = lsJSON('civitas_last_dashboard', null);
+  var v = kingdomGlobalValue(c && c.data && c.data.totalKingdomsFormed);
+  return v == null ? null : { value: v, source: 'cached', at: c.at || null };
+}
+function initialKingdomGlobal() {
+  if (kingdomGlobalMemory && Date.now() - kingdomGlobalMemory.at < 30000)
+    return kingdomGlobalMemory;
+  return cachedKingdomGlobal() ||
+    { value: null, source: apiBase() && navigator.onLine ? 'loading' : 'unavailable' };
+}
+function kingdomTotalsHTML(global) {
+  var mine = ownKingdomsFormed();
+  global = global || { value: null, source: 'unavailable' };
+  var globalNote = global.source === 'online'
+    ? 'Dari pemain terdaftar yang sudah mengirim skor.'
+    : global.source === 'cached'
+      ? 'Data online terakhir; sambungkan internet untuk memperbarui.'
+      : global.source === 'loading'
+        ? 'Mengambil total online terbaru…'
+        : 'Butuh online untuk melihat total semua pemain.';
+  return '<section class="kingdom-totals" aria-label="Kerajaan yang Sudah Berdiri">' +
+    '<h2>Kerajaan yang Sudah Berdiri</h2>' +
+    '<div class="kingdom-total-grid">' +
+    '<div class="kingdom-total mine"><span class="kingdom-total-icon">' + icon('crown') + '</span>' +
+    '<div class="v">' + num(mine.value) + '</div>' +
+    '<div class="k">Kerajaan yang kamu dirikan</div>' +
+    '<p>' + (mine.has
+      ? (mine.current ? 'Dinasti yang sedang kamu mainkan di perangkat ini.'
+        : 'Dinasti terakhirmu di perangkat ini.')
+      : 'Belum ada dinasti di perangkat ini.') + '</p></div>' +
+    '<div class="kingdom-total global"><span class="kingdom-total-icon">' + icon('users') + '</span>' +
+    '<div class="v">' + (global.value == null ? '—' : num(global.value)) + '</div>' +
+    '<div class="k">Kerajaan terbentuk oleh semua pemain</div>' +
+    '<p>' + globalNote + '</p></div></div>' +
+    '<p class="kingdom-total-note">Tamu dan skor yang belum terkirim tidak masuk total online.</p>' +
+    '</section>';
+}
+function fetchKingdomGlobal(force) {
+  if (!force && kingdomGlobalMemory && Date.now() - kingdomGlobalMemory.at < 30000)
+    return Promise.resolve(kingdomGlobalMemory);
+  if (kingdomGlobalFetch) return kingdomGlobalFetch;
+  kingdomGlobalFetch = apiFetch('/api/dashboard').then(function (d) {
+    ls('civitas_last_dashboard', JSON.stringify({ at: Date.now(), data: d }));
+    kingdomGlobalMemory = { value: kingdomGlobalValue(d.totalKingdomsFormed),
+      source: 'online', at: Date.now() };
+    return kingdomGlobalMemory;
+  }).catch(function () {
+    return cachedKingdomGlobal() || { value: null, source: 'unavailable' };
+  }).then(function (v) { kingdomGlobalFetch = null; return v; });
+  return kingdomGlobalFetch;
+}
+function refreshHomeKingdomTotals() {
+  if (!apiBase() || !navigator.onLine) return;
+  fetchKingdomGlobal(false).then(function (global) {
+    if (screen !== 'home') return;
+    var old = document.querySelector('.hero .kingdom-totals');
+    if (old) old.outerHTML = kingdomTotalsHTML(global);
+  });
+}
 function boardShell(title, sub, inner) {
   app.innerHTML = '<div class="page">' + pageHead(title, sub) + '<div class="panel">' + inner + '</div></div>';
   window.scrollTo(0, 0);
@@ -19219,7 +19451,7 @@ function renderLeaderboard() {
   screen = 'leaderboard';
   externalNameContext(protectableNames(profileKeeps()));
   loadingBoard('Leaderboard', 'Dinasti yang namanya paling dalam diukir');
-  var draw = function (rows, note) {
+  var draw = function (rows, note, global) {
     if (screen !== 'leaderboard') return;
     rows = rows.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
     externalNameContext(boardKeeps(rows));
@@ -19228,7 +19460,7 @@ function renderLeaderboard() {
       /* mahkota heraldik kartun diganti miniatur perjamuan istana,
          seirama lukisan lain di permainan */
       (asset('throne') ? '<img class="banner-img" style="height:140px;object-position:center 42%" alt="" src="' + esc(asset('throne')) + '">' : '') +
-      (note || '') +
+      (note || '') + kingdomTotalsHTML(global) +
       (rows.length
         ? '<ol class="board-list">' + rows.map(function (r, i) {
             return '<li class="board-row' + (who && r.displayName === who.displayName ? ' me' : '') + '">' +
@@ -19248,28 +19480,31 @@ function renderLeaderboard() {
   };
   apiFetch('/api/leaderboard').then(function (d) {
     ls('civitas_last_leaderboard', JSON.stringify({ at: Date.now(), players: d.players || [] }));
-    draw(d.players || [], '<p class="small muted">Data online terbaru.</p>');
+    /* Total global dari dashboard, bukan jumlah baris papan yang bisa
+       terpotong limit server. */
+    return fetchKingdomGlobal(true).then(function (global) {
+      draw(d.players || [], '<p class="small muted">Data online terbaru.</p>', global);
+    });
   }).catch(function (e) {
     var c = lsJSON('civitas_last_leaderboard', null);
-    draw(localPlayers(c), offlineNote(e.message, c && c.at));
+    draw(localPlayers(c), offlineNote(e.message, c && c.at),
+      cachedKingdomGlobal() || { value: null, source: 'unavailable' });
   });
 }
 function renderDashboard() {
   screen = 'dashboard';
   externalNameContext(protectableNames(profileKeeps()));
   loadingBoard('Dashboard Pemain', 'Siapa saja yang pernah mendirikan kerajaan');
-  var draw = function (d, note) {
+  var draw = function (d, note, global) {
     if (screen !== 'dashboard') return;
     var rows = d.players || [];
     externalNameContext(boardKeeps(rows));
     boardShell('Dashboard Pemain', 'Siapa saja yang pernah mendirikan kerajaan',
       (asset('city') ? '<img class="banner-img" alt="" src="' + esc(asset('city')) + '">' : '') + (note || '') +
-      '<div class="stat-grid board-stats">' +
+      kingdomTotalsHTML(global) +
+      '<div class="stat-grid board-stats two">' +
       '<div class="stat"><div class="v">' + num(d.totalPlayers != null ? d.totalPlayers : rows.length) +
       '</div><div class="k">Pemain telah bermain</div></div>' +
-      '<div class="stat"><div class="v">' + num(d.totalKingdomsFormed != null ? d.totalKingdomsFormed
-        : rows.reduce(function (a, r) { return a + (Number(r.kingdomsFormed) || 0); }, 0)) +
-      '</div><div class="k">Kerajaan terbentuk</div></div>' +
       '<div class="stat"><div class="v">' + num(rows.reduce(function (a, r) { return Math.max(a, Number(r.score) || 0); }, 0)) +
       '</div><div class="k">Skor dinasti tertinggi</div></div></div>' +
       (rows.length
@@ -19291,12 +19526,15 @@ function renderDashboard() {
   };
   apiFetch('/api/dashboard').then(function (d) {
     ls('civitas_last_dashboard', JSON.stringify({ at: Date.now(), data: d }));
-    draw(d, '<p class="small muted">Data online terbaru.</p>');
+    kingdomGlobalMemory = { value: kingdomGlobalValue(d.totalKingdomsFormed),
+      source: 'online', at: Date.now() };
+    draw(d, '<p class="small muted">Data online terbaru.</p>', kingdomGlobalMemory);
   }).catch(function (e) {
     var c = lsJSON('civitas_last_dashboard', null);
     var base = c && c.data ? c.data : {};
     draw({ players: localPlayers(base), totalPlayers: base.totalPlayers,
-      totalKingdomsFormed: base.totalKingdomsFormed }, offlineNote(e.message, c && c.at));
+      totalKingdomsFormed: base.totalKingdomsFormed }, offlineNote(e.message, c && c.at),
+      cachedKingdomGlobal() || { value: null, source: 'unavailable' });
   });
 }
 
@@ -19787,12 +20025,15 @@ function renderGame() {
 }
 function refreshHUD() {
   var h = $('#hud'); if (!h || !S) return;
+  var keep = captureFocus(h);
   displayState(S);
   h.innerHTML = hudHTML();
   bindHudCues();   /* posisi geser pill dipulihkan, pudar tepi dihitung lagi */
+  restoreFocus(keep, h);
 }
 function renderTab() {
   var c = $('#content'); if (!c || !S) return;
+  var keepFocus = captureFocus(c);
   displayState(S);
   if (portraitKeep) portraitKeep = false; else portraitScreenReset();
   var views = { overview: viewOverview, map: viewMap, dynasty: viewDynasty,
@@ -19829,6 +20070,7 @@ function renderTab() {
       if (box) box.innerHTML = histResultsHTML();   /* fokus ketik tetap */
     });
   }
+  restoreFocus(keepFocus, c);
 }
 function setSpeed(v) {
   if (v === 16 && !hasSwift()) {
@@ -20513,6 +20755,8 @@ function startThrone(cfg) {
   var k = myKingdom();
   if (!k) return toast('Rapat singgasana butuh takhta. Jalan keluar dinastimu ada di Ikhtisar.', true);
   setSpeed(0);
+  var dlgRoot = document.getElementById('dialog-root');
+  if (!dlgRoot.children.length) dialogReturnFocus = captureFocus(null);
   var x = throneSnapshot(k);
   throne = Object.assign(cfg, { phase: 'intro', idx: 0, cast: throneCast(k),
     snapshot: x, error: '', result: '', historyText: '', resultLines: [], token: 0 });
@@ -20654,8 +20898,10 @@ function renderThrone() {
           pendingList().length + ')</button>' : '') +
       '<button class="btn primary" data-act="throne-close">Tutup Rapat</button></div>';
   }
-  document.getElementById('dialog-root').innerHTML =
-    '<div class="throne-scrim"><section class="throne-scene" role="dialog" aria-modal="true" ' +
+  var dlg = document.getElementById('dialog-root');
+  var keepThrone = captureFocus(dlg);
+  dlg.innerHTML =
+    '<div class="throne-scrim"><section class="throne-scene" role="dialog" aria-modal="true" tabindex="-1" ' +
     'aria-label="Rapat di Singgasana" data-situation="' + esc(throne.situation) +
     '" data-phase="' + esc(throne.phase) + '">' +
     (asset('throne') ? '<img class="throne-bg" alt="" src="' + esc(asset('throne')) + '">' : '') +
@@ -20664,6 +20910,13 @@ function renderThrone() {
     esc(dateLabel(S.date)) + '</div><h2>' + esc(throne.title) + '</h2></div>' +
     '<button class="throne-x" data-act="throne-close" aria-label="Tutup rapat">&times;</button></header>' +
     throneCastHTML(active) + body + '</div></section></div>';
+  /* Fase berganti = innerHTML baru; fokus keyboard tidak boleh jatuh ke
+     body. Tombol setara (mis. Berikutnya) dipulihkan, selain itu tombol
+     utama fase ini yang menerima fokus. */
+  if (!restoreFocus(keepThrone, dlg)) {
+    var primary = dlg.querySelector('.btn.primary') || dlg.querySelector('.throne-choice') || dlg.querySelector('button');
+    if (primary) primary.focus({ preventScroll: true });
+  }
 }
 function stopThroneAudio() {
   if (throne) throne.token++;
@@ -22180,7 +22433,7 @@ function viewMap() {
       return '<button data-act="map-mode" data-v="' + m[0] + '" aria-pressed="' +
         (mapMode === m[0]) + '">' + m[1] + '</button>';
     }).join('') + '</div>' +
-    '<div class="map-frame"><canvas id="map" aria-label="Peta dunia interaktif"></canvas></div>' +
+    '<div class="map-frame"><canvas id="map" tabindex="0" aria-label="Peta dunia interaktif. Tombol panah menggeser peta, tambah dan kurang memperbesar dan memperkecil, nol mengatur ulang, koma dan titik memilih provinsi, Enter membuka catatan provinsi."></canvas></div>' +
     /* Dok di BAWAH bingkai, bukan melayang di atas daratan: kontrol lama
        menutupi kerajaan timur laut di HP (QA final). Kanvas kini bersih
        seluruhnya, dan tombol bisa tetap sebesar jari (>=40px). */
@@ -22336,6 +22589,36 @@ function initMap() {
   }
   canvas.addEventListener('pointerup', function (ev) { endPointer(ev, true); });
   canvas.addEventListener('pointercancel', function (ev) { endPointer(ev, false); });
+  canvas.addEventListener('keydown', function (ev) {
+    var step = ev.shiftKey ? 180 : 60, r = canvas.getBoundingClientRect();
+    if (ev.key === 'ArrowLeft') mapView.ox += step;
+    else if (ev.key === 'ArrowRight') mapView.ox -= step;
+    else if (ev.key === 'ArrowUp') mapView.oy += step;
+    else if (ev.key === 'ArrowDown') mapView.oy -= step;
+    else if (ev.key === '+' || ev.key === '=') { zoomMapAt(canvas, r.width / 2, r.height / 2, 1.35); ev.preventDefault(); return; }
+    else if (ev.key === '-' || ev.key === '_') { zoomMapAt(canvas, r.width / 2, r.height / 2, 0.74); ev.preventDefault(); return; }
+    else if (ev.key === '0') { mapView = { zoom: 1, ox: 0, oy: 0 }; drawMap(); ev.preventDefault(); return; }
+    else if (ev.key === ',' || ev.key === '.') {
+      var provs = S.provinces.slice().sort(function (a, b) { return a.x - b.x || a.y - b.y; });
+      var idx = provs.findIndex(function (p) { return String(p.id) === String(selectedProvince); });
+      idx = ev.key === '.' ? (idx + 1) % provs.length
+        : (idx <= 0 ? provs.length - 1 : idx - 1);
+      var p = provs[idx]; selectedProvince = p.id; drawMap();
+      var pd = $('#prov-detail'); if (pd) pd.innerHTML = provinceDetail();
+      var owner = byId(S.kingdoms, p.ownerId);
+      announceSR(p.name + (owner ? ', ' + owner.name : ', tanah merdeka'));
+      ev.preventDefault(); return;
+    } else if (ev.key === 'Enter') {
+      var pd2 = $('#prov-detail');
+      if (pd2 && selectedProvince != null) {
+        pd2.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        var h = pd2.querySelector('h2');
+        if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+      }
+      ev.preventDefault(); return;
+    } else return;
+    clampMapView(canvas); drawMap(); ev.preventDefault();
+  });
   canvas.addEventListener('wheel', function (ev) {
     ev.preventDefault();
     var r = canvas.getBoundingClientRect();
