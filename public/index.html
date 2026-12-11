@@ -1468,7 +1468,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'comet', name: 'Komet di Langit Ibu Kota', icon: '☄', desc: 'Bintang berekor melintasi langit; istana dan rakyat membaca pertanda.' },
     { id: 'counterfeit', name: 'Pemalsuan Mata Uang', icon: '🪙', desc: 'Uang palsu beredar di pasar; harga dan kepercayaan pada kas istana goyah.' },
     { id: 'livestockPlague', name: 'Wabah Ternak', icon: '🐄', desc: 'Penyakit menyerang kawanan ternak; susu, wol, dan hewan penarik langka.' },
-    { id: 'guildStrike', name: 'Mogok Gilda', icon: '⚒', desc: 'Para pengrajin dan pedagang kota menutup bengkel, menuntut piagam dan pajak yang adil.' }
+    { id: 'guildStrike', name: 'Mogok Gilda', icon: '⚒', desc: 'Para pengrajin dan pedagang kota menutup bengkel, menuntut piagam dan pajak yang adil.' },
+    { id: 'borderDispute', name: 'Sengketa Perbatasan', icon: '🚩', desc: 'Patok batas digeser dan ternak tetangga masuk ladang; kedua istana saling menuduh.' },
+    { id: 'pilgrimage', name: 'Ziarah Relik Suci', icon: '🕯', desc: 'Rombongan peziarah datang dari jauh membawa relik; kota ramai dan pasar hidup.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2311,6 +2313,39 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var r = clamp(rate || 0, 0, 0.4);
     return Math.max(0.2, (1 - 3.2 * r * r - 0.7 * r) * 1.12);
   }
+  /* Pajak tanah yang benar-benar terkumpul: di atas 20% penghindaran,
+   * penyelundupan hasil, dan pejabat yang ikut memeras membuat hasil
+   * menyusut kuadratik. Kurva terkumpul: 22%->21,5, 25%->24,3,
+   * 28%->25,8, 30%->26,4 (puncak), 35%->25,6, 40%->20,8. Dulu pajak
+   * linear sampai 60% sehingga tarif tertinggi selalu menang kas
+   * walau rakyat memberontak; kini optimum jujur di 25-30% dan
+   * tarif di atas itu membayar keresahan tanpa tambahan kas. */
+  function taxCollectedRate(rate) {
+    var r = clamp(rate || 0, 0, 0.4);
+    var excess = Math.max(0, r - 0.20);
+    return r * Math.max(0.45, 1 - 12 * excess * excess);
+  }
+  /* Bonus senjata gabungan berbatas (satu-satunya mekanisme komposisi):
+   * pemanah melindungi garis, kavaleri menghantam sayap, mesin
+   * pengepungan membuka jalan. Pasukan satu jenis tidak dapat bonus;
+   * campuran seimbang sampai +20% (plafon diukur: +30% membuat AI
+   * penyerang menelan pemain diam seed 7 dalam 17 tahun). Tanpa ini
+   * infanteri murni selalu
+   * menang per emas (1,00 vs kavaleri berat 0,70) dan jenis lain
+   * hanya hiasan. Pangsa dihitung dari jumlah prajurit darat. */
+  function combinedArmsBonus(army) {
+    var inf = army.infantry || 0, arc = army.archers || 0;
+    var cav = (army.cavalry || 0) + (army.heavyCavalry || 0);
+    var sie = army.siege || 0;
+    var total = inf + arc + cav + sie;
+    if (total < 50) return 1;
+    var bonus = Math.min(0.10, arc / total * 0.35) +
+      Math.min(0.10, cav / total * 0.42) +
+      Math.min(0.04, sie / total * 1.6);
+    /* Garis infanteri terlalu tipis tidak bisa menahan apa pun. */
+    if (inf / total < 0.18) bonus *= 0.45;
+    return 1 + Math.min(0.20, bonus);
+  }
   /* =====================================================================
    * KRISIS DI NERACA BULANAN (perintah bos 11 Des 2026)
    * Dulu bencana hanya memotong stok/produksi diam-diam: laporan kas
@@ -2343,7 +2378,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   var CRISIS_TYPE_MOD = { drought: 1, cropFailure: 1, flood: 0.95, pests: 0.8,
     harshWinter: 0.85, plague: 1.15, fire: 0.9, quake: 1.05, storm: 0.85,
     bandits: 0.7, pirates: 0.75, scandal: 0.45, counterfeit: 0.6,
-    livestockPlague: 0.85, guildStrike: 0.7 };
+    livestockPlague: 0.85, guildStrike: 0.7, borderDispute: 0.65 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -2379,6 +2414,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         desc: 'Gilda mendapat piagam resmi dan keringanan bea: bengkel buka lagi, faksi Pedagang setia, wibawa takhta sedikit turun.' },
       breakStrike: { label: 'Bubarkan mogok dengan pengawal',
         desc: 'Pengawal istana membuka bengkel paksa: lebih murah dan cepat, tetapi keresahan kota dan faksi Pedagang membara.' },
+      borderFortify: { label: 'Perkuat pos perbatasan',
+        desc: 'Bangun pos jaga dan patok batu permanen: sengketa berhenti dan benteng provinsi naik, tetapi tetangga tersinggung.' },
+      borderCompensate: { label: 'Bayar ganti rugi & ukur ulang batas',
+        desc: 'Juru ukur bersama dan ganti rugi ternak: sengketa selesai dengan damai, reputasi naik, kas berkurang.' },
       ignore: { label: 'Abaikan',
         desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
     };
@@ -2858,6 +2897,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         plan('breakStrike', { relief: 0.8, ends: true,
           cost: 18 + labor * 0.35 * sev }),
         subsidy, ignore];
+    } else if (e.type === 'borderDispute') {
+      plans = [plan('borderFortify', { relief: 1, ends: true,
+          cost: 35 + labor * 0.6 * sev }),
+        plan('borderCompensate', { relief: 1, ends: true,
+          cost: 30 + labor * 0.5 * sev }),
+        subsidy, ignore];
     } else {
       plans = [plan('rebuild', { relief: 0.65, cost: 30 + labor * sev,
           mutate: function (p) {
@@ -3081,6 +3126,26 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       state.events = state.events.filter(function (x) { return x.id !== e.id; });
       msg = 'Pengawal istana membuka bengkel ' + names +
         ' dengan paksa. Mogok berakhir, tetapi kota menyimpan dendam.';
+    } else if (pl.id === 'borderFortify') {
+      provs.forEach(function (p) {
+        p.fort = Math.min(6, (p.fort || 0) + 1);
+        p.unrest = clamp(p.unrest - 6, 0, 100);
+        p.prosperity = clamp(p.prosperity - 2, 5, 100);
+      });
+      k.reputation = clamp((k.reputation || 62) - 4, 0, 100);
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Pos jaga dan patok batu berdiri di perbatasan ' + names +
+        '. Sengketa berhenti dan benteng menguat, tetapi istana tetangga mencatat penghinaan itu.';
+    } else if (pl.id === 'borderCompensate') {
+      provs.forEach(function (p) {
+        p.unrest = clamp(p.unrest - 8, 0, 100);
+        p.prosperity = clamp(p.prosperity + 3, 5, 100);
+      });
+      k.reputation = clamp((k.reputation || 62) + 5, 0, 100);
+      k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Juru ukur kedua negeri mengukur ulang batas ' + names +
+        ' dan ganti rugi ternak dibayar. Sengketa selesai dengan segel dan jabat tangan.';
     } else if (pl.id === 'huntForgers') {
       k.inflation = clamp((k.inflation || 0) * 0.7, 0, 0.85);
       k.reputation = clamp((k.reputation || 62) + 3, 0, 100);
@@ -3149,6 +3214,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (cruel && afford(by.breakStrike, 30)) choice = 'breakStrike';
       else if (afford(by.guildCharter, 60)) choice = 'guildCharter';
       else if (afford(by.subsidy, 70)) choice = 'subsidy';
+    } else if (e.type === 'borderDispute') {
+      if ((pers.aggression || 0.5) >= 0.6 && afford(by.borderFortify, 40)) choice = 'borderFortify';
+      else if (afford(by.borderCompensate, 40)) choice = 'borderCompensate';
+      else if (afford(by.borderFortify, 90)) choice = 'borderFortify';
     } else if (afford(by.rebuild) && (pers.economy || 0.5) >= 0.45) choice = 'rebuild';
     else if (afford(by.subsidy, 70)) choice = 'subsidy';
     applyCrisisPolicy(state, k, e, choice);
@@ -3170,7 +3239,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var out = provinceOutput(p);
       var governor = ch(state, k.governors[p.id]);
       var gMod = governor && governor.alive ? 0.92 + governor.stats.stewardship / 80 : 1;
-      tax += out * k.taxRate * gov.taxMod * laws.tax * steward * gMod;
+      tax += out * taxCollectedRate(k.taxRate) * gov.taxMod * laws.tax * steward * gMod;
       var tradeBase = out * (0.09 + (p.buildings.market || 0) * 0.05 +
         (p.buildings.port || 0) * 0.045 + (p.coastal ? 0.03 : 0));
       var cvol = customsVolume(k.customsRate);
@@ -3437,12 +3506,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 
   function armyPower(state, k, targetProvince, defending) {
     if (!k) return 0;
-    var raw = 0;
+    var raw = 0, landRaw = 0;
     UNITS.forEach(function (u) {
       var n = k.army[u.id] || 0;
-      if (u.id === 'navy' && targetProvince && !targetProvince.coastal) n *= 0.15;
-      raw += n * u.power;
+      if (u.id === 'navy') {
+        if (targetProvince && !targetProvince.coastal) n *= 0.15;
+        raw += n * u.power;
+      } else landRaw += n * u.power;
     });
+    raw += landRaw * combinedArmsBonus(k.army);
     var ruler = effectiveRuler(state, k);
     var commander = ruler ? 0.65 + ruler.stats.martial / 35 : 1;
     if (k.mercenaries && k.mercenaries.monthsLeft > 0) raw += k.mercenaries.count * 1.6;
@@ -3451,7 +3523,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * karena pasukan tetapnya kecil. Penyerang tidak membawanya. */
     if (defending) raw += kingdomProvinces(state, k.id).reduce(function (a, p) {
       return a + p.population;
-    }, 0) / 650;
+    }, 0) / 550;
     var power = raw * (0.5 + k.quality / 100) * (0.5 + k.morale / 100) *
       commander * govOf(k).levyMod * lawEffects(k).levy;
     if (hasTech(k, 'steel')) power *= 1.15;
@@ -3928,8 +4000,29 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           /* Plafon armada menurut panjang pesisir dan watak: dulu semua
            * negeri mentok 26 kapal, jadi keunggulan laut (blokade) mati. */
           var navyCap = 8 + coastalN * 5 + Math.round(pers.aggression * 8);
-          var unit = coastalN && (k.army.navy || 0) < navyCap && chance(state, 0.20)
-            ? UNIT_BY.navy : pick(state, UNITS.slice(0, 5));
+          var unit;
+          if (coastalN && (k.army.navy || 0) < navyCap && chance(state, 0.20)) {
+            unit = UNIT_BY.navy;
+          } else {
+            /* Rekrut menuju campuran senjata gabungan (infanteri 45%,
+             * pemanah 25%, kavaleri 15%, berat 8%, pengepungan 7% dari
+             * prajurit darat), bukan acak seragam: jenis yang paling
+             * kurang dari sasarannya paling mungkin direkrut. */
+            var landTotal = Math.max(1, (k.army.infantry || 0) + (k.army.archers || 0) +
+              (k.army.cavalry || 0) + (k.army.heavyCavalry || 0) + (k.army.siege || 0));
+            var targets = [['infantry', 0.45], ['archers', 0.25], ['cavalry', 0.15],
+              ['heavyCavalry', 0.08], ['siege', 0.07]];
+            var weights = targets.map(function (t) {
+              return Math.max(0.02, t[1] - (k.army[t[0]] || 0) / landTotal + 0.03);
+            });
+            var wSum = weights.reduce(function (a, w) { return a + w; }, 0);
+            var rollW = rng(state) * wSum, picked = 'infantry';
+            for (var wi = 0; wi < targets.length; wi++) {
+              rollW -= weights[wi];
+              if (rollW <= 0) { picked = targets[wi][0]; break; }
+            }
+            unit = UNIT_BY[picked];
+          }
           var count = unit.id === 'siege' || unit.id === 'navy' ? ri(state, 1, 4) : ri(state, 40, 160);
           var c2 = unit.cost * count * (1 + k.inflation);
           if (k.gold >= c2) { k.gold = round1(k.gold - c2); k.army[unit.id] += count; }
@@ -4083,8 +4176,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     state.kingdoms.filter(function (k) { return k.alive && (!pk || k.id !== pk.id); })
       .forEach(function (k) {
         var pers = k.personality;
-        k.taxRate = clamp(0.16 + pers.aggression * 0.10 + (k.gold < 0 ? 0.06 : 0) +
-          (rng(state) * 0.04 - 0.02), 0.08, 0.42);
+        /* AI memajaki 12-30% (agresif lebih tinggi, terdesak naik):
+         * basis 0,18 membuat kas terkaya 120 tahun meledak 35 ribu. */
+        k.taxRate = clamp(0.16 + pers.aggression * 0.10 + (k.gold < 0 ? 0.04 : 0) +
+          (rng(state) * 0.04 - 0.02), 0.12, 0.30);
         k.customsRate = clamp(0.12 + pers.economy * 0.10, 0.05, 0.28);
         k.quality = clamp(k.quality + (pers.aggression - 0.45) * 3 + (rng(state) * 4 - 2), 35, 95);
         /* Gubernur kosong diisi pejabat baru. */
@@ -4432,7 +4527,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     switch (type) {
       case 'setTax': case 'setCustoms': {
         if (!k) return no('Kamu tidak sedang memerintah kerajaan.');
-        var rate = asRate(action.rate, type === 'setTax' ? 0.6 : 0.4);
+        var rate = asRate(action.rate, 0.4);
         if (rate == null) return no('Tarif tidak valid.');
         ensureKingdomV2(state, k);
         if (type === 'setTax') { k.taxRate = rate; k.fiscal.land = clamp(Math.round(rate * 100), 0, 40); }
@@ -5414,7 +5509,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (!GOV_BY[k.government]) k.government = 'monarchy';
       if (!byId(SUCCESSION, k.succession)) k.succession = 'eldest';
       k.gold = finiteNum(k.gold, 300); k.debt = Math.max(0, finiteNum(k.debt, 0));
-      k.taxRate = clamp(finiteNum(k.taxRate, 0.22), 0, 0.6);
+      k.taxRate = clamp(finiteNum(k.taxRate, 0.22), 0, 0.4);
       k.customsRate = clamp(finiteNum(k.customsRate, 0.1), 0, 0.4);
       k.legitimacy = clamp(finiteNum(k.legitimacy, 60), 0, 100);
       k.inflation = clamp(finiteNum(k.inflation, 0), 0, 0.8);
@@ -5731,10 +5826,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     plague: 6, fire: 2, quake: 3, storm: 2, pests: 4, harshWinter: 3,
     mine: 8, migrants: 4, festival: 2, prodigy: 1, scandal: 3,
     bandits: 5, pirates: 5, comet: 2, counterfeit: 5,
-    livestockPlague: 5, guildStrike: 4 };
+    livestockPlague: 5, guildStrike: 4, borderDispute: 4, pilgrimage: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
-    'counterfeit', 'livestockPlague', 'guildStrike'];
+    'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -5766,6 +5861,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'guildStrike') return ['guildCharter', 'breakStrike', 'subsidy', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'borderDispute') return ['borderFortify', 'borderCompensate', 'subsidy', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'pilgrimage') return [
+      { id: 'sponsorPilgrims', label: 'Sponsori ziarah dari kas istana', desc: 'Penginapan, dapur umum, dan pengawalan peziarah: legitimasi dan kesetiaan Pendeta naik, pasar ramai.' },
+      { id: 'pilgrimTax', label: 'Pungut bea peziarah', desc: 'Setiap rombongan membayar bea masuk kota: kas terisi, Pendeta dan peziarah tersinggung.' },
+      { id: 'ignore', label: 'Biarkan peziarah lewat', desc: 'Ziarah berjalan sendiri; kota tetap ramai tanpa campur tangan istana.' }];
     if (kind === 'comet') return [
       { id: 'omen', label: 'Upacara pertanda baik', desc: 'Pendeta menafsirkan komet sebagai restu langit: legitimasi dan kesetiaan Pendeta naik, dibayar dari kas.' },
       { id: 'starScholars', label: 'Danai pengamat bintang', desc: 'Cendekiawan istana mencatat lintasan komet: poin teknologi naik, Pendeta tersinggung.' },
@@ -6139,6 +6240,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (ownerK && ((ownerK.taxRate || 0) > 0.35 ||
           (ownerK.customsRate || 0) > 0.25)) add('guildStrike', 1);
     }
+    /* Sengketa hanya di provinsi yang berbatasan negeri lain; ziarah
+     * lahir di kota kuil/akademi besar atau ibu kota yang imannya kuat. */
+    var foreignBorder = (p.neighbors || []).some(function (nid) {
+      var q = prov(state, nid);
+      return q && q.ownerId && p.ownerId && q.ownerId !== p.ownerId;
+    });
+    if (foreignBorder) {
+      add('borderDispute', 1);
+      if (ownerK && ownerK.personality && ownerK.personality.aggression > 0.6) add('borderDispute', 1);
+    }
+    if (p.buildings && (p.buildings.academy || 0) >= 2) add('pilgrimage', 1);
+    else if (p.capital && ownerK && (ownerK.faithUnity || 0) >= 70) add('pilgrimage', 1);
     return out;
   }
   function spawnEvents(state) {
@@ -6169,6 +6282,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'livestockPlague' && (commodity === 'horses' || commodity === 'cloth')) mod *= 1 - 0.16 * s;
       else if (e.type === 'livestockPlague' && commodity === 'grain') mod *= 1 - 0.07 * s;
       else if (e.type === 'guildStrike' && (commodity === 'goods' || commodity === 'cloth')) mod *= 1 - 0.15 * s;
+      else if (e.type === 'borderDispute' && (commodity === 'grain' || commodity === 'goods')) mod *= 1 - 0.08 * s;
+      else if (e.type === 'pilgrimage' && (commodity === 'goods' || commodity === 'cloth')) mod *= 1 + 0.10 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
     });
     if (mod < 1 && k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) {
@@ -6286,6 +6401,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
               if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 1.2 * s, 0, 100);
             });
           }
+        } else if (e.type === 'borderDispute') {
+          p.unrest = clamp(p.unrest + 2.0 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 1.0 * s, 5, 100);
+          if (k && k.alive) k.reputation = clamp((k.reputation || 62) - 0.5 * s, 0, 100);
+        } else if (e.type === 'pilgrimage') {
+          p.prosperity = clamp(p.prosperity + 1.2 * s, 5, 100);
+          p.unrest = clamp(p.unrest - 1.5 * s, 0, 100);
+          p.stocks.grain = Math.max(0, p.stocks.grain * (1 - 0.02 * s));
+          if (k && k.alive) { k.legitimacy = clamp(k.legitimacy + 0.4 * s, 1, 100); k.gold = round1(k.gold + 1.5 * s); }
         } else if (e.type === 'comet') {
           p.unrest = clamp(p.unrest + 0.8 * s, 0, 100);
           if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.4 * s, 1, 100);
@@ -8203,6 +8327,26 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       });
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
       msg = 'Pengamat bintang istana mencatat lintasan komet; poin teknologi naik dan nama dinasti harum di kalangan cendekiawan.';
+    } else if (choiceId === 'sponsorPilgrims') {
+      payOrCredit(state, k, 50);
+      k.legitimacy = clamp(k.legitimacy + 6, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 10, 0, 100);
+        if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 4, 0, 100);
+      });
+      if (p) { p.prosperity = clamp(p.prosperity + 5, 5, 100); p.unrest = clamp(p.unrest - 6, 0, 100); }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      msg = 'Istana mensponsori ziarah: penginapan dan dapur umum penuh, Pendeta memuji takhta, dan pasar ikut ramai.';
+    } else if (choiceId === 'pilgrimTax') {
+      var pilgrimGold = Math.round(55 + need * 0.5);
+      k.gold = round1(k.gold + pilgrimGold);
+      k.legitimacy = clamp(k.legitimacy - 4, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 9, 0, 100);
+      });
+      if (p) p.unrest = clamp(p.unrest + 5, 0, 100);
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      msg = 'Bea peziarah mengumpulkan ' + pilgrimGold + ' emas. Kas terisi, tetapi Pendeta menyebutnya memeras orang saleh.';
     } else if (choiceId === 'ignore') {
       if (p) p.unrest = clamp(p.unrest + 4, 0, 100);
       msg = 'Istana memilih tidak campur tangan. Kehidupan berjalan, dengan segala akibatnya.';
@@ -8999,6 +9143,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     collapseKingdom: collapseKingdom, monthlyReport: monthlyReport,
     buildPreview: buildPreview, crisisPolicies: crisisPolicies,
     armyPower: armyPower, neighborKingdoms: neighborKingdoms,
+    taxCollectedRate: taxCollectedRate, combinedArmsBonus: combinedArmsBonus,
     migrateState: migrateState, repairState: repairState,
     hasThroneClaim: hasThroneClaim, economyReport: economyReport,
     triggerEvent: triggerEvent, activeEvents: activeEvents,
@@ -11547,7 +11692,28 @@ CivitasI18N.register('en', 'engine', {
   "Tebusan istana hanya untuk dirimu dan kerabat dinastimu; ": "Court ransom is only for you and your dynasty's kin; ",
   "Ternak sakit di ": "The sick livestock of ",
   "Utang itu baru diambil tahun ini dan kasmu masih positif; kreditur menolak memotong pinjaman segar. Tunggu setahun, lunasi sebagian, atau buktikan kesulitan nyata.": "That debt was only taken this year and your treasury is still positive; creditors refuse to cut a fresh loan. Wait a year, repay part of it, or prove real hardship.",
-  "Wabah Ternak": "Livestock Plague"
+  "Wabah Ternak": "Livestock Plague",
+  " dan ganti rugi ternak dibayar. Sengketa selesai dengan segel dan jabat tangan.": " and livestock compensation is paid. The dispute ends with seals and handshakes.",
+  " emas. Kas terisi, tetapi Pendeta menyebutnya memeras orang saleh.": " gold. The treasury fills, but the Priests call it squeezing the pious.",
+  ". Sengketa berhenti dan benteng menguat, tetapi istana tetangga mencatat penghinaan itu.": ". The dispute stops and the fort strengthens, but the neighbouring court records the insult.",
+  "Bangun pos jaga dan patok batu permanen: sengketa berhenti dan benteng provinsi naik, tetapi tetangga tersinggung.": "Build guard posts and permanent stone markers: the dispute stops and the province's fort rises, but the neighbour is offended.",
+  "Bayar ganti rugi & ukur ulang batas": "Pay compensation & resurvey the border",
+  "Bea peziarah mengumpulkan ": "The pilgrim toll collects ",
+  "Biarkan peziarah lewat": "Let the pilgrims pass",
+  "Istana mensponsori ziarah: penginapan dan dapur umum penuh, Pendeta memuji takhta, dan pasar ikut ramai.": "The court sponsors the pilgrimage: inns and soup kitchens are full, the Priests praise the throne, and the market bustles along.",
+  "Juru ukur bersama dan ganti rugi ternak: sengketa selesai dengan damai, reputasi naik, kas berkurang.": "Joint surveyors and livestock compensation: the dispute ends peacefully, reputation rises, the treasury shrinks.",
+  "Juru ukur kedua negeri mengukur ulang batas ": "Surveyors of both realms resurvey the border of ",
+  "Patok batas digeser dan ternak tetangga masuk ladang; kedua istana saling menuduh.": "Border markers are moved and the neighbour's livestock stray into fields; both courts trade accusations.",
+  "Penginapan, dapur umum, dan pengawalan peziarah: legitimasi dan kesetiaan Pendeta naik, pasar ramai.": "Lodging, soup kitchens, and pilgrim escorts: legitimacy and Priest loyalty rise, and the market bustles.",
+  "Perkuat pos perbatasan": "Fortify the border posts",
+  "Pos jaga dan patok batu berdiri di perbatasan ": "Guard posts and stone markers stand on the border of ",
+  "Pungut bea peziarah": "Levy a pilgrim toll",
+  "Rombongan peziarah datang dari jauh membawa relik; kota ramai dan pasar hidup.": "Pilgrim bands arrive from afar bearing a relic; the city is crowded and the market alive.",
+  "Sengketa Perbatasan": "Border Dispute",
+  "Setiap rombongan membayar bea masuk kota: kas terisi, Pendeta dan peziarah tersinggung.": "Every band pays a city entry toll: the treasury fills, and Priests and pilgrims take offence.",
+  "Sponsori ziarah dari kas istana": "Sponsor the pilgrimage from the court treasury",
+  "Ziarah berjalan sendiri; kota tetap ramai tanpa campur tangan istana.": "The pilgrimage proceeds on its own; the city stays busy without court interference.",
+  "Ziarah Relik Suci": "Pilgrimage of the Holy Relic"
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -14586,7 +14752,28 @@ CivitasI18N.register('zh', 'engine', {
   "Tebusan istana hanya untuk dirimu dan kerabat dinastimu; ": "宫廷赎金只用于你和你的王朝亲族；",
   "Ternak sakit di ": "以下地区的病畜",
   "Utang itu baru diambil tahun ini dan kasmu masih positif; kreditur menolak memotong pinjaman segar. Tunggu setahun, lunasi sebagian, atau buktikan kesulitan nyata.": "那笔债务今年才借，国库仍为正数；债权人拒绝削减新贷款。等一年、偿还一部分，或证明确有困难。",
-  "Wabah Ternak": "牲畜疫病"
+  "Wabah Ternak": "牲畜疫病",
+  " dan ganti rugi ternak dibayar. Sengketa selesai dengan segel dan jabat tangan.": "，牲畜赔偿也已付清。争端以印章与握手告终。",
+  " emas. Kas terisi, tetapi Pendeta menyebutnya memeras orang saleh.": " 金币。国库充实，但祭司称这是榨取虔诚之人。",
+  ". Sengketa berhenti dan benteng menguat, tetapi istana tetangga mencatat penghinaan itu.": "。争端平息、要塞加固，但邻国宫廷记下了这份羞辱。",
+  "Bangun pos jaga dan patok batu permanen: sengketa berhenti dan benteng provinsi naik, tetapi tetangga tersinggung.": "修建哨所与永久界石：争端平息，省份要塞提升，但邻国心生不满。",
+  "Bayar ganti rugi & ukur ulang batas": "支付赔偿并重新勘测边界",
+  "Bea peziarah mengumpulkan ": "朝圣税共收得 ",
+  "Biarkan peziarah lewat": "任朝圣者通行",
+  "Istana mensponsori ziarah: penginapan dan dapur umum penuh, Pendeta memuji takhta, dan pasar ikut ramai.": "宫廷资助朝圣：旅店与施粥棚人满为患，祭司称颂王座，市场也随之热闹。",
+  "Juru ukur bersama dan ganti rugi ternak: sengketa selesai dengan damai, reputasi naik, kas berkurang.": "联合勘测与牲畜赔偿：争端和平解决，声望上升，国库减少。",
+  "Juru ukur kedua negeri mengukur ulang batas ": "两国勘测员重新勘测了",
+  "Patok batas digeser dan ternak tetangga masuk ladang; kedua istana saling menuduh.": "界标被移动，邻国的牲畜闯入田地；两国宫廷互相指责。",
+  "Penginapan, dapur umum, dan pengawalan peziarah: legitimasi dan kesetiaan Pendeta naik, pasar ramai.": "住宿、施粥与朝圣护送：合法性与祭司忠诚上升，市场热闹。",
+  "Perkuat pos perbatasan": "加固边境哨所",
+  "Pos jaga dan patok batu berdiri di perbatasan ": "哨所与界石矗立在",
+  "Pungut bea peziarah": "征收朝圣税",
+  "Rombongan peziarah datang dari jauh membawa relik; kota ramai dan pasar hidup.": "朝圣队伍自远方携圣物而来；城市拥挤，市场生机勃勃。",
+  "Sengketa Perbatasan": "边境争端",
+  "Setiap rombongan membayar bea masuk kota: kas terisi, Pendeta dan peziarah tersinggung.": "每支队伍都要缴纳入城税：国库充实，祭司与朝圣者却心生不满。",
+  "Sponsori ziarah dari kas istana": "以宫廷国库资助朝圣",
+  "Ziarah berjalan sendiri; kota tetap ramai tanpa campur tangan istana.": "朝圣自行进行；无需宫廷干预，城市依旧热闹。",
+  "Ziarah Relik Suci": "圣物朝圣"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -18577,9 +18764,10 @@ CivitasI18N.register('zh', 'map', {
     });
 
     /* --- label kerajaan --- */
+    var kingdomPlaced = []; /* dipakai label ibu kota menghindari tabrakan */
     if (mode !== 'terrain') {
       var labels = kingdomLabels(geo, state);
-      var placed = [];
+      var placed = kingdomPlaced;
       var order = (state.kingdoms || []).filter(function (k) {
         return k.alive !== false && labels[k.id];
       }).sort(function (a, b) {
@@ -18594,16 +18782,21 @@ CivitasI18N.register('zh', 'map', {
            persis, dan tidak ada awalan yang dipotong di sini lagi */
         var label = kingdomLabel(state, k);
         if (!label) return;
-        var size = clamp((7.3 + Math.min(L.n, 16) * .5) * Math.pow(s / .32, .62), 6.8, 28);
-        /* muatkan ke lebar wilayahnya sendiri */
+        /* Lantai 8,5px untuk SEMUA kerajaan (audit HP 390px: kerajaan
+           2 provinsi ~8,5px bisa tertekan fit-to-width sampai 6,6px =
+           tak terbaca). Bila nama tidak muat di lebar wilayahnya pada
+           lantai itu, label tetap 8,5px dan meluber sedikit ke wilayah
+           tetangga — lebih baik terbaca daripada menyusut. Kerajaan
+           1 provinsi kini ikut dilabeli sejak tampilan penuh; ia
+           diproses terakhir (urutan n menurun) dan uji tabrakan di
+           bawah yang menentukan tampil/tidaknya, bukan gerbang zoom. */
+        var size = clamp((7.3 + Math.min(L.n, 16) * .5) * Math.pow(s / .32, .62), 8.5, 28);
+        /* muatkan ke lebar wilayahnya sendiri, tanpa menembus lantai */
         ctx.font = '700 ' + size + 'px ' + mapFont();
         var spacing = size * .10;
         var tw = ctx.measureText(label).width + spacing * label.length;
         var maxW = Math.max(L.run * s * 1.5, 54);
-        if (tw > maxW) { size *= maxW / tw; spacing = size * .10; }
-        if (size < 6.6 && !mine) return;          /* kerajaan mungil: zoom dulu */
-        if (L.n < 2 && zoom < 1.6 && !mine) return;
-        size = Math.max(size, mine ? 8.5 : size);
+        if (tw > maxW) { size = Math.max(8.5, size * maxW / tw); spacing = size * .10; }
         ctx.font = '700 ' + size + 'px ' + mapFont();
         tw = ctx.measureText(label).width + spacing * label.length;
         /* jangkar di luar layar (zoom ke wilayah lain) = jangan gambar:
@@ -18631,9 +18824,15 @@ CivitasI18N.register('zh', 'map', {
       });
     }
 
-    /* nama provinsi saat dekat: terpilih/ibu kota/kota besar menang,
-       nama yang bertabrakan dicarikan baris lain atau dilewati */
-    if (zoom >= 1.7 || s > .95) {
+    /* Nama provinsi saat dekat: terpilih/ibu kota/kota besar menang,
+       nama yang bertabrakan dicarikan baris lain atau dilewati.
+       Ibu kota (dan provinsi terpilih) sudah dilabeli mulai zoom 1,25
+       — dulu pemain harus zoom 1,7 hanya untuk tahu nama ibu kota;
+       semua provinsi tetap baru pada zoom 1,7 supaya peta HP tidak
+       penuh. Di pita 1,25–1,7 label ibu kota juga menghindari label
+       kerajaan (yang masih pekat penuh di zoom itu). */
+    if (zoom >= 1.25 || s > .95) {
+      var capitalOnly = zoom < 1.7 && s <= .95;
       var provSize = clamp(9.5 * Math.sqrt(s / .55), 9, 12.5);
       ctx.font = 'italic 600 ' + provSize + 'px ' + mapFont();
       var provPlaced = [];
@@ -18644,6 +18843,8 @@ CivitasI18N.register('zh', 'map', {
         }
         return pri(b) - pri(a);
       }).forEach(function (p) {
+        if (capitalOnly && !p.capital &&
+            String(p.id) !== String(opts.selectedId)) return;
         var c = geo.centers[p.id]; if (!c || !p.name) return;
         var rawX = X(c[0]);
         if (rawX < 8 || rawX > w - 8 || Y(c[1]) < 4 || Y(c[1]) > h - 4) return;
@@ -18657,7 +18858,11 @@ CivitasI18N.register('zh', 'map', {
           if (sy < 13 || sy > h - 10) return;
           var rect = { x: sx - tw / 2, y: sy - provSize * .65, w: tw, h: provSize * 1.3 };
           if (provPlaced.some(function (r) { return rectsOverlap(rect, r, 3); }) ||
-              reservedRects.some(function (r) { return rectsOverlap(rect, r, 3); })) return;
+              reservedRects.some(function (r) { return rectsOverlap(rect, r, 3); }) ||
+              (capitalOnly && kingdomPlaced.some(function (q) {
+                return rectsOverlap(rect,
+                  { x: q.x - q.w / 2, y: q.y - q.h * .65, w: q.w, h: q.h * 1.3 }, 3);
+              }))) return;
           chosen = { sy: sy, rect: rect };
         });
         if (!chosen) return;
@@ -22167,6 +22372,7 @@ function enterGame(state, toTab) {
   S = normalizeState(state); screen = 'game'; tab = toTab || 'overview';
   selectedProvince = null; mapView = { zoom: 1, ox: 0, oy: 0 };
   histLimit = 150; treeLimit = 260; histQuery = ''; histFilter = 'all'; dirty = false;
+  lastRenderedTab = null;   /* render pertama = masuk tab: pohon Dinasti memusat */
   lastYear = S.date.year; lastHistoryLen = S.history.length;
   lastStatus = S.player.status; lastCharId = S.player.characterId; decisionShown = {};
   applyLocalGrants();          /* bundle diterapkan kanonis */
@@ -22341,9 +22547,80 @@ function refreshHUD() {
   bindHudCues();   /* posisi geser pill dipulihkan, pudar tepi dihitung lagi */
   restoreFocus(keep, h);
 }
-function renderTab() {
+/* Render bulanan (tick) menggambar ulang tab yang sama: tanpa ini
+   scroll internal (.tree-scroll/.table-wrap) + window hancur dan isian
+   yang belum diterapkan (pinjaman, unit, slider pajak) hilang tiap
+   bulan, dan pohon Dinasti memusat ulang. Mekanisme:
+   - renderTab(true) HANYA dari tick bulanan; render lain (pindah tab,
+     aksi pemain, saringan) tidak memulihkan apa pun — nilai hasil
+     simulasi/aksi (mis. slider sesudah Tetapkan) tidak ditimpa basi.
+   - Isian hanya dipulihkan bila KOTOR: nilainya beda dari nilai bawaan
+     render terakhir (defaultValue/defaultChecked/opsi selected).
+     Isian bersih mengikuti nilai simulasi terbaru apa adanya.
+   - Scroll: window + elemen internal ber-overflow auto/scroll yang
+     sedang tergeser, dikunci id atau kelas+urutan di #content. */
+var lastRenderedTab = null;
+function scrollKeyOf(el, rootEl) {
+  if (el.id) return '#' + el.id;
+  var cls = String(el.className || '').trim().split(/\s+/).filter(Boolean);
+  if (!cls.length) return null;
+  var sel = '.' + cls.join('.');
+  var same = rootEl.querySelectorAll(sel);
+  var idx = Array.prototype.indexOf.call(same, el);
+  return idx >= 0 ? sel + '[' + idx + ']' : null;
+}
+function captureTabState(c) {
+  var st = { x: window.scrollX, y: window.scrollY, scrolls: [], fields: {} };
+  Array.prototype.forEach.call(c.querySelectorAll('*'), function (el) {
+    if (!el.scrollLeft && !el.scrollTop) return;
+    var cs = window.getComputedStyle(el);
+    if (!/(auto|scroll)/.test(cs.overflowX + ' ' + cs.overflowY)) return;
+    var key = scrollKeyOf(el, c);
+    if (key) st.scrolls.push({ key: key, left: el.scrollLeft, top: el.scrollTop });
+  });
+  Array.prototype.forEach.call(
+    c.querySelectorAll('input[id],select[id],textarea[id]'), function (el) {
+      if (el.type === 'file' || el.type === 'password') return;
+      var dirtyField, val = el.value;
+      if (el.tagName === 'SELECT') {
+        var def = null;
+        Array.prototype.forEach.call(el.options, function (o) {
+          if (o.defaultSelected) def = o.value;
+        });
+        if (def === null && el.options.length) def = el.options[0].value;
+        dirtyField = String(val) !== String(def);
+      } else if (el.type === 'checkbox' || el.type === 'radio') {
+        dirtyField = el.checked !== el.defaultChecked; val = el.checked;
+      } else dirtyField = String(val) !== String(el.defaultValue);
+      if (dirtyField) st.fields[el.id] = val;
+    });
+  return st;
+}
+function restoreTabState(c, st) {
+  if (!st) return;
+  Object.keys(st.fields).forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el || !c.contains(el)) return;
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = !!st.fields[id];
+    else el.value = st.fields[id];
+    if (el.type === 'range') {   /* label persen pasangan slider ikut */
+      var lab = document.getElementById(id + '-v');
+      if (lab) lab.textContent = el.value + '%';
+    }
+  });
+  st.scrolls.forEach(function (sc) {
+    var el = null, m = /^(.*)\[(\d+)\]$/.exec(sc.key);
+    if (sc.key.charAt(0) === '#') el = document.getElementById(sc.key.slice(1));
+    else if (m) el = c.querySelectorAll(m[1])[Number(m[2])];
+    if (el && c.contains(el)) { el.scrollLeft = sc.left; el.scrollTop = sc.top; }
+  });
+  window.scrollTo(st.x, st.y);
+}
+function renderTab(monthly) {
   var c = $('#content'); if (!c || !S) return;
   var keepFocus = captureFocus(c);
+  var sameTab = lastRenderedTab === tab;
+  var keepState = (monthly && sameTab) ? captureTabState(c) : null;
   displayState(S);
   if (portraitKeep) portraitKeep = false; else portraitScreenReset();
   var views = { overview: viewOverview, map: viewMap, dynasty: viewDynasty,
@@ -22357,10 +22634,11 @@ function renderTab() {
       '<div class="btn-row"><button class="btn primary" data-act="tab" data-v="overview">Ikhtisar</button>' +
       '<button class="btn light" data-act="quick-save">Simpan</button>' +
       '<button class="btn light" data-act="home">Menu Utama</button></div></div>';
+    lastRenderedTab = tab;
     return;
   }
   if (tab === 'map') initMap();
-  if (tab === 'dynasty') { /* pohon besar: pendiri di tengah, jangan buka di ruang kosong kiri */
+  if (tab === 'dynasty' && !sameTab) { /* masuk tab: pohon besar, pendiri di tengah; render bulanan/aksi tidak memusat ulang */
     var ts = c.querySelector('.tree-scroll');
     if (ts) {
       var meCard = ts.querySelector('.person.me') || ts.querySelector('.person');
@@ -22380,6 +22658,8 @@ function renderTab() {
       if (box) box.innerHTML = histResultsHTML();   /* fokus ketik tetap */
     });
   }
+  restoreTabState(c, keepState);   /* sesudah bind: label slider + scroll utuh */
+  lastRenderedTab = tab;
   restoreFocus(keepFocus, c);
 }
 function setSpeed(v) {
@@ -22417,7 +22697,7 @@ function tick() {
   var busy = ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName);
   var dialogOpen = !!document.getElementById('dialog-root').children.length;
   if (tab === 'map') { drawMap(); var pd = $('#prov-detail'); if (pd && !busy && !dialogOpen) pd.innerHTML = provinceDetail(); }
-  else if (!busy && !dialogOpen) renderTab();
+  else if (!busy && !dialogOpen) renderTab(true);   /* bulanan: scroll+isian kotor dipulihkan */
   if (!busy) maybeShowDecision();
 }
 /* Dubbing kejadian besar: dibaca dari sejarah terbaru dinasti pemain
@@ -25676,8 +25956,8 @@ function viewEconomy() {
     }).join('') + '</tbody></table></div></div>' +
   '</div><div class="stack">' +
     '<div class="panel"><h2>Pajak &amp; Bea</h2>' +
-    '<label class="f" for="tax">Pajak — <span id="tax-v">' + pct(k.taxRate) + '%</span></label>' +
-    '<input type="range" id="tax" min="0" max="60" value="' + pct(k.taxRate) + '">' +
+    '<label class="f" for="tax">Pajak — <span id="tax-v">' + Math.min(40, pct(k.taxRate)) + '%</span></label>' +
+    '<input type="range" id="tax" min="0" max="40" value="' + Math.min(40, pct(k.taxRate)) + '">' +
     '<p class="small muted">Pajak tinggi mengisi kas dan memanaskan keresahan provinsi.</p>' +
     '<label class="f" for="customs">Bea cukai — <span id="customs-v">' + pct(k.customsRate) + '%</span></label>' +
     '<input type="range" id="customs" min="0" max="40" value="' + pct(k.customsRate) + '">' +
