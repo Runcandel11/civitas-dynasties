@@ -1214,6 +1214,51 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
 @media(max-width:340px){.build-grid{grid-template-columns:1fr} .ledger-net b{font-size:22px}}
 
+/* ---------- krisis kerajaan: panel kebijakan & baris buku kas ----------
+   HP dulu: kartu satu kolom di 390px, fakta dua kolom yang boleh
+   membungkus, angka kas tidak pernah terpotong. Amber untuk krisis
+   biasa, merah anggur untuk yang berat — tema perkamen yang sama. */
+.crisis-panel h2 svg{width:20px;height:20px;vertical-align:-3px}
+.crisis-summary{font-size:14px;color:#4a3312;overflow-wrap:anywhere}
+.crisis-card{margin-top:12px;padding:14px;border-radius:6px;min-width:0;
+  border:1px solid #a97c2f;box-shadow:inset 4px 0 0 #b57a1e,0 3px 9px rgba(70,48,16,.16);
+  background:linear-gradient(165deg,rgba(252,240,205,.92),rgba(240,214,160,.72))}
+.crisis-card.is-severe{border-color:var(--wine2);
+  box-shadow:inset 4px 0 0 var(--wine2),0 3px 9px rgba(70,48,16,.2);
+  background:linear-gradient(165deg,rgba(250,232,208,.94),rgba(233,196,168,.78))}
+.crisis-card-head{display:flex;gap:12px;align-items:center;min-width:0}
+.crisis-card-head h3{font-size:19px;margin:0 0 2px;color:#3a270e;overflow-wrap:anywhere}
+.crisis-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));
+  gap:8px;margin:11px 0 2px}
+.crisis-stat{border:1px solid rgba(107,79,34,.3);border-radius:5px;padding:7px 9px;
+  min-width:0;background:rgba(255,251,238,.55)}
+.crisis-stat .k{font-size:11px;line-height:1.35;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--muted);overflow-wrap:anywhere}
+.crisis-stat .v{font-weight:700;font-size:14.5px;line-height:1.3;margin-top:2px;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.crisis-policies-head{font-family:var(--serif);font-size:13px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;color:#5c421c;margin:13px 0 7px}
+.crisis-policies{display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:9px}
+.crisis-policy-btn{min-width:0;overflow-wrap:anywhere}
+.crisis-policy-btn:disabled{opacity:.62;cursor:not-allowed}
+.crisis-policy-btn:disabled:hover{filter:none}
+.choice-btn .crisis-policy-cost{font-weight:700;color:var(--wine);
+  font-variant-numeric:tabular-nums}
+.choice-btn .crisis-policy-reason{font-weight:700;color:#7a3b12}
+.crisis-compact{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;
+  margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;
+  min-width:0;background:linear-gradient(180deg,rgba(255,248,228,.55),rgba(230,205,160,.32))}
+.crisis-compact .grow{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.crisis-compact-cost{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ledger-crisis-head{color:var(--wine)}
+.ledger-crisis-row{align-items:baseline}
+.ledger-crisis-meta{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.ledger-crisis-total{font-weight:700;color:var(--wine)}
+.pill-crisis{cursor:pointer}
+.pill-crisis:focus-visible{outline:3px solid #e6c876;outline-offset:2px}
+@media(max-width:340px){.crisis-facts{grid-template-columns:1fr}
+  .crisis-policies{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -2250,12 +2295,381 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var r = clamp(rate || 0, 0, 0.4);
     return Math.max(0.2, (1 - 3.2 * r * r - 0.7 * r) * 1.12);
   }
+  /* =====================================================================
+   * KRISIS DI NERACA BULANAN (perintah bos 11 Des 2026)
+   * Dulu bencana hanya memotong stok/produksi diam-diam: laporan kas
+   * tidak pernah menunjukkan event, jadi kas negeri sehat nyaris tidak
+   * bisa minus dan kartu keputusan tidak memperlihatkan biaya/efeknya.
+   * Kini setiap event negatif aktif di provinsi kerajaan dan setiap
+   * perang aktif adalah baris biaya krisis nyata di monthlyReport(),
+   * diskalakan dari hasil kotor provinsi (sebelum penalti kelangkaan/
+   * keresahan, supaya biayanya tidak menyusut justru saat krisis
+   * memburuk) dan tingkat keparahan. Kalibrasi diukur dari negeri awal
+   * (bersih normal +8,9 s.d. +55,6/bulan): krisis tingkat 1 satu
+   * provinsi ~3 emas/bulan — menggerus, biasanya tidak membalik negeri
+   * sehat; tingkat 3 ~13/provinsi, jadi bencana berat di banyak
+   * provinsi, krisis bertumpuk, atau perang (logistik kampanye 120%
+   * biaya pasukan + per provinsi) benar-benar bisa membuat kas minus
+   * sementara, dan pulih sendiri sesudah event/perang berakhir.
+   * Kebijakan krisis (lumbung/impor/subsidi/penjatahan/keringanan
+   * pajak/karantina/bangun ulang/patroli) diterbitkan sekali per
+   * event lewat kartu keputusan ATAU aksi crisisPolicy dari layar
+   * Ekonomi — satu fungsi penerapan yang sama, pratinjau biaya dan
+   * biaya bulanan sesudahnya dari rumus yang sama. Tanpa kebijakan,
+   * krisis memburuk tiap bulan (eskalasi berbatas) sampai kelaparan
+   * dan keresahan bisa memicu pemberontakan lewat sistem yang ada.
+   * Field event baru (response/relief/escalation/supply/responseCost)
+   * semuanya opsional: save lama tanpa field itu dibaca sebagai
+   * krisis yang belum ditanggapi.
+   * ===================================================================== */
+  var FOOD_CRISIS = ['drought', 'cropFailure', 'pests', 'harshWinter', 'flood'];
+  var CRISIS_SEVERITY = [0, 0.07, 0.165, 0.30];
+  var CRISIS_TYPE_MOD = { drought: 1, cropFailure: 1, flood: 0.95, pests: 0.8,
+    harshWinter: 0.85, plague: 1.15, fire: 0.9, quake: 1.05, storm: 0.85,
+    bandits: 0.7, pirates: 0.75, scandal: 0.45 };
+  function crisisPolicyText(id, food) {
+    var texts = {
+      granary: { label: 'Buka lumbung kerajaan',
+        desc: 'Bagikan cadangan pangan nyata ke provinsi krisis: biaya bulanan dan kelangkaan turun sebanding cakupan lumbung.' },
+      import: { label: 'Impor pangan darurat',
+        desc: 'Beli pangan dari pasar dunia pada harga pasar, tunai atau kredit, lalu kirim ke provinsi krisis.' },
+      subsidy: food
+        ? { label: 'Subsidi pangan',
+            desc: 'Istana menanggung sebagian harga pangan: pasokan masuk dan keresahan turun, dibayar dari kas.' }
+        : { label: 'Bantuan dan subsidi istana',
+            desc: 'Bantuan tunai dan pangan dari istana meredam keresahan dan sebagian biaya krisis.' },
+      rationing: { label: 'Penjatahan pangan',
+        desc: 'Ransum ketat mengawetkan stok dengan biaya kecil, tetapi rakyat menggerutu.' },
+      taxRelief: { label: 'Ringankan pajak sementara',
+        desc: 'Pajak provinsi krisis diliburkan: keresahan turun, tetapi kas hampir tidak terbantu karena pajak ikut hilang.' },
+      quarantine: { label: 'Karantina & tabib istana',
+        desc: 'Wabah lebih cepat reda; dagang dan kas terpukul.' },
+      rebuild: { label: 'Bangun ulang dengan kas istana',
+        desc: 'Infrastruktur dan kemakmuran pulih.' },
+      patrol: { label: 'Kirim patroli bersenjata',
+        desc: 'Rute dagang diamankan dengan biaya.' },
+      investigate: { label: 'Selidiki & bersihkan istana',
+        desc: 'Wibawa pulih, faksi tersinggung.' },
+      ignore: { label: 'Abaikan',
+        desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
+    };
+    return texts[id] || texts.ignore;
+  }
+  function crisisChoice(id, food) {
+    var t = crisisPolicyText(id, food);
+    return { id: id, label: t.label, desc: t.desc };
+  }
+  function crisisGrossOutput(p) {
+    return provinceOutput(p) / Math.max(0.35,
+      (1 - clamp(p.scarcity, 0, 80) / 160) * (1 - clamp(p.unrest, 0, 100) / 350));
+  }
+  function crisisProvinceMonthly(state, k, e, p, reliefOverride) {
+    var relief = reliefOverride != null ? reliefOverride
+      : clamp(e.relief || 0, 0, 0.75);
+    var mod = CRISIS_TYPE_MOD[e.type] || 1;
+    if (e.type === 'drought' && hasTech(k, 'irrigation')) mod *= 0.75;
+    if (e.type === 'plague' && hasTech(k, 'medicine')) mod *= 0.6;
+    if (isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) mod *= 0.5;
+    return Math.max(0, crisisGrossOutput(p) *
+      (CRISIS_SEVERITY[clamp(Math.round(e.severity || 1), 1, 3)] || 0.07) * mod *
+      (1 + 0.18 * clamp(e.escalation || 0, 0, 4)) * (1 - relief));
+  }
+  function crisisEventProvinces(state, k, e) {
+    return (e.provinceIds || []).map(function (id) { return prov(state, id); })
+      .filter(function (p) { return p && p.ownerId === k.id; });
+  }
+  function crisisEventMonthly(state, k, e, reliefOverride) {
+    return crisisEventProvinces(state, k, e).reduce(function (a, p) {
+      return a + crisisProvinceMonthly(state, k, e, p, reliefOverride);
+    }, 0);
+  }
+  /* Baris krisis satu kerajaan: event negatif aktif per provinsi miliknya
+   * + perang aktif yang melibatkannya (sekutu menanggung sebagian
+   * logistik). Biaya perang dari biaya pasukan akhir, jadi penghematan
+   * istana dan pasukan yang ramping benar-benar membantu. */
+  function crisisRows(state, k, provs, upkeep) {
+    var rows = [], owned = {};
+    provs.forEach(function (p) { owned[p.id] = p; });
+    (state.events || []).forEach(function (e) {
+      if (e.monthsLeft <= 0 || NEGATIVE_EVENTS.indexOf(e.type) < 0) return;
+      (e.provinceIds || []).forEach(function (id) {
+        var p = owned[id]; if (!p) return;
+        rows.push({ id: e.id, type: e.type, name: e.name, provinceId: p.id,
+          provinceName: p.name, monthsLeft: e.monthsLeft, severity: e.severity,
+          monthly: round1(crisisProvinceMonthly(state, k, e, p)),
+          response: e.response || null, food: FOOD_CRISIS.indexOf(e.type) >= 0 });
+      });
+    });
+    /* Pindai perang dari belakang seperti activeWars(), tanpa membangun
+     * array: laporan ini dipanggil tiap kerajaan tiap bulan. */
+    for (var i = state.wars.length - 1; i >= 0; i--) {
+      var w = state.wars[i];
+      if (w.startYear < state.date.year - 8) break;
+      if (!w.active) continue;
+      var principal = w.attackerId === k.id || w.defenderId === k.id;
+      var ally = (w.defenderAllies || []).indexOf(k.id) >= 0 ||
+        (w.attackerAllies || []).indexOf(k.id) >= 0;
+      if (!principal && !ally) continue;
+      rows.push({ id: null, type: 'war', name: 'Perang', provinceId: null,
+        provinceName: null, monthsLeft: null, severity: 3,
+        monthly: round1((upkeep * 1.2 + provs.length * 2) * (principal ? 1 : 0.35)),
+        response: null, food: false });
+    }
+    return rows;
+  }
+  /* Rencana semua kebijakan untuk satu event: satu sumber kebenaran
+   * untuk pratinjau UI, penerapan, dan pilihan AI. Kebutuhan pangan
+   * nyata dari konsumsi provinsi (penduduk/2000 per bulan) x sisa
+   * bulan x porsi hasil yang hilang; harga impor dari pasar dunia. */
+  function crisisPlans(state, k, e) {
+    var provs = crisisEventProvinces(state, k, e);
+    if (!provs.length || e.monthsLeft <= 0 ||
+        NEGATIVE_EVENTS.indexOf(e.type) < 0) return [];
+    var food = FOOD_CRISIS.indexOf(e.type) >= 0;
+    var labor = provs.reduce(function (a, p) { return a + p.population / 2000; }, 0);
+    var months = Math.max(1, e.monthsLeft), sev = clamp(Math.round(e.severity || 1), 1, 3);
+    var price = (state.market && state.market.prices.grain) || 1;
+    var baseMonthly = crisisEventMonthly(state, k, e, 0);
+    var need = food ? labor * months * (0.06 + 0.14 * sev)
+      : e.type === 'plague' ? labor * months * 0.10 * sev : labor * months * 0.15;
+    function monthlyFor(relief, mutate) {
+      var simpan = provs.map(function (p) {
+        return { infrastructure: p.infrastructure, prosperity: p.prosperity };
+      });
+      if (mutate) provs.forEach(mutate);
+      var v = round1(crisisEventMonthly(state, k, e, relief));
+      provs.forEach(function (p, i) {
+        p.infrastructure = simpan[i].infrastructure; p.prosperity = simpan[i].prosperity;
+      });
+      return v;
+    }
+    function plan(id, o) {
+      var t = crisisPolicyText(id, food);
+      return { id: id, label: t.label, desc: t.desc, cost: Math.round(o.cost || 0),
+        relief: o.relief || 0, amount: o.amount || 0, need: need,
+        coverage: o.coverage != null ? o.coverage : 1,
+        monthlyAfter: o.ends ? 0 : monthlyFor(o.relief || 0, o.mutate),
+        available: o.available !== false, reason: o.reason || null, ends: !!o.ends };
+    }
+    var granaryAmount = Math.min(k.granary || 0, need);
+    var coverage = need > 0 ? clamp(granaryAmount / need, 0, 1) : 0;
+    var granary = plan('granary', { amount: granaryAmount, coverage: coverage,
+      relief: (food ? 0.72 : 0.48) * coverage, available: (k.granary || 0) >= 5,
+      reason: (k.granary || 0) >= 5 ? null : 'Lumbung hampir kosong (kurang dari 5 pangan).' });
+    var subsidy = food
+      ? plan('subsidy', { amount: need * 0.55, relief: 0.48,
+          cost: need * price * 0.45 * (1 + (k.inflation || 0) * 0.5) })
+      : plan('subsidy', { amount: need, relief: 0.42,
+          cost: Math.max(18, baseMonthly * months * 0.65) });
+    var ignore = plan('ignore', { relief: 0 });
+    var plans;
+    if (food) {
+      plans = [granary,
+        plan('import', { amount: need, relief: 0.68,
+          cost: need * price * 1.15 * (1 + (k.inflation || 0) * 0.5) }),
+        subsidy,
+        plan('rationing', { relief: 0.34, cost: 5 + labor * 0.2 }),
+        plan('taxRelief', { relief: 0.06 }),
+        ignore];
+    } else if (e.type === 'plague') {
+      plans = [plan('quarantine', { relief: 0.55, cost: 25 + labor * 0.8 * sev,
+          mutate: function (p) { p.prosperity = clamp(p.prosperity - 4, 5, 100); } }),
+        granary, subsidy, ignore];
+    } else if (e.type === 'bandits' || e.type === 'pirates') {
+      plans = [plan('patrol', { relief: 1, ends: true, cost: 25 + labor * 0.7 * sev }),
+        ignore];
+    } else if (e.type === 'scandal') {
+      plans = [plan('investigate', { relief: 1, ends: true, cost: 20 + labor * 0.3 }),
+        ignore];
+    } else {
+      plans = [plan('rebuild', { relief: 0.65, cost: 30 + labor * sev,
+          mutate: function (p) {
+            p.infrastructure = clamp(p.infrastructure + 22, 0, 100);
+            p.prosperity = clamp(p.prosperity + 8, 5, 100);
+          } }),
+        subsidy, ignore];
+    }
+    if (e.response) {
+      /* Satu kebijakan per event: yang aktif ditandai dengan biaya dan
+       * neraca sebenarnya, sisanya tidak tersedia lagi. */
+      plans.forEach(function (pl) {
+        pl.active = pl.id === e.response;
+        pl.available = false;
+        pl.reason = 'Kebijakan sudah diterbitkan untuk krisis ini.';
+        if (pl.active) {
+          pl.cost = Math.round(e.responseCost || 0);
+          pl.monthlyAfter = round1(crisisEventMonthly(state, k, e));
+        }
+      });
+    } else plans.forEach(function (pl) { pl.active = false; });
+    return plans;
+  }
+  function crisisPolicies(state, eventId) {
+    if (!state) return [];
+    if (state.version !== 2) migrateState(state);
+    var k = playerKingdom(state);
+    var e = (state.events || []).filter(function (x) { return x.id === eventId; })[0];
+    if (!k || !e) return [];
+    ensureKingdomV2(state, k);
+    return crisisPlans(state, k, e).map(function (pl) {
+      return { id: pl.id, label: pl.label, desc: pl.desc, cost: pl.cost,
+        monthlyAfter: pl.monthlyAfter, available: pl.available, reason: pl.reason,
+        active: !!pl.active, response: e.response || null };
+    });
+  }
+  /* Pasokan dikirim bertahap tiap bulan, bukan ditimbun sekaligus
+   * melewati batas gudang provinsi. */
+  function deliverCrisisSupply(state, e) {
+    if (!(e.supply > 0)) return 0;
+    var provs = (e.provinceIds || []).map(function (id) { return prov(state, id); })
+      .filter(Boolean);
+    if (!provs.length) { e.supply = 0; return 0; }
+    var chunk = e.supply / Math.max(1, e.monthsLeft);
+    var totalPop = provs.reduce(function (a, p) { return a + p.population; }, 0) || 1;
+    provs.forEach(function (p) {
+      ensureProvinceV2(p);
+      p.stocks.grain = round2(p.stocks.grain + chunk * p.population / totalPop);
+    });
+    e.supply = round2(Math.max(0, e.supply - chunk));
+    return chunk;
+  }
+  /* Satu-satunya jalur penerapan kebijakan krisis: kartu keputusan,
+   * aksi crisisPolicy layar Ekonomi, dan AI semua lewat sini. */
+  function applyCrisisPolicy(state, k, e, choiceId) {
+    if (!k || !e || e.monthsLeft <= 0) return no('Krisis itu sudah berakhir.');
+    if (e.response) return no('Kebijakan sudah diterbitkan untuk krisis ini.');
+    var pl = crisisPlans(state, k, e).filter(function (x) { return x.id === choiceId; })[0];
+    if (!pl) return no('Kebijakan itu tidak tersedia untuk krisis ini.');
+    if (!pl.available) return no(pl.reason || 'Kebijakan itu tidak tersedia untuk krisis ini.');
+    var provs = crisisEventProvinces(state, k, e);
+    var names = provs.map(function (p) { return p.name; }).join(', ');
+    e.response = pl.id;
+    e.relief = clamp(pl.relief, 0, 0.75);
+    e.responseCost = pl.cost;
+    if (pl.cost > 0) payOrCredit(state, k, pl.cost);
+    if (pl.amount > 0) {
+      if (pl.id === 'granary') k.granary = round1(Math.max(0, (k.granary || 0) - pl.amount));
+      e.supply = round2((e.supply || 0) + pl.amount);
+      deliverCrisisSupply(state, e);
+    }
+    var msg;
+    if (pl.id === 'granary') {
+      provs.forEach(function (p) {
+        p.scarcity = Math.max(0, p.scarcity - 14 * pl.coverage);
+        p.unrest = clamp(p.unrest - 8 * pl.coverage, 0, 100);
+        p.foodSecurity = clamp((p.foodSecurity || 60) + 12 * pl.coverage, 0, 100);
+      });
+      k.legitimacy = clamp(k.legitimacy + 3 * pl.coverage, 1, 100);
+      msg = 'Lumbung dibuka untuk ' + names + ': ' + Math.round(pl.amount) +
+        ' pangan cadangan dikirim bertahap selama krisis. Biaya krisis kini ' +
+        pl.monthlyAfter + ' emas sebulan.';
+    } else if (pl.id === 'import') {
+      provs.forEach(function (p) {
+        p.scarcity = Math.max(0, p.scarcity - 10);
+        p.unrest = clamp(p.unrest - 6, 0, 100);
+        p.foodSecurity = clamp((p.foodSecurity || 60) + 10, 0, 100);
+      });
+      msg = Math.round(pl.amount) + ' pangan diimpor seharga ' + pl.cost +
+        ' emas (tunai dan kredit bila perlu) untuk ' + names +
+        '. Biaya krisis kini ' + pl.monthlyAfter + ' emas sebulan.';
+    } else if (pl.id === 'subsidy') {
+      provs.forEach(function (p) {
+        p.scarcity = Math.max(0, p.scarcity - 7);
+        p.unrest = clamp(p.unrest - 10, 0, 100);
+      });
+      msg = 'Subsidi istana seharga ' + pl.cost + ' emas berjalan di ' + names +
+        ': pasokan masuk, keresahan turun, biaya krisis kini ' +
+        pl.monthlyAfter + ' emas sebulan.';
+    } else if (pl.id === 'rationing') {
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest + 6, 0, 100); });
+      msg = 'Penjatahan pangan berlaku di ' + names +
+        ': stok awet dan biaya krisis kini ' + pl.monthlyAfter +
+        ' emas sebulan, tetapi rakyat menggerutu.';
+    } else if (pl.id === 'taxRelief') {
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 12, 0, 100); });
+      k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+      msg = 'Pajak ' + names + ' diliburkan selama krisis: keresahan turun, ' +
+        'tetapi biaya krisis tetap ' + pl.monthlyAfter +
+        ' emas sebulan karena pajak ikut hilang.';
+    } else if (pl.id === 'quarantine') {
+      e.monthsLeft = Math.max(1, Math.ceil(e.monthsLeft / 2));
+      provs.forEach(function (p) {
+        p.prosperity = clamp(p.prosperity - 4, 5, 100);
+        p.unrest = clamp(p.unrest - 5, 0, 100);
+      });
+      msg = 'Karantina dan tabib istana bekerja: wabah jauh lebih cepat reda.';
+    } else if (pl.id === 'rebuild') {
+      provs.forEach(function (p) {
+        p.infrastructure = clamp(p.infrastructure + 22, 0, 100);
+        p.prosperity = clamp(p.prosperity + 8, 5, 100);
+        p.unrest = clamp(p.unrest - 8, 0, 100);
+      });
+      e.monthsLeft = Math.max(1, e.monthsLeft - 1);
+      msg = 'Tukang istana membangun ulang ' + names + '.';
+    } else if (pl.id === 'patrol') {
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 5, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      refreshTradeRoutes(state);
+      msg = 'Patroli bersenjata membersihkan jalur dagang; rute berjalan lagi.';
+    } else if (pl.id === 'investigate') {
+      k.legitimacy = clamp(k.legitimacy + 7, 1, 100);
+      k.reputation = clamp((k.reputation || 62) + 5, 0, 100);
+      k.factions.forEach(function (f) { f.loyalty = clamp(f.loyalty - 5, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Istana dibersihkan; skandal berhenti, beberapa faksi tersinggung.';
+    } else {
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest + 4, 0, 100); });
+      msg = 'Istana memilih tidak campur tangan. Krisis di ' + names +
+        ' memburuk tiap bulan sampai berakhir sendiri.';
+    }
+    return ok(msg);
+  }
+  /* AI menerbitkan satu kebijakan per krisis sesuai kas, lumbung, dan
+   * watak penguasanya — kaya mengimpor/mensubsidi, lumbung penuh
+   * dibuka, miskin menjatah atau membiarkan. Tanpa lemparan RNG dan
+   * tanpa kredit darurat: AI miskin tidak membeli jalan keluar yang
+   * membuatnya bangkrut permanen. */
+  function aiCrisisPolicy(state, k, e) {
+    if (e.response) return;
+    var plans = crisisPlans(state, k, e);
+    if (!plans.length) return;
+    var by = {};
+    plans.forEach(function (pl) { by[pl.id] = pl; });
+    var pers = k.personality || {};
+    var ruler = ch(state, k.rulerId);
+    var traits = (ruler && ruler.traits) || [];
+    var kind = traits.indexOf('Baik Hati') >= 0 || traits.indexOf('Saleh') >= 0;
+    var cruel = traits.indexOf('Kejam') >= 0;
+    var reserve = kind ? 60 : cruel ? 220 : 130;
+    var afford = function (pl, extra) {
+      return pl && pl.available && k.gold >= pl.cost + (extra != null ? extra : reserve);
+    };
+    var choice = 'ignore';
+    if (FOOD_CRISIS.indexOf(e.type) >= 0) {
+      if (by.granary.available && by.granary.coverage >= 0.55) choice = 'granary';
+      else if (afford(by.import) && ((pers.economy || 0.5) >= 0.5 || k.gold > 700)) choice = 'import';
+      else if (by.granary.available && by.granary.coverage >= 0.3) choice = 'granary';
+      else if (afford(by.subsidy, 70) && ((pers.piety || 0.5) >= 0.45 || kind)) choice = 'subsidy';
+      else if ((e.severity >= 2 || k.gold > 40) && k.gold >= by.rationing.cost) choice = 'rationing';
+    } else if (e.type === 'plague') {
+      if (afford(by.quarantine)) choice = 'quarantine';
+      else if (by.granary.available && by.granary.coverage >= 0.4) choice = 'granary';
+      else if (afford(by.subsidy, 70)) choice = 'subsidy';
+    } else if (e.type === 'bandits' || e.type === 'pirates') {
+      if (afford(by.patrol, (pers.aggression || 0.5) >= 0.7 ? 0 : 70)) choice = 'patrol';
+    } else if (e.type === 'scandal') {
+      if (afford(by.investigate, 40)) choice = 'investigate';
+    } else if (afford(by.rebuild) && (pers.economy || 0.5) >= 0.45) choice = 'rebuild';
+    else if (afford(by.subsidy, 70)) choice = 'subsidy';
+    applyCrisisPolicy(state, k, e, choice);
+  }
   function monthlyReport(state, kingdomId) {
     if (state && state.version !== 2) migrateState(state);
     var k = kg(state, kingdomId);
-    var zero = { income: 0, expenses: 0, net: 0,
+    var zero = { income: 0, expenses: 0, net: 0, crises: [],
       breakdown: { tax: 0, customs: 0, trade: 0, tributeIn: 0, upkeep: 0, interest: 0,
-        administration: 0, local: 0, maintenance: 0, court: 0, tributeOut: 0 } };
+        administration: 0, local: 0, maintenance: 0, court: 0, tributeOut: 0,
+        crisis: 0 } };
     if (!k || !k.alive) return zero;
     var gov = govOf(k), laws = lawEffects(k);
     var ruler = effectiveRuler(state, k);
@@ -2347,16 +2761,21 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * bukan emas sulap — istana dan pasukan hidup lebih irit 12 bulan. */
     if (k.austerityMonths > 0) { local *= 0.62; maintenance *= 0.62; court *= 0.62; upkeep *= 0.86; }
     var administration = local + maintenance + court + tributeOut;
+    /* Krisis baris sendiri, bukan disembunyikan di administrasi: total
+     * persis jumlah baris crises yang ditampilkan UI. */
+    var crises = crisisRows(state, k, provs, upkeep);
+    var crisis = crises.reduce(function (a, c) { return a + c.monthly; }, 0);
     var income = tax + customs + trade + tributeIn;
-    var expenses = upkeep + interest + administration;
+    var expenses = upkeep + interest + administration + crisis;
     return {
       income: round1(income), expenses: round1(expenses), net: round1(income - expenses),
+      crises: crises,
       breakdown: { tax: round1(tax), customs: round1(customs), trade: round1(trade),
         tributeIn: round1(tributeIn),
         upkeep: round1(upkeep), interest: round1(interest),
         administration: round1(administration), local: round1(local),
         maintenance: round1(maintenance), court: round1(court),
-        tributeOut: round1(tributeOut) }
+        tributeOut: round1(tributeOut), crisis: round1(crisis) }
     };
   }
 
@@ -4746,22 +5165,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates'];
 
   function decisionChoices(kind) {
-    if (['drought', 'cropFailure', 'pests', 'harshWinter', 'flood'].indexOf(kind) >= 0) return [
-      { id: 'granary', label: 'Buka lumbung kerajaan', desc: 'Bagikan cadangan pangan: keresahan turun, wibawa naik.' },
-      { id: 'import', label: 'Impor pangan darurat', desc: 'Beli pangan dari pasar dunia, tunai atau kredit.' },
-      { id: 'tax', label: 'Pajak darurat', desc: 'Kas terisi cepat, rakyat menanggung bebannya.' },
-      { id: 'ignore', label: 'Abaikan', desc: 'Biarkan provinsi bertahan sendiri.' }];
-    if (kind === 'plague') return [
-      { id: 'quarantine', label: 'Karantina & tabib istana', desc: 'Wabah lebih cepat reda; dagang dan kas terpukul.' },
-      { id: 'granary', label: 'Kirim pangan & bantuan', desc: 'Rakyat terbantu, lumbung berkurang.' },
-      { id: 'ignore', label: 'Abaikan', desc: 'Wabah berjalan sendiri.' }];
-    if (['fire', 'quake', 'storm'].indexOf(kind) >= 0) return [
-      { id: 'rebuild', label: 'Bangun ulang dengan kas istana', desc: 'Infrastruktur dan kemakmuran pulih.' },
-      { id: 'tax', label: 'Pajak darurat pembangunan', desc: 'Rakyat membayar pembangunan kembali.' },
-      { id: 'ignore', label: 'Abaikan', desc: 'Reruntuhan dibiarkan.' }];
-    if (['bandits', 'pirates'].indexOf(kind) >= 0) return [
-      { id: 'patrol', label: 'Kirim patroli bersenjata', desc: 'Rute dagang diamankan dengan biaya.' },
-      { id: 'ignore', label: 'Abaikan', desc: 'Pedagang menanggung risikonya sendiri.' }];
+    /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
+     * penerapan). Pajak darurat tidak lagi ditawarkan untuk krisis
+     * pangan/bencana — kartu lama yang masih membawanya tetap bisa
+     * diselesaikan lewat jalur lama di resolveDecision. */
+    if (FOOD_CRISIS.indexOf(kind) >= 0) return ['granary', 'import', 'subsidy',
+      'rationing', 'taxRelief', 'ignore'].map(function (id) { return crisisChoice(id, true); });
+    if (kind === 'plague') return ['quarantine', 'granary', 'subsidy', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (['fire', 'quake', 'storm'].indexOf(kind) >= 0) return ['rebuild', 'subsidy', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (['bandits', 'pirates'].indexOf(kind) >= 0) return ['patrol', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'migrants') return [
       { id: 'settle', label: 'Tampung & beri tanah', desc: 'Penduduk dan tenaga kerja naik; pangan terpakai.' },
       { id: 'ignore', label: 'Tolak dengan sopan', desc: 'Mereka melanjutkan perjalanan.' }];
@@ -4771,9 +5186,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (kind === 'festival' || kind === 'bumper') return [
       { id: 'celebrate', label: 'Rayakan bersama rakyat', desc: 'Legitimasi dan kesetiaan naik.' },
       { id: 'ignore', label: 'Tetap di istana', desc: 'Perayaan berjalan tanpa penguasa.' }];
-    if (kind === 'scandal') return [
-      { id: 'investigate', label: 'Selidiki & bersihkan istana', desc: 'Wibawa pulih, faksi tersinggung.' },
-      { id: 'ignore', label: 'Diamkan', desc: 'Gosip dibiarkan hidup.' }];
+    if (kind === 'scandal') return ['investigate', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'faction') return [
       { id: 'concede', label: 'Kabulkan tuntutan', desc: 'Bayar konsesi; kesetiaan faksi naik besar.' },
       { id: 'compromise', label: 'Kompromi', desc: 'Setengah tuntutan, setengah wibawa.' },
@@ -5157,12 +5571,42 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   function tickEventEffects(state) {
     var pkTick = playerKingdom(state);
     activeEvents(state).forEach(function (e) {
+      var negative = NEGATIVE_EVENTS.indexOf(e.type) >= 0;
+      var neglectedNow = false;
+      if (negative) {
+        /* AI menerbitkan kebijakannya sekali, di tick pertama krisisnya;
+         * pemain memilih sendiri lewat kartu atau layar Ekonomi. */
+        var first = (e.provinceIds || []).map(function (id) { return prov(state, id); })
+          .filter(Boolean)[0];
+        var owner = first ? kg(state, first.ownerId) : null;
+        if (owner && owner.alive && (!pkTick || owner.id !== pkTick.id)) {
+          ensureKingdomV2(state, owner);
+          aiCrisisPolicy(state, owner, e);
+          if (state.events.indexOf(e) < 0) return; /* patroli/selidiki menutupnya */
+        }
+        deliverCrisisSupply(state, e);
+        /* Tanpa kebijakan krisis memburuk tiap bulan, berbatas 4 tingkat
+         * (+72% biaya). Bulan pertama tidak dihitung: event yang baru
+         * muncul di tick ini belum sempat dilihat pemain. Kelaparan dan
+         * keresahan yang naik bisa memicu pemberontakan lewat sistem
+         * yang ada, tetapi event selalu berakhir sendiri — bukan buntu. */
+        var age = e.startYear != null
+          ? absMonth(state) - (e.startYear * 12 + (e.startMonth || 1)) : 1;
+        if ((!e.response || e.response === 'ignore') && age >= 1) {
+          e.escalation = Math.min(4, (e.escalation || 0) + 1);
+          neglectedNow = true;
+        }
+      }
       e.provinceIds.forEach(function (pid) {
         var p = prov(state, pid); if (!p) return;
         ensureProvinceV2(p);
         var k = kg(state, p.ownerId);
         var s = e.severity * (k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector') &&
-          NEGATIVE_EVENTS.indexOf(e.type) >= 0 ? 0.5 : 1);
+          negative ? 0.5 : 1) *
+          /* Mitigasi kebijakan memotong dampak tick yang sama seperti
+           * biaya bulanannya; eskalasi memperberatnya. */
+          (negative ? (1 - clamp(e.relief || 0, 0, 0.75)) *
+            (1 + 0.12 * clamp(e.escalation || 0, 0, 4)) : 1);
         var med = k && hasTech(k, 'medicine') ? 0.5 : 1;
         if (e.type === 'drought' || e.type === 'cropFailure' || e.type === 'pests') {
           p.scarcity = clamp(p.scarcity + 6 * s, 0, 92);
@@ -5213,26 +5657,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             k.factions.forEach(function (f) { f.loyalty = clamp(f.loyalty - 0.8 * s, 0, 100); });
           }
         } else if (e.type === 'bandits' || e.type === 'pirates') {
+          /* Kerugian kasnya kini baris krisis bulanan, bukan potongan
+           * diam-diam di tick. */
           p.unrest = clamp(p.unrest + 2.2 * s, 0, 100);
           p.stocks.goods = Math.max(0, p.stocks.goods * (1 - 0.06 * s));
-          if (k && k.alive) k.gold = round1(k.gold - 2 * s);
         }
-        /* AI menanggapi bencananya sendiri: bantuan, patroli, pembangunan. */
-        var pk = pkTick;
-        if (k && k.alive && (!pk || k.id !== pk.id) &&
-            NEGATIVE_EVENTS.indexOf(e.type) >= 0 && chance(state, 0.30)) {
-          ensureKingdomV2(state, k);
-          if (['drought', 'cropFailure', 'plague', 'harshWinter', 'flood', 'pests'].indexOf(e.type) >= 0 && k.granary > 5) {
-            var give = Math.min(k.granary, p.population / 2000 * 0.7);
-            k.granary -= give; p.stocks.grain += give;
-            p.unrest = clamp(p.unrest - 4, 0, 100);
-          } else if (k.gold > 60) {
-            k.gold = round1(k.gold - 22);
-            p.infrastructure = clamp(p.infrastructure + 4, 0, 100);
-            p.unrest = clamp(p.unrest - 3, 0, 100);
-            if (e.type === 'bandits' || e.type === 'pirates') e.monthsLeft = Math.max(1, e.monthsLeft - 1);
+        if (neglectedNow) {
+          p.unrest = clamp(p.unrest + 2 + e.severity, 0, 100);
+          if (FOOD_CRISIS.indexOf(e.type) >= 0) {
+            p.scarcity = clamp(p.scarcity + 2 * e.severity, 0, 92);
           }
-        }
+        } else if (e.response === 'taxRelief') p.unrest = clamp(p.unrest - 3.5, 0, 100);
+        else if (e.response === 'subsidy') p.unrest = clamp(p.unrest - 1.5, 0, 100);
+        else if (e.response === 'rationing') p.unrest = clamp(p.unrest + 0.8, 0, 100);
       });
     });
   }
@@ -5363,6 +5800,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var share = kd && kd.provs.length ? 1 / kd.provs.length : 0;
       var appetite = labor * (0.82 + p.prosperity / 260);
       for (var ui = 0; ui < 8; ui++) use[COMMODITY_IDS[ui]] += appetite * BASE_USE[COMMODITY_IDS[ui]];
+      /* Penjatahan krisis: ransum ketat benar-benar mengawetkan stok. */
+      if (evs.some(function (e) { return e.response === 'rationing'; })) use.grain *= 0.85;
       if (kd) {
         use.grain += kd.troops / 240 * share;
         use.iron += kd.troops / 4000 * share;
@@ -6813,7 +7252,20 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var need = kingdomProvinces(state, k.id).reduce(function (a, x) { return a + x.population / 2000; }, 0);
     var ev = state.events.filter(function (e) { return e.id === d.eventId; })[0];
     var msg = null;
-    if (choiceId === 'granary') {
+    /* Kartu krisis lewat jalur kebijakan yang sama dengan layar Ekonomi
+     * dan AI. Pilihan 'tax' dari kartu save lama tidak ada di rencana
+     * krisis, jadi ia jatuh ke jalur lama di bawah dan tetap bisa
+     * diselesaikan. */
+    if (ev && NEGATIVE_EVENTS.indexOf(ev.type) >= 0 &&
+        crisisPlans(state, k, ev).some(function (pl) { return pl.id === choiceId; })) {
+      if (ev.response) {
+        state.pendingDecisions = state.pendingDecisions.filter(function (x) { return x.id !== d.id; });
+        return ok('Kebijakan untuk krisis itu sudah diterbitkan; kartu ini berlalu.');
+      }
+      var applied = applyCrisisPolicy(state, k, ev, choiceId);
+      if (!applied.ok) return applied;
+      msg = applied.msg;
+    } else if (choiceId === 'granary') {
       if ((k.granary || 0) < 5) return no('Lumbung hampir kosong. Impor pangan atau pilih jalan lain.');
       msg = 'Lumbung dibuka: ' + Math.round(distributeGranary(state, k, Math.max(60, need))) +
         ' pangan dibagikan. Rakyat bernapas, wibawa naik.';
@@ -7097,7 +7549,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 
   function performActionV2(state, action, pc, k, target) {
     var type = action.type;
-    var known = ['resolveDecision', 'setFiscal', 'buyGrain', 'openGranary', 'embargo',
+    var known = ['resolveDecision', 'crisisPolicy', 'setFiscal', 'buyGrain', 'openGranary', 'embargo',
       'liftEmbargo', 'demandTribute', 'fundSpies', 'counterSpy', 'hireMercenaries',
       'research', 'sendGift', 'threaten', 'formCoalition', 'grantClaim', 'pressClaim',
       'defensivePact', 'setPolicy', 'courtFaction', 'marryCandidate', 'educateHeir'];
@@ -7117,6 +7569,21 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         return no('Pilihan itu tidak tersedia. Pilihan: ' + d.choices.map(function (c) { return c.id; }).join(', ') + '.');
       }
       return resolveDecision(state, d, choice, k, pc);
+    }
+    if (type === 'crisisPolicy') {
+      if (!k) return no('Kamu tidak sedang memerintah kerajaan.');
+      var ev = (state.events || []).filter(function (x) { return x.id === action.eventId; })[0];
+      if (!ev || !crisisEventProvinces(state, k, ev).length) {
+        return no('Krisis itu tidak ada di wilayahmu.');
+      }
+      var res = applyCrisisPolicy(state, k, ev, action.choiceId);
+      if (!res.ok) return res;
+      /* Kartu keputusan event yang sama tidak boleh menagih dua kali. */
+      state.pendingDecisions = state.pendingDecisions.filter(function (x) {
+        return x.eventId !== ev.id;
+      });
+      addHistory(state, 'keputusan', ev.name + ': ' + res.msg, k.id, k.dynastyId);
+      return res;
     }
     if (type === 'marryCandidate') {
       var me = ch(state, action.characterId) || pc;
@@ -7847,7 +8314,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     playerKingdom: playerKingdom, performAction: performAction,
     dynastyStats: dynastyStats, killCharacter: killCharacter,
     collapseKingdom: collapseKingdom, monthlyReport: monthlyReport,
-    buildPreview: buildPreview,
+    buildPreview: buildPreview, crisisPolicies: crisisPolicies,
     armyPower: armyPower, neighborKingdoms: neighborKingdoms,
     migrateState: migrateState, repairState: repairState,
     hasThroneClaim: hasThroneClaim, economyReport: economyReport,
@@ -9688,7 +10155,6 @@ CivitasI18N.register('en', 'engine', {
   "Api Tidak Padam": "The Fire Does Not Die",
   "Badai": "Storm",
   "Badai menghantam pesisir dan pelabuhan.": "A storm batters the coast and the harbours.",
-  "Bagikan cadangan pangan: keresahan turun, wibawa naik.": "Share out the food reserves: unrest falls, prestige rises.",
   "Baik Hati": "Kind-hearted",
   "Baja Berkualitas": "Fine Steel",
   "Bajak Laut": "Pirates",
@@ -9708,7 +10174,6 @@ CivitasI18N.register('en', 'engine', {
   "Bayar penyerang untuk pulang sekarang. Negeri selamat, wibawa terluka.": "Pay the attacker to go home now. The realm is saved; its prestige is wounded.",
   "bea dagang ": "trade dues ",
   "Bebaskan tawanan istana dan hapus tunggakan: keresahan turun.": "Free the court's captives and wipe away arrears: unrest falls.",
-  "Beli pangan dari pasar dunia, tunai atau kredit.": "Buy food from the world market, for cash or on credit.",
   "Bencana jauh lebih ringan dan legitimasi lebih kuat.": "Disasters far milder, and legitimacy stronger.",
   "Bendahara meletakkan buku kas di hadapan singgasana: ": "The treasurer lays the ledger before the throne: ",
   "Bengkel & Industri": "Workshops & Industry",
@@ -9717,7 +10182,6 @@ CivitasI18N.register('en', 'engine', {
   "Bertahan di perbatasan": "Hold the border",
   "Besi dan batu +30%.": "Iron and stone +30%.",
   "Besi, batu, dan emas masuk sekarang.": "Iron, stone and gold come in now.",
-  "Biarkan provinsi bertahan sendiri.": "Let the province fend for itself.",
   "Biaya besar, makar berhenti sebelum terjadi.": "A great cost, and the plot stops before it happens.",
   "Bijaksana": "Wise",
   "Bintang Menuntun Kami": "The Stars Guide Us",
@@ -9744,7 +10208,6 @@ CivitasI18N.register('en', 'engine', {
   "Dari Abu Kami Bangkit": "From Ashes We Rise",
   "Dari tanah merdeka lahir kerajaan baru": "From free land a new kingdom is born",
   "Dermaga dagang dan galangan; terbaik di pesisir.": "Trading quays and shipyards; best upon the coast.",
-  "Diamkan": "Keep silent",
   "Diblokade angkatan laut ": "Blockaded by the navy of ",
   "Dicintai Rakyat": "Beloved of the People",
   "dikalahkan ": "defeated by ",
@@ -9788,7 +10251,6 @@ CivitasI18N.register('en', 'engine', {
   "gencatan 5 tahun": "a truce of 5 years",
   "Gerombolan perampok memutus jalan dagang.": "A band of robbers cuts the trade roads.",
   "Gosip dan surat rahasia mengguncang istana.": "Gossip and secret letters shake the court.",
-  "Gosip dibiarkan hidup.": "The gossip is left to live.",
   "gugur dalam perang": "fallen in war",
   "Guru dan kitab butuh ": "Tutor and books need ",
   "Guru istana": "Court tutor",
@@ -9905,7 +10367,6 @@ CivitasI18N.register('en', 'engine', {
   "Ketertiban dipulihkan di ": "Order is restored in ",
   "ketidakpuasan rakyat": "the people's discontent",
   "Keuanganmu sehat; restrukturisasi tidak diperlukan.": "Your finances are sound; no restructuring is needed.",
-  "Kirim pangan & bantuan": "Send food & aid",
   "Kirim patroli bersenjata": "Send armed patrols",
   "Kisah dinasti berlanjut lewat ": "The dynasty's story continues through ",
   "Klaim dinasti dituntut dengan senjata terhadap ": "The dynasty's claim is pressed by arms against ",
@@ -10008,7 +10469,6 @@ CivitasI18N.register('en', 'engine', {
   "Pajak +10%, biaya administrasi turun.": "Taxes +10%, the cost of administration falls.",
   "Pajak darurat": "Emergency tax",
   "Pajak darurat mengumpulkan ": "The emergency tax gathers ",
-  "Pajak darurat pembangunan": "Emergency building tax",
   "Paket Kaisar diterima: 2.500 emas, lumbung besar, 180 poin teknologi, Premium, dan Gelar Sang Penakluk (yang sudah dimiliki tidak diduplikasi).": "The Emperor's Bundle received: 2,500 gold, a great granary, 180 technology points, Premium, and the Title of the Conqueror (what is already held is not duplicated).",
   "Paket tidak dikenal: ": "Unknown bundle: ",
   "Pakta pertahanan dengan ": "A pact of defence with ",
@@ -10028,7 +10488,6 @@ CivitasI18N.register('en', 'engine', {
   "Pasukan pendukung butuh sekurang-kurangnya 40 emas pribadi. Mengabdi dulu untuk mengumpulkan emas.": "A supporting army needs at least 40 personal gold. Serve first to gather gold.",
   "Patroli bersenjata membersihkan jalur dagang; rute berjalan lagi.": "Armed patrols clear the trade lanes; the routes run again.",
   "Pedagang": "Merchant",
-  "Pedagang menanggung risikonya sendiri.": "The merchants bear their own risk.",
   "Pedang dan Pena": "Sword and Quill",
   "Pelabuhan": "Harbour",
   "Pemanah": "Archers",
@@ -10121,12 +10580,9 @@ CivitasI18N.register('en', 'engine', {
   "Racun membunuh penguasa ": "Poison killed the ruler of ",
   "Raja memerintah dengan bantuan dewan istana. Seimbang dalam segala hal.": "The monarch rules with the aid of a court council. Balanced in all things.",
   "Raja terikat piagam dan dewan. Stabil dan dicintai, pajak lebih terbatas.": "The monarch is bound by charter and council. Stable and beloved, but taxation is more limited.",
-  "Rakyat membayar pembangunan kembali.": "The people pay for the rebuilding.",
-  "Rakyat terbantu, lumbung berkurang.": "The people are helped; the granary shrinks.",
   "Rancangan \"": "The design \"",
   "Rayakan bersama rakyat": "Celebrate with the people",
   "reparasi ": "reparations of ",
-  "Reruntuhan dibiarkan.": "The ruins are left as they are.",
   "Romantis": "Romantic",
   "Rundingkan jalan pulang": "Negotiate a way home",
   "Rute dagang berjalan": "Trade route running",
@@ -10254,7 +10710,6 @@ CivitasI18N.register('en', 'engine', {
   "Utusan soal \"": "The envoy concerning \"",
   "vasal menolak upeti": "a vassal refuses tribute",
   "Wabah": "Plague",
-  "Wabah berjalan sendiri.": "The plague runs its course.",
   "Wabah lebih cepat reda; dagang dan kas terpukul.": "The plague subsides sooner; trade and the treasury are hit.",
   "wajib militer": "conscription",
   "wali takhta": "the regent",
@@ -10270,7 +10725,39 @@ CivitasI18N.register('en', 'engine', {
   "Klaim resmi hanya disusun untuk anggota dinastimu sendiri.": "A formal claim can only be drawn up for a member of your own dynasty.",
   "Klaimmu atas ": "Your claim to ",
   "Pendeta": "Clergy",
-  "Tokoh penerima klaim tidak ada.": "The character to receive the claim does not exist."
+  "Tokoh penerima klaim tidak ada.": "The character to receive the claim does not exist.",
+  " diliburkan selama krisis: keresahan turun, tetapi biaya krisis tetap ": " are waived during the crisis: unrest falls, but the crisis still costs ",
+  " emas (tunai dan kredit bila perlu) untuk ": " gold (cash and credit if needed) for ",
+  " emas berjalan di ": " gold is in force in ",
+  " emas sebulan karena pajak ikut hilang.": " gold a month, because the tax is lost as well.",
+  " emas sebulan, tetapi rakyat menggerutu.": " gold a month, but the people grumble.",
+  " emas sebulan.": " gold a month.",
+  " memburuk tiap bulan sampai berakhir sendiri.": " will worsen each month until it ends of its own accord.",
+  " pangan cadangan dikirim bertahap selama krisis. Biaya krisis kini ": " in reserve food will be sent in stages during the crisis. The crisis now costs ",
+  " pangan diimpor seharga ": " food imported for ",
+  ". Biaya krisis kini ": ". The crisis now costs ",
+  ": pasokan masuk, keresahan turun, biaya krisis kini ": ": supplies come in, unrest falls, and the crisis now costs ",
+  ": stok awet dan biaya krisis kini ": ": stores keep, and the crisis now costs ",
+  "Bagikan cadangan pangan nyata ke provinsi krisis: biaya bulanan dan kelangkaan turun sebanding cakupan lumbung.": "Share real food reserves with the crisis provinces: the monthly cost and scarcity fall in proportion to the granary's coverage.",
+  "Bantuan dan subsidi istana": "Court aid and subsidies",
+  "Bantuan tunai dan pangan dari istana meredam keresahan dan sebagian biaya krisis.": "Cash and food aid from the court eases unrest and part of the crisis cost.",
+  "Beli pangan dari pasar dunia pada harga pasar, tunai atau kredit, lalu kirim ke provinsi krisis.": "Buy food from the world market at the market price, for cash or on credit, then send it to the crisis provinces.",
+  "Istana memilih tidak campur tangan. Krisis di ": "The court chooses not to intervene. The crisis in ",
+  "Istana menanggung sebagian harga pangan: pasokan masuk dan keresahan turun, dibayar dari kas.": "The court bears part of the food price: supplies come in and unrest falls, paid from the treasury.",
+  "Kebijakan itu tidak tersedia untuk krisis ini.": "That policy is not available for this crisis.",
+  "Kebijakan sudah diterbitkan untuk krisis ini.": "A policy has already been issued for this crisis.",
+  "Kebijakan untuk krisis itu sudah diterbitkan; kartu ini berlalu.": "A policy for that crisis has already been issued; this card passes.",
+  "Krisis itu sudah berakhir.": "That crisis has already ended.",
+  "Krisis itu tidak ada di wilayahmu.": "That crisis is not in your territory.",
+  "Lumbung dibuka untuk ": "The granary is opened for ",
+  "Lumbung hampir kosong (kurang dari 5 pangan).": "The granary is almost empty (less than 5 food).",
+  "Pajak ": "Taxes in ",
+  "Pajak provinsi krisis diliburkan: keresahan turun, tetapi kas hampir tidak terbantu karena pajak ikut hilang.": "Taxes in the crisis provinces are waived: unrest falls, but the treasury is hardly helped, because the tax is lost as well.",
+  "Penjatahan pangan berlaku di ": "Food rationing is in force in ",
+  "Ransum ketat mengawetkan stok dengan biaya kecil, tetapi rakyat menggerutu.": "Strict rations preserve the stock at small cost, but the people grumble.",
+  "Ringankan pajak sementara": "Temporary tax relief",
+  "Subsidi istana seharga ": "A court subsidy of ",
+  "Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.": "No policy: the crisis worsens each month, and its cost and unrest rise."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -12053,7 +12540,40 @@ CivitasI18N.register('en', 'ui', {
   "Susun Klaim · 250 emas": "Draw Up Claim · 250 gold",
   "Tuntut dengan Senjata": "Press It by Force of Arms",
   "Tuntut Klaim Takhta": "Press Throne Claim",
-  "Tuntut Klaim Takhta?": "Press the Throne Claim?"
+  "Tuntut Klaim Takhta?": "Press the Throne Claim?",
+  " emas/bulan untuk ": " gold/month for ",
+  " Kas bulanan kini ": " The monthly treasury is now ",
+  " krisis belum ditanggapi — buka Ekonomi": " unanswered crisis(es) — open Economy",
+  " krisis belum ditanggapi — buka Ekonomi\"  ": " unanswered crisis(es) — open Economy\"  ",
+  " krisis belum ditanggapi — terbitkan kebijakan sebelum kas makin terkuras.": " unanswered crisis(es) — issue a policy before the treasury is drained further.",
+  " krisis berjalan. Terbitkan kebijakan pada panel krisis di atas untuk menekannya, atau akhiri perang yang membakar kas; tunda pembangunan baru sampai krisis reda.": " crisis(es) under way. Issue a policy in the crisis panel above to bring the cost down, or end the war that is burning the treasury; postpone new building until the crisis subsides.",
+  " Krisis Kerajaan (": " Kingdom Crises (",
+  " Penyebab terbesarnya krisis: ": " The largest cause is crisis: ",
+  "belum ditanggapi": "unanswered",
+  "Biaya kini": "Cost now",
+  "Biaya krisis / bulan": "Crisis costs / month",
+  "Biaya krisis kini ": "Crisis cost now ",
+  "Biaya sekarang ": "Cost now ",
+  "Buka lumbung": "Open the granary",
+  "Dibiarkan": "Left alone",
+  "Impor pangan": "Import food",
+  "Keamanan pangan provinsi": "Provincial food security",
+  "Keringanan pajak": "Tax relief",
+  "Krisis": "Crisis",
+  "Krisis berjalan": "Crisis under way",
+  "Lihat Perang": "See the War",
+  "Penjatahan pangan": "Food rationing",
+  "Pilihan kebijakan belum bisa dihitung istana. Biaya krisis tetap berjalan tiap bulan — coba lagi bulan berikutnya.": "The court cannot yet work out the policy choices. The crisis cost still runs every month — try again next month.",
+  "selama perang": "while the war lasts",
+  "sesudahnya ": "afterwards ",
+  "Sisa waktu": "Time left",
+  "Stok pangan provinsi": "Provincial food stock",
+  "Subsidi pangan": "Food subsidy",
+  "sudah ditanggapi": "answered",
+  "Terbitkan kebijakan": "Issue a policy",
+  "Tidak tersedia sekarang.": "Not available now.",
+  "Total biaya krisis": "Total crisis cost",
+  "Kebijakan: ": "Policy: "
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -12515,7 +13035,6 @@ CivitasI18N.register('zh', 'engine', {
   "Api Tidak Padam": "不灭之火",
   "Badai": "风暴",
   "Badai menghantam pesisir dan pelabuhan.": "风暴袭击了海岸与港口。",
-  "Bagikan cadangan pangan: keresahan turun, wibawa naik.": "分发粮食储备：不安下降，威望上升。",
   "Baik Hati": "仁慈",
   "Baja Berkualitas": "优质钢铁",
   "Bajak Laut": "海盗",
@@ -12535,7 +13054,6 @@ CivitasI18N.register('zh', 'engine', {
   "Bayar penyerang untuk pulang sekarang. Negeri selamat, wibawa terluka.": "付钱让进攻者现在回家。国家得救，威望受损。",
   "bea dagang ": "贸易关税 ",
   "Bebaskan tawanan istana dan hapus tunggakan: keresahan turun.": "释放王宫囚犯并免除欠款：不安下降。",
-  "Beli pangan dari pasar dunia, tunai atau kredit.": "从世界市场购买粮食，现金或信贷。",
   "Bencana jauh lebih ringan dan legitimasi lebih kuat.": "灾害轻得多，合法性更强。",
   "Bendahara meletakkan buku kas di hadapan singgasana: ": "财政大臣把账本放在王座前：",
   "Bengkel & Industri": "工坊与工业",
@@ -12544,7 +13062,6 @@ CivitasI18N.register('zh', 'engine', {
   "Bertahan di perbatasan": "坚守边境",
   "Besi dan batu +30%.": "铁与石 +30%。",
   "Besi, batu, dan emas masuk sekarang.": "铁、石与黄金现在入账。",
-  "Biarkan provinsi bertahan sendiri.": "让省份自己坚持。",
   "Biaya besar, makar berhenti sebelum terjadi.": "代价高昂，谋反在发生前停止。",
   "Bijaksana": "明智",
   "Bintang Menuntun Kami": "星辰指引我们",
@@ -12571,7 +13088,6 @@ CivitasI18N.register('zh', 'engine', {
   "Dari Abu Kami Bangkit": "我们从灰烬中崛起",
   "Dari tanah merdeka lahir kerajaan baru": "新王国从自由土地上诞生",
   "Dermaga dagang dan galangan; terbaik di pesisir.": "贸易码头与船厂；在海岸最佳。",
-  "Diamkan": "压下去",
   "Diblokade angkatan laut ": "被海军封锁，海军属于 ",
   "Dicintai Rakyat": "深受百姓爱戴",
   "dikalahkan ": "被击败，胜者是 ",
@@ -12615,7 +13131,6 @@ CivitasI18N.register('zh', 'engine', {
   "gencatan 5 tahun": "停战5年",
   "Gerombolan perampok memutus jalan dagang.": "强盗团伙切断贸易道路。",
   "Gosip dan surat rahasia mengguncang istana.": "流言与密信震动王宫。",
-  "Gosip dibiarkan hidup.": "任由流言存活。",
   "gugur dalam perang": "在战争中阵亡",
   "Guru dan kitab butuh ": "教师与典籍需要 ",
   "Guru istana": "王宫教师",
@@ -12732,7 +13247,6 @@ CivitasI18N.register('zh', 'engine', {
   "Ketertiban dipulihkan di ": "秩序已恢复，地点是 ",
   "ketidakpuasan rakyat": "百姓不满",
   "Keuanganmu sehat; restrukturisasi tidak diperlukan.": "你的财政健康；不需要重组。",
-  "Kirim pangan & bantuan": "送去粮食与援助",
   "Kirim patroli bersenjata": "派出武装巡逻队",
   "Kisah dinasti berlanjut lewat ": "王朝的故事延续下去，传人是 ",
   "Klaim dinasti dituntut dengan senjata terhadap ": "以武力索取王朝宣称，敌人是 ",
@@ -12835,7 +13349,6 @@ CivitasI18N.register('zh', 'engine', {
   "Pajak +10%, biaya administrasi turun.": "税收 +10%，行政费用下降。",
   "Pajak darurat": "紧急税",
   "Pajak darurat mengumpulkan ": "紧急税征收了 ",
-  "Pajak darurat pembangunan": "建设紧急税",
   "Paket Kaisar diterima: 2.500 emas, lumbung besar, 180 poin teknologi, Premium, dan Gelar Sang Penakluk (yang sudah dimiliki tidak diduplikasi).": "皇帝礼包已收到：2.500黄金、大粮仓、180科技点、Premium，以及征服者头衔（已拥有的不会重复）。",
   "Paket tidak dikenal: ": "未知礼包：",
   "Pakta pertahanan dengan ": "防御条约，盟友是 ",
@@ -12855,7 +13368,6 @@ CivitasI18N.register('zh', 'engine', {
   "Pasukan pendukung butuh sekurang-kurangnya 40 emas pribadi. Mengabdi dulu untuk mengumpulkan emas.": "支持军队至少需要40黄金私人财产。先效劳积攒黄金。",
   "Patroli bersenjata membersihkan jalur dagang; rute berjalan lagi.": "武装巡逻队清理贸易道路；路线重新运行。",
   "Pedagang": "商人",
-  "Pedagang menanggung risikonya sendiri.": "商人自己承担风险。",
   "Pedang dan Pena": "利剑与笔",
   "Pelabuhan": "港口",
   "Pemanah": "弓箭手",
@@ -12948,12 +13460,9 @@ CivitasI18N.register('zh', 'engine', {
   "Racun membunuh penguasa ": "毒药杀死了君主，王国是 ",
   "Raja memerintah dengan bantuan dewan istana. Seimbang dalam segala hal.": "君主在王宫议会协助下统治。各方面均衡。",
   "Raja terikat piagam dan dewan. Stabil dan dicintai, pajak lebih terbatas.": "君主受宪章与议会约束。稳定而受爱戴，税收更受限制。",
-  "Rakyat membayar pembangunan kembali.": "百姓为重建买单。",
-  "Rakyat terbantu, lumbung berkurang.": "百姓得到帮助，粮仓减少。",
   "Rancangan \"": "设计“",
   "Rayakan bersama rakyat": "与百姓同庆",
   "reparasi ": "赔款 ",
-  "Reruntuhan dibiarkan.": "任由废墟留下。",
   "Romantis": "浪漫",
   "Rundingkan jalan pulang": "谈出一条回家之路",
   "Rute dagang berjalan": "贸易路线运行",
@@ -13081,7 +13590,6 @@ CivitasI18N.register('zh', 'engine', {
   "Utusan soal \"": "使者，事情是“",
   "vasal menolak upeti": "附庸拒绝贡金",
   "Wabah": "瘟疫",
-  "Wabah berjalan sendiri.": "瘟疫自行发展。",
   "Wabah lebih cepat reda; dagang dan kas terpukul.": "瘟疫消退更快；贸易与国库受打击。",
   "wajib militer": "征兵制",
   "wali takhta": "摄政",
@@ -13097,7 +13605,39 @@ CivitasI18N.register('zh', 'engine', {
   "Klaim resmi hanya disusun untuk anggota dinastimu sendiri.": "正式宣称只能为你自己王朝的成员拟定。",
   "Klaimmu atas ": "你对",
   "Pendeta": "僧侣",
-  "Tokoh penerima klaim tidak ada.": "接受宣称的人物不存在。"
+  "Tokoh penerima klaim tidak ada.": "接受宣称的人物不存在。",
+  " diliburkan selama krisis: keresahan turun, tetapi biaya krisis tetap ": "在危机期间的税收：不安下降，但危机费用仍为 ",
+  " emas (tunai dan kredit bila perlu) untuk ": "黄金（如需可用现金与信贷），送往 ",
+  " emas berjalan di ": "黄金，已在 ",
+  " emas sebulan karena pajak ikut hilang.": "黄金每月，因为税收也随之消失。",
+  " emas sebulan, tetapi rakyat menggerutu.": "黄金每月，但百姓怨声载道。",
+  " emas sebulan.": "黄金每月。",
+  " memburuk tiap bulan sampai berakhir sendiri.": "，将逐月恶化，直到自行结束。",
+  " pangan cadangan dikirim bertahap selama krisis. Biaya krisis kini ": "粮食储备将在危机期间分批送达。危机费用现为 ",
+  " pangan diimpor seharga ": "粮食已进口，花费 ",
+  ". Biaya krisis kini ": "。危机费用现为 ",
+  ": pasokan masuk, keresahan turun, biaya krisis kini ": "实施：补给进入，不安下降，危机费用现为 ",
+  ": stok awet dan biaya krisis kini ": "实施：库存得以保住，危机费用现为 ",
+  "Bagikan cadangan pangan nyata ke provinsi krisis: biaya bulanan dan kelangkaan turun sebanding cakupan lumbung.": "将实际的粮食储备分发给危机省份：每月费用和短缺会按粮仓的覆盖程度下降。",
+  "Bantuan dan subsidi istana": "王宫援助与补贴",
+  "Bantuan tunai dan pangan dari istana meredam keresahan dan sebagian biaya krisis.": "王宫的现金与粮食援助可缓解不安，并减轻部分危机费用。",
+  "Beli pangan dari pasar dunia pada harga pasar, tunai atau kredit, lalu kirim ke provinsi krisis.": "按市场价从世界市场购买粮食，可付现金或用信贷，再送往危机省份。",
+  "Istana memilih tidak campur tangan. Krisis di ": "王宫选择不干预。危机发生在 ",
+  "Istana menanggung sebagian harga pangan: pasokan masuk dan keresahan turun, dibayar dari kas.": "王宫承担部分粮价：补给进入，不安下降，费用由国库支付。",
+  "Kebijakan itu tidak tersedia untuk krisis ini.": "该政策不适用于这场危机。",
+  "Kebijakan sudah diterbitkan untuk krisis ini.": "已为这场危机颁布政策。",
+  "Kebijakan untuk krisis itu sudah diterbitkan; kartu ini berlalu.": "已为那场危机颁布政策；这张卡片失效。",
+  "Krisis itu sudah berakhir.": "那场危机已经结束。",
+  "Krisis itu tidak ada di wilayahmu.": "那场危机不在你的领土内。",
+  "Lumbung dibuka untuk ": "打开粮仓，援助 ",
+  "Lumbung hampir kosong (kurang dari 5 pangan).": "粮仓几乎空了（少于5粮食）。",
+  "Pajak ": "免除 ",
+  "Pajak provinsi krisis diliburkan: keresahan turun, tetapi kas hampir tidak terbantu karena pajak ikut hilang.": "免除危机省份的税收：不安下降，但税收也随之消失，国库几乎得不到帮助。",
+  "Penjatahan pangan berlaku di ": "粮食配给已在 ",
+  "Ransum ketat mengawetkan stok dengan biaya kecil, tetapi rakyat menggerutu.": "严格配给以很小费用保住库存，但百姓怨声载道。",
+  "Ringankan pajak sementara": "临时减税",
+  "Subsidi istana seharga ": "王宫补贴花费 ",
+  "Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.": "不颁布政策：危机逐月恶化，费用与不安都会上升。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -14854,7 +15394,40 @@ CivitasI18N.register('zh', 'ui', {
   "Susun Klaim · 250 emas": "拟定宣称 · 250黄金",
   "Tuntut dengan Senjata": "以武力主张",
   "Tuntut Klaim Takhta": "主张王座宣称",
-  "Tuntut Klaim Takhta?": "主张王座宣称？"
+  "Tuntut Klaim Takhta?": "主张王座宣称？",
+  " emas/bulan untuk ": "黄金/月，共",
+  " Kas bulanan kini ": "每月金库现为 ",
+  " krisis belum ditanggapi — buka Ekonomi": "场危机尚未应对——打开经济",
+  " krisis belum ditanggapi — buka Ekonomi\"  ": "场危机尚未应对——打开经济\"  ",
+  " krisis belum ditanggapi — terbitkan kebijakan sebelum kas makin terkuras.": "场危机尚未应对——请在金库被进一步耗尽前颁布政策。",
+  " krisis berjalan. Terbitkan kebijakan pada panel krisis di atas untuk menekannya, atau akhiri perang yang membakar kas; tunda pembangunan baru sampai krisis reda.": "场正在发生的危机。在上方危机面板颁布政策以压低费用，或结束正在耗尽金库的战争；在危机缓解前暂缓新建建筑。",
+  " Krisis Kerajaan (": " 王国危机（",
+  " Penyebab terbesarnya krisis: ": "最大原因是危机：",
+  "belum ditanggapi": "尚未应对",
+  "Biaya kini": "当前费用",
+  "Biaya krisis / bulan": "危机费用 / 月",
+  "Biaya krisis kini ": "危机费用现为 ",
+  "Biaya sekarang ": "即时费用 ",
+  "Buka lumbung": "打开粮仓",
+  "Dibiarkan": "放任不管",
+  "Impor pangan": "进口粮食",
+  "Keamanan pangan provinsi": "省份粮食安全",
+  "Keringanan pajak": "税收减免",
+  "Krisis": "危机",
+  "Krisis berjalan": "正在发生的危机",
+  "Lihat Perang": "查看战争",
+  "Penjatahan pangan": "粮食配给",
+  "Pilihan kebijakan belum bisa dihitung istana. Biaya krisis tetap berjalan tiap bulan — coba lagi bulan berikutnya.": "王宫尚无法估算政策选项。危机费用仍会每月产生——请下个月再试。",
+  "selama perang": "战争期间",
+  "sesudahnya ": "之后 ",
+  "Sisa waktu": "剩余时间",
+  "Stok pangan provinsi": "省份粮食库存",
+  "Subsidi pangan": "粮食补贴",
+  "sudah ditanggapi": "已应对",
+  "Terbitkan kebijakan": "颁布政策",
+  "Tidak tersedia sekarang.": "现在不可用。",
+  "Total biaya krisis": "危机费用总计",
+  "Kebijakan: ": "政策："
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -20679,6 +21252,12 @@ function flashPills(changed) {
 }
 function hudHTML() {
   var c = me(), k = myKingdom(), d = myDynasty();
+  /* Krisis yang menuntut kebijakan terlihat dari tab mana pun; yang
+     sudah ditanggapi dan biaya perang tidak mengerumuni bilah HP
+     (perang sudah punya pill-nya sendiri). */
+  var crisisOpen = k ? crisesOf(crisisReport(k)).filter(function (x) {
+    return x.id != null && !x.response;
+  }) : [];
   var gold = k ? k.gold : S.player.personalGold;
   var provs = k ? provsOf(k.id).length : 0;
   var speeds = [[0, icon('pause'), 'Jeda'], [1, '1×', 'Kecepatan 1 kali'],
@@ -20712,6 +21291,11 @@ function hudHTML() {
         ' keputusan menunggu">' + icon('seal') +
         '<span class="k k-full">Keputusan</span><b>' + pendingList().length + '</b>' +
         '<span class="k-full">menunggu</span></button>' : '') +
+      (crisisOpen.length ? '<button class="pill pill-alert pill-crisis" data-act="tab" ' +
+        'data-v="economy" data-pill="krisis" aria-label="' + crisisOpen.length +
+        ' krisis belum ditanggapi — buka Ekonomi" title="' + crisisOpen.length +
+        ' krisis belum ditanggapi — buka Ekonomi">' + icon('shield') +
+        '<span class="k">Krisis</span><b>' + crisisOpen.length + '</b></button>' : '') +
       '<span class="pill" data-pill="kas" title="' + (k ? 'Kas kerajaan' : 'Emas pribadi') + '">' +
         icon('coin') + '<span class="k">' + (k ? 'Kas' : 'Emas pribadi') + '</span>' + num(gold) + '</span>' +
       (k ? '<span class="pill" data-pill="legitimasi" title="Legitimasi ' + num(k.legitimacy) + ' dari 100">' +
@@ -21066,6 +21650,59 @@ function signedGold1(v) {
   var n = roundGold1(v);
   return (n > 0 ? '+' : n < 0 ? '−' : '') + gold1(Math.abs(n));
 }
+/* ---------------- krisis kerajaan: biaya bulanan & kebijakan ----------------
+   Kontrak mesin: monthlyReport().breakdown.crisis (total biaya krisis,
+   sudah ikut expenses) + crises[] {id, type, name, provinceId,
+   provinceName, monthsLeft, severity, monthly, response, food},
+   E.crisisPolicies(S, eventId), dan aksi {type:'crisisPolicy', eventId,
+   choiceId}. id null + monthsLeft null = biaya perang. Semua pembaca
+   dijaga safe()/typeof: mesin lama atau yang berbeda tampil tanpa panel
+   krisis, bukan layar rusak — dan angka kas tetap satu desimal. */
+var CRISIS_POLICY_FALLBACK = { granary: 'Buka lumbung', import: 'Impor pangan',
+  subsidy: 'Subsidi pangan', rationing: 'Penjatahan pangan',
+  taxRelief: 'Keringanan pajak', ignore: 'Dibiarkan' };
+function crisesOf(r) {
+  return arrOf(r && r.crises).filter(function (c) { return c && typeof c === 'object'; });
+}
+function crisisReport(k) {
+  if (!k || !E || typeof E.monthlyReport !== 'function') return null;
+  return safe(function () { return E.monthlyReport(S, k.id); }, null);
+}
+function crisisPoliciesOf(eventId) {
+  if (eventId == null || !E || typeof E.crisisPolicies !== 'function') return [];
+  var v = safe(function () { return E.crisisPolicies(S, eventId); }, null);
+  return arrOf(v).filter(function (p) { return p && p.id != null; });
+}
+function crisisPolicyLabel(c) {
+  if (!c || !c.response) return '';
+  var p = byId(crisisPoliciesOf(c.id), c.response);
+  return (p && (p.label || p.name)) || CRISIS_POLICY_FALLBACK[c.response] ||
+    String(c.response);
+}
+function crisisTitle(c) { return c.name || c.title || 'Krisis berjalan'; }
+function crisisProvinceName(c) {
+  return c.provinceName ||
+    (c.provinceId != null ? (byId(S.provinces, c.provinceId) || {}).name : '') || '';
+}
+function crisisMonthsText(c) {
+  if (c.synthetic) return '';
+  if (c.monthsLeft == null) return 'selama perang';
+  return 'sisa ' + num(c.monthsLeft) + ' bulan';
+}
+function crisisMonthlyText(v) {
+  var n = roundGold1(Math.max(0, Number(v) || 0));
+  return (n > 0 ? '−' : '') + gold1(n);
+}
+/* Biaya kebijakan SEBELUM dipilih: yang dibayar sekarang dan yang tetap
+   membakar kas tiap bulan sesudahnya. Field yang tidak dikirim mesin
+   tidak dikarang. */
+function crisisPolicyCostText(p) {
+  var parts = [];
+  if (hasNum(p.cost)) parts.push('Biaya sekarang ' + gold1(Math.max(0, Number(p.cost))) + ' emas');
+  if (hasNum(p.monthlyAfter))
+    parts.push('sesudahnya ' + crisisMonthlyText(p.monthlyAfter) + ' emas/bulan');
+  return parts.join(' · ');
+}
 function monthlyLedgerData(r) {
   var b = objOf(r && r.breakdown);
   var income = [['Pajak tanah & penduduk', b.tax], ['Bea cukai', b.customs],
@@ -21087,8 +21724,22 @@ function monthlyLedgerData(r) {
     return roundGold1(rows.reduce(function (a, x) { return a + x[1]; }, 0));
   };
   income = clean(income); expenses = clean(expenses);
-  var inTotal = sum(income), outTotal = sum(expenses);
-  return { income: income, expenses: expenses, inTotal: inTotal,
+  /* Krisis baris sendiri-sendiri, bukan disembunyikan di pengeluaran
+     lain: breakdown.crisis mesin sudah ikut expenses-nya, jadi di sini
+     ia ditambahkan SEKALI lewat baris-baris krisis yang tampil (total
+     buku kas = jumlah baris di layar). Mesin yang hanya mengirim total
+     tanpa rincian tetap jujur dengan satu baris krisis berjalan. */
+  var crises = crisesOf(r).map(function (c) {
+    return Object.assign({}, c,
+      { monthly: roundGold1(Math.max(0, Number(c.monthly) || 0)) });
+  });
+  if (!crises.length && roundGold1(b.crisis) > 0)
+    crises = [{ id: null, type: 'crisis', name: 'Krisis berjalan',
+      monthly: roundGold1(Math.max(0, Number(b.crisis) || 0)), synthetic: true }];
+  var crisisTotal = roundGold1(crises.reduce(function (a, c) { return a + c.monthly; }, 0));
+  var inTotal = sum(income), outTotal = roundGold1(sum(expenses) + crisisTotal);
+  return { income: income, expenses: expenses, crises: crises,
+    crisisTotal: crisisTotal, inTotal: inTotal,
     outTotal: outTotal, net: roundGold1(inTotal - outTotal) };
 }
 function monthlyLedgerHTML(led) {
@@ -21099,6 +21750,21 @@ function monthlyLedgerHTML(led) {
       gold1(Math.abs(v)) + '</b></div>';
   };
   var big = led.expenses.slice().sort(function (a, b) { return b[1] - a[1]; })[0];
+  var crises = arrOf(led.crises);
+  var crisisBiggest = led.crisisTotal > 0 && led.crisisTotal >= (big ? big[1] : 0);
+  var crisisRows = crises.length
+    ? '<div class="ledger-head ledger-crisis-head">Biaya krisis / bulan</div>' +
+      crises.map(function (c) {
+        var policy = crisisPolicyLabel(c), prov = crisisProvinceName(c);
+        return '<div class="ledger-row ledger-crisis-row"><span><strong>' +
+          esc(crisisTitle(c)) + '</strong>' + (prov ? ' — ' + esc(prov) : '') +
+          '<span class="ledger-crisis-meta">' + esc(crisisMonthsText(c)) +
+          (policy ? ' <span class="chip">Kebijakan: ' + esc(policy) + '</span>' : '') +
+          '</span></span><b class="bad">' + crisisMonthlyText(c.monthly) + '</b></div>';
+      }).join('') +
+      '<div class="ledger-row ledger-crisis-total"><span>Total biaya krisis</span>' +
+      '<b class="bad">' + crisisMonthlyText(led.crisisTotal) + '</b></div>'
+    : '';
   return '<div class="ledger" id="kas-bulanan">' +
     '<div class="ledger-head">Pendapatan / bulan</div>' +
     led.income.map(function (x) { return row(x[0], x[1], false); }).join('') +
@@ -21108,16 +21774,96 @@ function monthlyLedgerHTML(led) {
     'pendapatan terpisah.</p>' +
     '<div class="ledger-head">Pengeluaran / bulan</div>' +
     led.expenses.map(function (x) { return row(x[0], x[1], true); }).join('') +
+    crisisRows +
     row('Total pengeluaran', led.outTotal, true, true) +
     '<div class="ledger-net ' + (led.net < 0 ? 'is-bad' : 'is-good') +
     '"><span>Bersih / bulan</span><b>' + signedGold1(led.net) + ' emas</b></div>' +
-    (led.net < 0 && big
+    (led.net < 0 && crisisBiggest
+      ? '<p class="ledger-warn"><b>Kas berkurang tiap bulan.</b> Penyebab terbesarnya krisis: ' +
+        gold1(led.crisisTotal) + ' emas/bulan untuk ' + crises.length +
+        ' krisis berjalan. Terbitkan kebijakan pada panel krisis di atas untuk ' +
+        'menekannya, atau akhiri perang yang membakar kas; tunda pembangunan ' +
+        'baru sampai krisis reda.</p>'
+      : led.net < 0 && big
       ? '<p class="ledger-warn"><b>Kas berkurang tiap bulan.</b> Pengeluaran terbesar: ' +
         esc(big[0]) + ' (' + gold1(big[1]) + ' emas/bulan). Naikkan pajak atau bea ' +
         'seperlunya, kurangi beban terbesar itu, tunda pembangunan baru, dan bangun ' +
         'hanya yang bersih per bulannya positif.</p>'
       : '') +
     '<p class="small muted">Kelangkaan musiman, keresahan, dan bangunan provinsi menggerakkan angka ini tiap bulan.</p></div>';
+}
+/* Panel peringatan krisis di kepala tab Ekonomi: krisis yang belum
+   ditanggapi menuntut kebijakan sekarang (biaya sekarang + biaya bulanan
+   sesudahnya terlihat sebelum dipilih), yang sudah ditanggapi dan biaya
+   perang cukup sebaris. Tanpa krisis tidak ada panel kosong. */
+function crisisCardHTML(k, c) {
+  var prov = c.provinceId != null ? byId(S.provinces, c.provinceId) : null;
+  var provName = crisisProvinceName(c), sev = severityLabel(c.severity);
+  var policies = crisisPoliciesOf(c.id);
+  var fact = function (label, value) {
+    return '<div class="crisis-stat"><div class="k">' + esc(label) + '</div>' +
+      '<div class="v">' + value + '</div></div>';
+  };
+  var grain = prov ? objOf(prov.stocks).grain : null;
+  return '<div class="crisis-card' + (Number(c.severity) >= 3 ? ' is-severe' : ' is-amber') +
+    '" data-crisis="' + esc(c.id) + '">' +
+    '<div class="crisis-card-head">' + eventGlyph(c) +
+    '<div style="min-width:0"><h3>' + esc(crisisTitle(c)) + '</h3>' +
+    '<div>' + (provName ? '<span class="chip">' + esc(provName) + '</span>' : '') +
+    (sev ? '<span class="chip' + (Number(c.severity) >= 3 ? ' red' : '') + '">' + esc(sev) + '</span>' : '') +
+    '<span class="chip red">belum ditanggapi</span></div></div></div>' +
+    '<div class="crisis-facts">' +
+    fact('Biaya kini', crisisMonthlyText(c.monthly) + ' emas/bulan') +
+    fact('Sisa waktu', c.monthsLeft == null ? 'selama perang' : num(c.monthsLeft) + ' bulan') +
+    (c.food ? fact('Lumbung kerajaan', fmt1(k.granary) + ' pangan') : '') +
+    (c.food && hasNum(grain) ? fact('Stok pangan provinsi', fmt1(grain) + ' pangan') : '') +
+    (c.food && prov && hasNum(prov.foodSecurity)
+      ? fact('Keamanan pangan provinsi', fmt1(prov.foodSecurity) + ' / 100') : '') +
+    '</div>' +
+    '<div class="crisis-policies-head">Terbitkan kebijakan</div>' +
+    (policies.length
+      ? '<div class="crisis-policies">' + policies.map(function (p) {
+          var off = p.available === false, cost = crisisPolicyCostText(p);
+          return '<button class="choice-btn crisis-policy-btn" data-act="crisis-policy" ' +
+            'data-event="' + esc(c.id) + '" data-choice="' + esc(p.id) + '"' +
+            (off ? ' disabled' : '') + '><b>' + esc(p.label || p.name || p.id) + '</b>' +
+            (p.desc ? '<span>' + esc(p.desc) + '</span>' : '') +
+            (cost ? '<span class="crisis-policy-cost">' + esc(cost) + '</span>' : '') +
+            (off ? '<span class="crisis-policy-reason">' +
+              esc(p.reason || 'Tidak tersedia sekarang.') + '</span>' : '') + '</button>';
+        }).join('') + '</div>'
+      : '<p class="small muted">Pilihan kebijakan belum bisa dihitung istana. ' +
+        'Biaya krisis tetap berjalan tiap bulan — coba lagi bulan berikutnya.</p>') +
+    '</div>';
+}
+function crisisCompactHTML(c) {
+  var policy = crisisPolicyLabel(c), prov = crisisProvinceName(c);
+  var meta = [crisisMonthsText(c),
+    policy ? 'Kebijakan: ' + policy : ''].filter(Boolean).join(' · ');
+  return '<div class="crisis-compact"><div class="grow"><strong>' + esc(crisisTitle(c)) +
+    '</strong>' + (prov ? ' · ' + esc(prov) : '') +
+    (c.response ? ' <span class="chip green">sudah ditanggapi</span>' : '') +
+    (meta ? '<div class="small muted">' + esc(meta) + '</div>' : '') + '</div>' +
+    '<b class="bad crisis-compact-cost">' + crisisMonthlyText(c.monthly) + ' emas/bulan</b>' +
+    (c.id == null && !c.synthetic
+      ? '<button class="btn light sm" data-act="tab" data-v="military">Lihat Perang</button>' : '') +
+    '</div>';
+}
+function crisisPanelHTML(k, led) {
+  var crises = led ? arrOf(led.crises) : [];
+  if (!k || !crises.length) return '';
+  var open = crises.filter(function (c) { return c.id != null && !c.response; });
+  var rest = crises.filter(function (c) { return c.id == null || c.response; });
+  return '<section class="panel crisis crisis-panel" id="krisis-kerajaan" ' +
+    'aria-labelledby="krisis-judul"><h2 id="krisis-judul">' + icon('shield') +
+    ' Krisis Kerajaan (' + crises.length + ')</h2>' +
+    '<p class="crisis-summary"><b>Biaya krisis kini ' + gold1(led.crisisTotal) +
+    ' emas/bulan.</b>' +
+    (open.length ? ' ' + open.length +
+      ' krisis belum ditanggapi — terbitkan kebijakan sebelum kas makin terkuras.' : '') +
+    (led.net < 0 ? ' Kas bulanan kini ' + signedGold1(led.net) + ' emas.' : '') + '</p>' +
+    open.map(function (c) { return crisisCardHTML(k, c); }).join('') +
+    rest.map(crisisCompactHTML).join('') + '</section>';
 }
 function paybackText(pv) {
   if (pv.free) return 'Gratis (kredit bangunan)';
@@ -21242,6 +21988,9 @@ function severityLabel(n) {
 function decisionCardHTML(d, modal) {
   var prov = d.provinceId != null ? byId(S.provinces, d.provinceId) : null;
   var art = asset(eventArt(d));
+  /* Pilihan krisis membawa biaya kebijakannya juga di kartu ini, dicocokkan
+     per id dari crisisPolicies; jalur resolveDecision tidak diubah. */
+  var policies = d.eventId != null ? crisisPoliciesOf(d.eventId) : [];
   return '<div class="decision-card' + (modal ? ' in-modal' : '') + '" data-decision="' + esc(d.id) + '">' +
     (art ? '<div class="decision-art"><img alt="" src="' + esc(art) + '">' +
       '<span class="decision-art-shade" aria-hidden="true"></span>' +
@@ -21260,9 +22009,12 @@ function decisionCardHTML(d, modal) {
         '<p class="small muted decision-fast-note">Atau putuskan cepat di sini, tanpa adegan:</p>' : '') +
     '<div class="decision-choices">' +
     (arrOf(d.choices).length ? arrOf(d.choices).map(function (c) {
+      var pol = byId(policies, c.id);
+      var cost = pol ? crisisPolicyCostText(pol) : '';
       return '<button class="choice-btn" data-act="resolve-decision" data-id="' + esc(d.id) +
         '" data-choice="' + esc(c.id) + '"><b>' + esc(c.label || c.name || c.id) + '</b>' +
-        (c.desc ? '<span>' + esc(c.desc) + '</span>' : '') + '</button>';
+        (c.desc ? '<span>' + esc(c.desc) + '</span>' : '') +
+        (cost ? '<span class="crisis-policy-cost">' + esc(cost) + '</span>' : '') + '</button>';
     }).join('') : '<p class="small muted">Kartu ini tidak membawa pilihan; tutup saja — dinastimu tidak terkunci.</p>') +
     '</div>' +
     (modal ? '<div class="btn-row"><button class="btn light" data-act="snooze-decision" data-id="' + esc(d.id) +
@@ -21641,11 +22393,17 @@ function startThrone(cfg) {
 }
 function openThroneDecision(d) {
   decisionShown[String(d.id)] = 1;
+  /* Biaya kebijakan krisis ikut dibaca di singgasana (per id pilihan);
+     adegan, suara, dan aksi resolveDecision-nya tetap persis. */
+  var policies = d.eventId != null ? crisisPoliciesOf(d.eventId) : [];
   startThrone({ mode: 'decision', decision: d, situation: throneSituation(d),
     title: d.title || d.name || 'Keputusan Menunggu',
     intro: d.text || 'Istana menunggu keputusanmu.',
     choices: arrOf(d.choices).map(function (c) {
-      return { id: c.id, label: c.label || c.name || c.id, desc: c.desc || '',
+      var pol = byId(policies, c.id);
+      var cost = pol ? crisisPolicyCostText(pol) : '';
+      return { id: c.id, label: c.label || c.name || c.id,
+        desc: (c.desc || '') + (cost ? (c.desc ? ' ' : '') + cost + '.' : ''),
         voice: throneChoiceVoice(c, throneSituation(d)),
         action: { type: 'resolveDecision', decisionId: d.id, choiceId: c.id } };
     }) });
@@ -23718,11 +24476,13 @@ function noKingdomPanel(what) {
 }
 function viewEconomy() {
   var k = myKingdom(); if (!k) return noKingdomPanel('Perbendaharaan');
-  var r = safe(function () { return E.monthlyReport(S, k.id); }, null) ||
+  var r = crisisReport(k) ||
     { income: 0, expenses: 0, net: 0, breakdown: {} };
   var provs = provsOf(k.id);
   var led = monthlyLedgerData(r);
-  return '<div class="stack">' + wayOutHTML() + '<div class="cols"><div class="stack">' +
+  /* Krisis di kepala halaman, sebelum buku kas: kebijakan yang belum
+     diterbitkan adalah hal pertama yang harus dilihat di Ekonomi. */
+  return '<div class="stack">' + crisisPanelHTML(k, led) + wayOutHTML() + '<div class="cols"><div class="stack">' +
     '<div class="panel">' + (asset('city') ? '<img class="banner-img" alt="" src="' + esc(asset('city')) + '">' : '') +
     '<h2>Perbendaharaan ' + esc(k.name) + '</h2>' +
     '<div class="stat-grid">' +
@@ -24510,6 +25270,16 @@ document.addEventListener('click', function (ev) {
       doAction({ type: 'resolveDecision', decisionId: dec.id, choiceId: choice.id }, function () {
         closeDialog(); renderGame();
       });
+      break;
+    }
+    case 'crisis-policy': {
+      /* Id kejadian asli dari state bila masih ada, bukan tebakan tipe
+         dari atribut HTML; penolakan mesin tampil apa adanya lewat
+         doAction dan panel digambar ulang dari laporan terbaru. */
+      var evId = el.getAttribute('data-event');
+      var ev = byId(arrOf(S.events), evId);
+      doAction({ type: 'crisisPolicy', eventId: ev ? ev.id : idVal(evId),
+        choiceId: el.getAttribute('data-choice') });
       break;
     }
     case 'apply-fiscal':
