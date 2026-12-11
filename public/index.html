@@ -1474,7 +1474,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'heirIllness', name: 'Pewaris Sakit', icon: '🤒', desc: 'Pewaris takhta jatuh sakit; istana menahan napas dan suksesi ikut goyah.' },
     { id: 'nobleHostage', name: 'Sandera Bangsawan', icon: '⛓', desc: 'Keluarga bangsawan besar menawarkan anaknya sebagai sandera jaminan kesetiaan.' },
     { id: 'riverDam', name: 'Sungai Dibendung Tetangga', icon: '🏞', desc: 'Negeri hulu membendung sungai bersama; ladang dan penggilingan di hilir mulai kering.' },
-    { id: 'shipwreck', name: 'Kapal Karam di Pesisir', icon: '🚢', desc: 'Kapal dagang asing karam di karang; muatannya mengapung dan nelayan sudah berkerumun.' }
+    { id: 'shipwreck', name: 'Kapal Karam di Pesisir', icon: '🚢', desc: 'Kapal dagang asing karam di karang; muatannya mengapung dan nelayan sudah berkerumun.' },
+    { id: 'governorInheritance', name: 'Sengketa Warisan Gubernur', icon: '📜', desc: 'Gubernur wafat dan dua kerabatnya sama-sama mengklaim tanah, gelar, dan gudang provinsi.' },
+    { id: 'cleanWater', name: 'Sumur Kota Tercemar', icon: '🪣', desc: 'Sumur-sumur kota berbau busuk dan warga jatuh sakit; air bersih jadi barang langka.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2383,7 +2385,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     harshWinter: 0.85, plague: 1.15, fire: 0.9, quake: 1.05, storm: 0.85,
     bandits: 0.7, pirates: 0.75, scandal: 0.45, counterfeit: 0.6,
     livestockPlague: 0.85, guildStrike: 0.7, borderDispute: 0.65,
-    heirIllness: 0.45, nobleHostage: 0.55, riverDam: 0.7 };
+    heirIllness: 0.45, nobleHostage: 0.55, riverDam: 0.7,
+    governorInheritance: 0.65, cleanWater: 0.8 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -2439,6 +2442,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         desc: 'Mata-mata merusak pintu air bendungan pada malam hari: lebih murah dan sungai kembali, tetapi tetangga akan punya alasan perang bila ketahuan.' },
       damShare: { label: 'Bagi air & gali sumur darurat',
         desc: 'Jatah air dibagi ketat dan sumur darurat digali di ladang kering: krisis mereda sebagian tanpa menyinggung tetangga, dibayar dari kas.' },
+      heirRecognize: { label: 'Akui pewaris gubernur',
+        desc: 'Piagam warisan disegel untuk kerabat tertua: Bangsawan lega dan sengketa berhenti, tetapi takhta terlihat tunduk pada keluarga gubernur.' },
+      heirAppoint: { label: 'Angkat gubernur baru dari istana',
+        desc: 'Orang kepercayaan takhta mengambil alih provinsi dan tanah sengketa: keresahan turun, keluarga lama menyimpan dendam.' },
+      heirDivide: { label: 'Bagi tanah sengketa',
+        desc: 'Juru ukur istana membagi tanah dan gudang di antara para pengklaim: mahal dan lambat, tetapi semua pihak pulang membawa sesuatu.' },
+      aqueduct: { label: 'Bangun saluran air bersih',
+        desc: 'Saluran batu dari mata air hulu ke bak kota: mahal dan berbulan-bulan, tetapi infrastruktur, kesehatan, dan kemakmuran naik permanen.' },
+      wellsGuard: { label: 'Jaga & saring sumur kota',
+        desc: 'Pengawal menutup sumur tercemar dan tabib menyaring air dengan arang dan kapur: lebih murah, kota bernapas lagi.' },
+      waterCart: { label: 'Gerobak air dari sungai',
+        desc: 'Gerobak dan perahu mengangkut air sungai bersih ke tiap kampung: pasokan berjalan selama sumur belum pulih.' },
       ignore: { label: 'Abaikan',
         desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
     };
@@ -2949,6 +2964,28 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         plan('damShare', { relief: 0.55,
           cost: 25 + labor * 0.45 * sev }),
         ignore];
+    } else if (e.type === 'governorInheritance') {
+      plans = [plan('heirRecognize', { relief: 1, ends: true,
+          cost: 15 + labor * 0.25 * sev }),
+        plan('heirAppoint', { relief: 1, ends: true,
+          cost: 30 + labor * 0.5 * sev }),
+        plan('heirDivide', { relief: 0.55,
+          cost: 35 + labor * 0.6 * sev }),
+        ignore];
+    } else if (e.type === 'cleanWater') {
+      /* Saluran air pekerjaan berbulan-bulan: perkiraan berentang +
+       * pembengkakan berlaku seperti kebijakan berjalan lain. */
+      plans = [plan('aqueduct', { relief: 0.68,
+          cost: 55 + labor * 0.9 * sev,
+          mutate: function (p) {
+            p.infrastructure = clamp(p.infrastructure + 14, 0, 100);
+            p.prosperity = clamp(p.prosperity + 6, 5, 100);
+          } }),
+        plan('wellsGuard', { relief: 0.5,
+          cost: 22 + labor * 0.4 * sev }),
+        plan('waterCart', { relief: 0.55,
+          cost: 28 + labor * 0.5 * sev }),
+        ignore];
     } else {
       plans = [plan('rebuild', { relief: 0.65, cost: 30 + labor * sev,
           mutate: function (p) {
@@ -3299,6 +3336,70 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = 'Air dibagi ketat dan sumur darurat digali di ' + names +
         ' seharga ' + pl.cost + ' emas. Ladang tidak lagi sekarat, ' +
         'dan biaya krisis kini ' + pl.monthlyAfter + ' emas sebulan.';
+    } else if (pl.id === 'heirRecognize') {
+      k.factions.forEach(function (f) {
+        if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 10, 0, 100);
+      });
+      k.legitimacy = clamp(k.legitimacy - 2, 1, 100);
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 7, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Piagam warisan gubernur ' + names + ' disegel untuk kerabat ' +
+        'tertua seharga ' + pl.cost + ' emas. Bangsawan lega, sengketa ' +
+        'berhenti, dan takhta terlihat mengalah pada keluarga lama.';
+    } else if (pl.id === 'heirAppoint') {
+      k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 6, 0, 100);
+      });
+      provs.forEach(function (p) {
+        p.unrest = clamp(p.unrest - 8, 0, 100);
+        p.prosperity = clamp(p.prosperity + 2, 5, 100);
+      });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Gubernur baru dari istana mengambil alih ' + names +
+        ' seharga ' + pl.cost + ' emas. Tanah sengketa kembali ke takhta; ' +
+        'keluarga lama pulang menyimpan dendam.';
+    } else if (pl.id === 'heirDivide') {
+      k.factions.forEach(function (f) {
+        if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 4, 0, 100);
+      });
+      provs.forEach(function (p) {
+        p.unrest = clamp(p.unrest - 5, 0, 100);
+        p.prosperity = clamp(p.prosperity + 3, 5, 100);
+      });
+      msg = 'Juru ukur istana membagi tanah sengketa di ' + names +
+        ' seharga ' + pl.cost + ' emas. Semua pengklaim pulang membawa ' +
+        'sesuatu dan biaya krisis kini ' + pl.monthlyAfter + ' emas sebulan.';
+    } else if (pl.id === 'aqueduct') {
+      provs.forEach(function (p) {
+        p.infrastructure = clamp(p.infrastructure + 14, 0, 100);
+        p.prosperity = clamp(p.prosperity + 6, 5, 100);
+        p.unrest = clamp(p.unrest - 8, 0, 100);
+        p.foodSecurity = clamp((p.foodSecurity || 60) + 6, 0, 100);
+      });
+      k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+      msg = 'Saluran air bersih dibangun ke ' + names + ' seharga ' +
+        pl.cost + ' emas. Air mata air hulu mengalir ke bak kota; ' +
+        'infrastruktur dan kesehatan naik, biaya krisis kini ' +
+        pl.monthlyAfter + ' emas sebulan.';
+    } else if (pl.id === 'wellsGuard') {
+      provs.forEach(function (p) {
+        p.unrest = clamp(p.unrest - 6, 0, 100);
+        p.foodSecurity = clamp((p.foodSecurity || 60) + 4, 0, 100);
+      });
+      msg = 'Sumur tercemar di ' + names + ' ditutup dan disaring ' +
+        'dengan arang dan kapur seharga ' + pl.cost + ' emas. Kota ' +
+        'bernapas lagi dan biaya krisis kini ' + pl.monthlyAfter +
+        ' emas sebulan.';
+    } else if (pl.id === 'waterCart') {
+      provs.forEach(function (p) {
+        p.unrest = clamp(p.unrest - 7, 0, 100);
+        p.scarcity = Math.max(0, p.scarcity - 5);
+        p.foodSecurity = clamp((p.foodSecurity || 60) + 5, 0, 100);
+      });
+      msg = 'Gerobak dan perahu air sungai bersih berkeliling ' + names +
+        ' seharga ' + pl.cost + ' emas. Tiap kampung kebagian air dan ' +
+        'biaya krisis kini ' + pl.monthlyAfter + ' emas sebulan.';
     } else if (pl.id === 'huntForgers') {
       k.inflation = clamp((k.inflation || 0) * 0.7, 0, 0.85);
       k.reputation = clamp((k.reputation || 62) + 3, 0, 100);
@@ -3389,6 +3490,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if ((pers.diplomacy || 0.5) >= 0.55 && afford(by.damNegotiate, 60)) choice = 'damNegotiate';
       else if (afford(by.damShare, 40)) choice = 'damShare';
       else if (afford(by.damNegotiate, 120)) choice = 'damNegotiate';
+    } else if (e.type === 'governorInheritance') {
+      if ((pers.aggression || 0.5) >= 0.65 && afford(by.heirAppoint, 40)) choice = 'heirAppoint';
+      else if (afford(by.heirRecognize, 30)) choice = 'heirRecognize';
+      else if (afford(by.heirDivide, 60)) choice = 'heirDivide';
+    } else if (e.type === 'cleanWater') {
+      if (afford(by.aqueduct, 120) && ((pers.economy || 0.5) >= 0.5 || kind)) choice = 'aqueduct';
+      else if (afford(by.waterCart, 50)) choice = 'waterCart';
+      else if (afford(by.wellsGuard, 30)) choice = 'wellsGuard';
     } else if (afford(by.rebuild) && (pers.economy || 0.5) >= 0.45) choice = 'rebuild';
     else if (afford(by.subsidy, 70)) choice = 'subsidy';
     applyCrisisPolicy(state, k, e, choice);
@@ -3790,6 +3899,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     defender.lastWarYear = state.date.year;
     attacker.alliances = attacker.alliances.filter(function (a) { return a !== defender.id; });
     defender.alliances = defender.alliances.filter(function (a) { return a !== attacker.id; });
+    /* Pakta pertahanan antar-pihak yang kini berperang bubar dengan
+     * sendirinya — janji melindungi tidak hidup di atas perang. */
+    attacker.defensivePacts = (attacker.defensivePacts || []).filter(function (a) { return a !== defender.id; });
+    defender.defensivePacts = (defender.defensivePacts || []).filter(function (a) { return a !== attacker.id; });
     addHistory(state, 'perang',
       attacker.name + ' menyatakan perang terhadap ' + defender.name +
       ' (' + w.reason + '; tujuan: ' + w.goal.text + ')' + (w.defenderAllies.length
@@ -5007,6 +5120,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       }
       case 'breakAlliance': {
         if (!k || !target) return no('Aliansi tidak ditemukan.');
+        if (k.alliances.indexOf(target.id) < 0) {
+          return no('Kalian tidak beraliansi dengan ' + target.name +
+            '; tidak ada janji yang perlu diputus.');
+        }
         k.alliances = k.alliances.filter(function (a) { return a !== target.id; });
         target.alliances = target.alliances.filter(function (a) { return a !== k.id; });
         k.legitimacy = clamp(k.legitimacy - 3, 1, 100);
@@ -5014,7 +5131,24 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       }
       case 'politicalMarriage': {
         if (!k) return no('Kamu butuh kerajaan untuk pernikahan politik.');
-        if (!target || !target.alive) return no('Istana sasaran tidak ada.');
+        if (!target || !target.alive || target.id === k.id) return no('Istana sasaran tidak ada.');
+        if (activeWarBetween(state, k.id, target.id)) {
+          return no('Kalian sedang berperang; pernikahan politik menunggu perdamaian.');
+        }
+        /* Pernikahan politik bukan jalan belakang plafon aliansi:
+         * jaringan janji kedua pihak tetap maks 4, utusan perkawinan
+         * berangkat paling sering sekali per enam bulan per istana,
+         * dan istana sasaran boleh menolak. */
+        var alreadyAllied = k.alliances.indexOf(target.id) >= 0;
+        if (!alreadyAllied && (k.alliances.length >= 4 || target.alliances.length >= 4)) {
+          return no('Jaringan aliansi salah satu istana sudah penuh (4). ' +
+            'Putuskan janji lama dulu sebelum mengikat besan baru.');
+        }
+        ensureKingdomV2(state, k);
+        if (absMonth(state) - (k.envoyAt['polmarriage:' + target.id] || -99999) < 6) {
+          return no('Utusan perkawinan ke ' + target.name + ' baru saja pulang. ' +
+            'Beri istana mereka enam bulan, lalu coba lagi.');
+        }
         var a = state.characters.filter(function (x) {
           return x.alive && !x.spouseId && !x.imprisoned && x.dynastyId === k.dynastyId &&
             ageOf(state, x) >= 16 && ageOf(state, x) <= 45;
@@ -5024,6 +5158,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             x.gender !== a.gender && ageOf(state, x) >= 16 && ageOf(state, x) <= 45;
         })[0];
         if (!a || !bb) return no('Tidak ada pasangan dewasa lajang yang cocok di kedua istana saat ini.');
+        k.envoyAt['polmarriage:' + target.id] = absMonth(state);
+        if (!chance(state, 0.55 + target.personality.diplomacy * 0.35 +
+            pc.stats.diplomacy / 80 + (alreadyAllied ? 0.15 : 0))) {
+          return no(target.name + ' menolak pinangan untuk saat ini. ' +
+            'Perbaiki hubungan atau coba lagi sesudah enam bulan.');
+        }
         marry(state, a, bb);
         if (k.alliances.indexOf(target.id) < 0 && !activeWarBetween(state, k.id, target.id)) {
           k.alliances.push(target.id); target.alliances.push(k.id);
@@ -5109,6 +5249,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (!k) return no('Kamu tidak sedang memerintah kerajaan.');
         var law = byId(SUCCESSION, action.law || action.succession);
         if (!law) return no('Hukum suksesi tidak dikenal.');
+        if (k.succession === law.id) {
+          return no('Hukum suksesi sudah ' + law.name + '; tidak ada yang berubah.');
+        }
         k.succession = law.id;
         k.legitimacy = clamp(k.legitimacy - 5, 1, 100);
         k.factions[0].loyalty = clamp(k.factions[0].loyalty - 8, 0, 100);
@@ -5122,6 +5265,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (g.id === 'empire' && kingdomProvinces(state, k.id).length < 8) {
           return no('Kekaisaran butuh sekurang-kurangnya 8 provinsi.');
         }
+        if (k.government === g.id) {
+          return no('Pemerintahan sudah ' + g.name + '; tidak ada yang berubah.');
+        }
         k.government = g.id;
         k.legitimacy = clamp(k.legitimacy - 6, 1, 100);
         addHistory(state, 'politik', k.name + ' berubah menjadi ' + g.name + '.', k.id, k.dynastyId);
@@ -5133,6 +5279,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           levy: ['ringan', 'sedang', 'berat'], council: ['lemah', 'penasihat', 'kuat'] };
         if (!allowed[action.law] || allowed[action.law].indexOf(action.value) < 0) {
           return no('Hukum tidak dikenal. Pilihan: taxPrivilege (rendah/sedang/tinggi), levy (ringan/sedang/berat), council (lemah/penasihat/kuat).');
+        }
+        if (k.laws[action.law] === action.value) {
+          return no('Hukum ' + action.law + ' sudah ' + action.value + '; tidak ada yang berubah.');
         }
         k.laws[action.law] = action.value;
         return ok('Hukum ' + action.law + ' ditetapkan: ' + action.value + '. Efeknya terasa pada pajak, pasukan, dan ketertiban.');
@@ -5172,6 +5321,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         var inMyLand = !!(k && c.locationKingdomId === k.id);
         if (type === 'imprison') {
           if (!k) return no('Hanya penguasa yang bisa memenjarakan.');
+          if (c.imprisoned) return no(c.name + ' sudah dipenjara; tidak ada yang berubah.');
           if (!inMyLand && !myKinC) return no(c.name +
             ' berada di luar yurisdiksimu; pengawalmu tidak bisa menangkap orang di negeri asing. Perang, klaim, atau diplomasi adalah jalanmu ke sana.');
           c.imprisoned = true; c.imprisonedYear = state.date.year; c.imprisonedMonth = state.date.month;
@@ -5180,6 +5330,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           return ok(c.name + ' dipenjara. Ia dilewati dalam suksesi selama ditawan, dan bebas oleh tebusan atau waktu.');
         }
         if (type === 'release') {
+          if (!c.imprisoned) return no(c.name + ' tidak sedang dipenjara; tidak ada yang berubah.');
           if (!inMyLand) return no(c.name +
             ' ditawan di luar negerimu; hanya tebusan yang bisa membebaskannya dari sini.');
           c.imprisoned = false; c.imprisonedYear = null;
@@ -5188,11 +5339,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (!myKinC) return no('Hak waris ' + c.name +
           ' adalah urusan dinastinya sendiri, bukan dinastimu.');
         if (type === 'disinherit') {
+          if (c.disinherited) return no('Hak waris ' + c.name + ' sudah dicabut; tidak ada yang berubah.');
           c.disinherited = true;
           if (k) k.factions[0].loyalty = clamp(k.factions[0].loyalty - 5, 0, 100);
           addHistory(state, 'politik', fullName(state, c) + ' dicabut hak warisnya.', k ? k.id : null, c.dynastyId);
           return ok('Hak waris ' + c.name + ' dicabut. Bisa dipulihkan kapan pun.');
         }
+        if (!c.disinherited) return no('Hak waris ' + c.name + ' tidak sedang dicabut; tidak ada yang berubah.');
         c.disinherited = false;
         return ok('Hak waris ' + c.name + ' dipulihkan.');
       }
@@ -6165,11 +6318,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     mine: 8, migrants: 4, festival: 2, prodigy: 1, scandal: 3,
     bandits: 5, pirates: 5, comet: 2, counterfeit: 5,
     livestockPlague: 5, guildStrike: 4, borderDispute: 4, pilgrimage: 3,
-    heirIllness: 5, nobleHostage: 4, riverDam: 5, shipwreck: 2 };
+    heirIllness: 5, nobleHostage: 4, riverDam: 5, shipwreck: 2,
+    governorInheritance: 4, cleanWater: 4 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
-    'heirIllness', 'nobleHostage', 'riverDam'];
+    'heirIllness', 'nobleHostage', 'riverDam', 'governorInheritance',
+    'cleanWater'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -6208,6 +6363,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (kind === 'nobleHostage') return ['hostageAccept', 'hostageGift', 'hostagePress', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'riverDam') return ['damNegotiate', 'damSabotage', 'damShare', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'governorInheritance') return ['heirRecognize', 'heirAppoint', 'heirDivide', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'cleanWater') return ['aqueduct', 'wellsGuard', 'waterCart', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'shipwreck') return [
       { id: 'wreckSalvage', label: 'Klaim salvase untuk istana', desc: 'Muatan kapal karam disita sebagai hak salvase takhta: emas besar masuk, Pedagang dan pemilik asing marah.' },
@@ -6634,6 +6793,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * negeri hulu lain; kapal karam hanya di pesisir yang ramai. */
     if (p.terrain === 'river' && foreignBorder) add('riverDam', 4);
     if (p.coastal && p.population > 25000) add('shipwreck', 1);
+    /* Sengketa warisan lahir di provinsi bergubernur yang gelisah;
+     * sumur tercemar di kota padat. */
+    if (ownerK && ownerK.governors && ownerK.governors[p.id]) {
+      add('governorInheritance', p.unrest >= 35 ? 2 : 1);
+    }
+    if (p.population > 38000) add('cleanWater', 1);
+    if (p.capital && p.population > 30000) add('cleanWater', 1);
     if (ownerK && ownerK.alive) {
       var nobleFac = (ownerK.factions || []).filter(function (f) {
         return f.name === 'Bangsawan';
@@ -6682,6 +6848,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'riverDam' && commodity === 'grain') mod *= 1 - 0.14 * s;
       else if (e.type === 'riverDam' && commodity === 'cloth') mod *= 1 - 0.06 * s;
       else if (e.type === 'shipwreck' && commodity === 'goods') mod *= 1 + 0.08 * s;
+      else if (e.type === 'governorInheritance' && (commodity === 'grain' || commodity === 'goods')) mod *= 1 - 0.07 * s;
+      else if (e.type === 'cleanWater' && commodity === 'goods') mod *= 1 - 0.06 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
     });
     if (mod < 1 && k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) {
@@ -6874,6 +7042,20 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.prosperity = clamp(p.prosperity - 1.2 * s, 5, 100);
           p.unrest = clamp(p.unrest + 1.8 * s, 0, 100);
           if (k && k.alive) k.reputation = clamp((k.reputation || 62) - 0.3 * s, 0, 100);
+        } else if (e.type === 'governorInheritance') {
+          p.unrest = clamp(p.unrest + 2.2 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 1.0 * s, 5, 100);
+          if (k && k.alive) {
+            k.legitimacy = clamp(k.legitimacy - 0.5 * s, 1, 100);
+            k.factions.forEach(function (f) {
+              if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 1.4 * s, 0, 100);
+            });
+          }
+        } else if (e.type === 'cleanWater') {
+          p.population = Math.round(clamp(p.population * (1 - 0.004 * s * med), 3000, 400000));
+          p.unrest = clamp(p.unrest + 2.4 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 1.2 * s, 5, 100);
+          p.foodSecurity = clamp((p.foodSecurity || 60) - 2.5 * s, 0, 100);
         } else if (e.type === 'shipwreck') {
           p.prosperity = clamp(p.prosperity + 1.0 * s, 5, 100);
           p.unrest = clamp(p.unrest - 1.0 * s, 0, 100);
@@ -8854,7 +9036,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var known = ['resolveDecision', 'crisisPolicy', 'crisisOverrun', 'setFiscal', 'buyGrain', 'openGranary', 'embargo',
       'liftEmbargo', 'demandTribute', 'fundSpies', 'counterSpy', 'hireMercenaries',
       'research', 'sendGift', 'threaten', 'formCoalition', 'grantClaim', 'pressClaim',
-      'defensivePact', 'setPolicy', 'courtFaction', 'marryCandidate', 'educateHeir'];
+      'defensivePact', 'breakPact', 'setPolicy', 'courtFaction', 'marryCandidate', 'educateHeir'];
     if (known.indexOf(type) < 0) return null;
     if (k) ensureKingdomV2(state, k);
     if (target) ensureKingdomV2(state, target);
@@ -9011,6 +9193,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var need = kingdomProvinces(state, k.id).reduce(function (a, p) { return a + p.population / 2000; }, 0);
       var amount = action.amount != null ? clamp(Math.round(+action.amount) || 0, 1, 5000)
         : Math.round(Math.max(50, need));
+      /* Lumbung fisik ada plafonnya, sama dengan plafon surplus yang
+       * mengisinya (need x2,3, atau x3,6 dengan kebijakan cadangan):
+       * membeli 5.000 pangan sepuluh kali sehari tidak lagi menimbun
+       * 235 bulan pangan. Pembelian dipotong jujur ke ruang tersisa. */
+      var granaryCap = Math.round(need * ((k.policies && k.policies.grain === 'cadangan') ? 3.6 : 2.3) + 60);
+      var room = Math.floor(granaryCap - (k.granary || 0));
+      if (room < 1) {
+        return no('Lumbung kerajaan sudah penuh (' + Math.round(k.granary || 0) +
+          '/' + granaryCap + ' pangan). Bagikan, jual lewat pasar, atau ' +
+          'tetapkan kebijakan pangan cadangan untuk memperbesar lumbung.');
+      }
+      var trimmed = amount > room;
+      if (trimmed) amount = room;
       var cost = Math.round(amount * state.market.prices.grain * (1 + k.inflation * 0.5));
       if (k.gold < cost) return no('Emas tidak cukup: ' + amount + ' pangan berharga ' + cost +
         ' emas pada harga pasar ' + state.market.prices.grain + '. Pinjam atau beli lebih sedikit.');
@@ -9019,7 +9214,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         throneHistory(state, k, 'grain', 'ekonomi',
           k.name + ' membeli pangan besar-besaran: ' + amount + ' pangan seharga ' + cost + ' emas untuk lumbung kerajaan.', 12);
       }
-      return ok(amount + ' pangan dibeli seharga ' + cost + ' emas. Lumbung kini ' + Math.round(k.granary) + '.');
+      return ok(amount + ' pangan dibeli seharga ' + cost + ' emas. Lumbung kini ' +
+        Math.round(k.granary) + (trimmed
+          ? ' (pembelian dipotong ke plafon lumbung ' + granaryCap + ' pangan).' : '.'));
     }
     if (type === 'openGranary') {
       if ((k.granary || 0) < 5) return no('Lumbung hampir kosong. Beli pangan dulu.');
@@ -9041,7 +9238,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (type === 'embargo') {
         if (k.embargoes.indexOf(target.id) >= 0) return no(target.name + ' sudah diembargo.');
         k.embargoes.push(target.id); k.reputation = clamp(k.reputation - 3, 0, 100);
-      } else k.embargoes = k.embargoes.filter(function (i) { return i !== target.id; });
+      } else {
+        if (k.embargoes.indexOf(target.id) < 0) {
+          return no(target.name + ' tidak sedang diembargo; tidak ada yang berubah.');
+        }
+        k.embargoes = k.embargoes.filter(function (i) { return i !== target.id; });
+      }
       refreshTradeRoutes(state);
       addHistory(state, 'diplomasi', type === 'embargo'
         ? k.name + ' mengembargo ' + target.name + '; rute dagang mereka terputus.'
@@ -9054,8 +9256,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (!target || !target.alive || target.id === k.id) return no('Sasaran upeti tidak valid.');
       if (activeWarBetween(state, k.id, target.id)) return no('Kalian sedang berperang.');
       if (k.tributes[target.id]) return no(target.name + ' sudah membayar upeti kepadamu.');
+      if (absMonth(state) - (k.envoyAt['tribute:' + target.id] || -99999) < 12) {
+        return no(target.name + ' baru saja menolak tuntutan upeti tahun ini; ' +
+          'utusan kedua hanya akan ditertawakan. Perkuat pasukan, lalu coba tahun depan.');
+      }
       var ratio = armyPower(state, k, null, false) / Math.max(1, armyPower(state, target, null, true));
       if (ratio < 1.25) {
+        k.envoyAt['tribute:' + target.id] = absMonth(state);
         k.reputation = clamp(k.reputation - 4, 0, 100);
         return no(target.name + ' menolak membayar upeti; pasukanmu belum cukup menakutkan (' +
           Math.round(ratio * 100) + '%, butuh 125%).');
@@ -9267,16 +9474,40 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         ' menandatangani pakta pertahanan bersama: menyerang satu berarti menghadapi dua.', k.id, k.dynastyId);
       return ok('Pakta pertahanan dengan ' + target.name + ' ditandatangani. Sekutu pakta hampir selalu turun saat kamu diserang.');
     }
+    if (type === 'breakPact') {
+      if (!target || !target.alive || target.id === k.id) return no('Sasaran pakta tidak valid.');
+      if ((k.defensivePacts || []).indexOf(target.id) < 0) {
+        return no('Tidak ada pakta pertahanan dengan ' + target.name +
+          '; tidak ada janji yang perlu diputus.');
+      }
+      /* Jalan keluar pakta yang dulu permanen: putus sepihak membayar
+       * wibawa dan reputasi, dan pihak lain mendapat alasan perang. */
+      k.defensivePacts = k.defensivePacts.filter(function (i) { return i !== target.id; });
+      target.defensivePacts = (target.defensivePacts || []).filter(function (i) { return i !== k.id; });
+      k.legitimacy = clamp(k.legitimacy - 3, 1, 100);
+      k.reputation = clamp((k.reputation || 62) - 4, 0, 100);
+      ensureKingdomV2(state, target);
+      target.casusBelli[k.id] = state.date.year + 3;
+      addHistory(state, 'diplomasi', k.name + ' memutus pakta pertahanan dengan ' +
+        target.name + ' sepihak; istana mereka mencatat pengkhianatan itu.',
+        k.id, k.dynastyId);
+      return ok('Pakta pertahanan dengan ' + target.name + ' diputus. ' +
+        'Wibawa dan reputasi membayarnya, dan mereka kini punya alasan perang.');
+    }
     if (type === 'setPolicy') {
       var allowed = { trade: ['terbuka', 'proteksi'], conscription: ['sukarela', 'wajib'],
         grain: ['pasar', 'cadangan'] };
       var names = { trade: 'perdagangan', conscription: 'wajib militer', grain: 'pangan' };
-      var done = [];
+      var done = [], sameOnly = false;
       Object.keys(allowed).forEach(function (key) {
         if (action[key] != null && allowed[key].indexOf(action[key]) >= 0) {
+          if (k.policies[key] === action[key]) { sameOnly = true; return; }
           k.policies[key] = action[key]; done.push(names[key] + ': ' + action[key]);
         }
       });
+      if (!done.length && sameOnly) {
+        return no('Kebijakan itu sudah berlaku; tidak ada yang berubah.');
+      }
       if (!done.length) return no('Kebijakan: trade terbuka|proteksi, conscription sukarela|wajib, grain pasar|cadangan.');
       addHistory(state, 'politik', k.name + ' mengubah kebijakan — ' + done.join(', ') + '.', k.id, k.dynastyId);
       return ok('Kebijakan diubah: ' + done.join(', ') +
@@ -12316,7 +12547,63 @@ CivitasI18N.register('en', 'engine', {
   "Utusan istana berunding di tepi sungai ": "Court envoys negotiate on the riverbank of ",
   "Utusan istana menuntut bendungan dibuka sebagian dan membayar ganti rugi air: sungai mengalir lagi, reputasi naik, kas berkurang.": "Court envoys demand the dam be opened partway and pay water compensation: the river flows again, reputation rises, the treasury shrinks.",
   "Utusan koalisi baru saja berkeliling tahun ini; istana tetangga menunggu setahun sebelum diajak berperang bersama lagi.": "Coalition envoys have already made their rounds this year; neighbouring courts wait a year before being asked to war together again.",
-  "Utusan protes & ganti rugi air": "Protest envoys & water compensation"
+  "Utusan protes & ganti rugi air": "Protest envoys & water compensation",
+  " (pembelian dipotong ke plafon lumbung ": " (the purchase was trimmed to the granary cap of ",
+  " baru saja menolak tuntutan upeti tahun ini; utusan kedua hanya akan ditertawakan. Perkuat pasukan, lalu coba tahun depan.": " has just refused a tribute demand this year; a second envoy would only be laughed at. Strengthen your army, then try again next year.",
+  " baru saja pulang. Beri istana mereka enam bulan, lalu coba lagi.": " has just returned. Give their court six months, then try again.",
+  " diputus. Wibawa dan reputasi membayarnya, dan mereka kini punya alasan perang.": " is broken. Legitimacy and reputation pay for it, and they now have a cause for war.",
+  " disegel untuk kerabat tertua seharga ": " is sealed for the eldest kinsman for ",
+  " ditutup dan disaring dengan arang dan kapur seharga ": " are closed and filtered with charcoal and lime for ",
+  " emas. Air mata air hulu mengalir ke bak kota; infrastruktur dan kesehatan naik, biaya krisis kini ": " gold. Upstream spring water flows into the city basins; infrastructure and health rise, and the crisis now costs ",
+  " emas. Bangsawan lega, sengketa berhenti, dan takhta terlihat mengalah pada keluarga lama.": " gold. The nobles are relieved, the dispute ends, and the throne is seen to yield to the old family.",
+  " emas. Kota bernapas lagi dan biaya krisis kini ": " gold. The city breathes again and the crisis now costs ",
+  " emas. Semua pengklaim pulang membawa sesuatu dan biaya krisis kini ": " gold. Every claimant goes home with something and the crisis now costs ",
+  " emas. Tanah sengketa kembali ke takhta; keluarga lama pulang menyimpan dendam.": " gold. The disputed land returns to the throne; the old family goes home nursing a grudge.",
+  " emas. Tiap kampung kebagian air dan biaya krisis kini ": " gold. Every quarter gets its share of water and the crisis now costs ",
+  " memutus pakta pertahanan dengan ": " breaks its defensive pact with ",
+  " menolak pinangan untuk saat ini. Perbaiki hubungan atau coba lagi sesudah enam bulan.": " refuses the marriage proposal for now. Improve relations or try again after six months.",
+  " pangan).": " food).",
+  " pangan). Bagikan, jual lewat pasar, atau tetapkan kebijakan pangan cadangan untuk memperbesar lumbung.": " food). Distribute it, sell through the market, or set the grain-reserve policy to enlarge the granary.",
+  " sepihak; istana mereka mencatat pengkhianatan itu.": " unilaterally; their court records the betrayal.",
+  " sudah ": " is already ",
+  " sudah dicabut; tidak ada yang berubah.": " has already been revoked; nothing changes.",
+  " sudah dipenjara; tidak ada yang berubah.": " is already imprisoned; nothing changes.",
+  " tidak sedang dicabut; tidak ada yang berubah.": " is not currently revoked; nothing changes.",
+  " tidak sedang diembargo; tidak ada yang berubah.": " is not currently embargoed; nothing changes.",
+  " tidak sedang dipenjara; tidak ada yang berubah.": " is not currently imprisoned; nothing changes.",
+  "; tidak ada janji yang perlu diputus.": "; there is no promise to break.",
+  "; tidak ada yang berubah.": "; nothing changes.",
+  "Akui pewaris gubernur": "Recognise the governor's heir",
+  "Angkat gubernur baru dari istana": "Appoint a new governor from court",
+  "Bagi tanah sengketa": "Divide the disputed land",
+  "Bangun saluran air bersih": "Build a clean-water aqueduct",
+  "Gerobak air dari sungai": "Water carts from the river",
+  "Gerobak dan perahu air sungai bersih berkeliling ": "Carts and boats of clean river water make their rounds through ",
+  "Gerobak dan perahu mengangkut air sungai bersih ke tiap kampung: pasokan berjalan selama sumur belum pulih.": "Carts and boats haul clean river water to every quarter: supply keeps flowing while the wells recover.",
+  "Gubernur baru dari istana mengambil alih ": "A new governor from court takes over ",
+  "Gubernur wafat dan dua kerabatnya sama-sama mengklaim tanah, gelar, dan gudang provinsi.": "The governor has died and two of his kin both claim the province's land, titles and storehouses.",
+  "Hukum suksesi sudah ": "The succession law is already ",
+  "Jaga & saring sumur kota": "Guard & filter the city wells",
+  "Jaringan aliansi salah satu istana sudah penuh (4). Putuskan janji lama dulu sebelum mengikat besan baru.": "One court's alliance network is already full (4). Break an old promise before binding new in-laws.",
+  "Juru ukur istana membagi tanah dan gudang di antara para pengklaim: mahal dan lambat, tetapi semua pihak pulang membawa sesuatu.": "Court surveyors divide the land and storehouses among the claimants: costly and slow, but every side goes home with something.",
+  "Juru ukur istana membagi tanah sengketa di ": "Court surveyors divide the disputed land in ",
+  "Kalian sedang berperang; pernikahan politik menunggu perdamaian.": "You are at war; a political marriage must wait for peace.",
+  "Kalian tidak beraliansi dengan ": "You are not allied with ",
+  "Kebijakan itu sudah berlaku; tidak ada yang berubah.": "That policy is already in force; nothing changes.",
+  "Lumbung kerajaan sudah penuh (": "The royal granary is already full (",
+  "Orang kepercayaan takhta mengambil alih provinsi dan tanah sengketa: keresahan turun, keluarga lama menyimpan dendam.": "A trusted servant of the throne takes over the province and the disputed land: unrest falls, the old family nurses a grudge.",
+  "Pemerintahan sudah ": "The government is already ",
+  "Pengawal menutup sumur tercemar dan tabib menyaring air dengan arang dan kapur: lebih murah, kota bernapas lagi.": "Guards close the fouled wells and physicians filter the water with charcoal and lime: cheaper, and the city breathes again.",
+  "Piagam warisan disegel untuk kerabat tertua: Bangsawan lega dan sengketa berhenti, tetapi takhta terlihat tunduk pada keluarga gubernur.": "The inheritance charter is sealed for the eldest kinsman: the nobles are relieved and the dispute ends, but the throne looks submissive to the governor's family.",
+  "Piagam warisan gubernur ": "The inheritance charter of the governor of ",
+  "Saluran air bersih dibangun ke ": "A clean-water aqueduct is built to ",
+  "Saluran batu dari mata air hulu ke bak kota: mahal dan berbulan-bulan, tetapi infrastruktur, kesehatan, dan kemakmuran naik permanen.": "A stone channel from the upstream springs to the city basins: costly and months in the building, but infrastructure, health and prosperity rise for good.",
+  "Sengketa Warisan Gubernur": "The Governor's Inheritance Dispute",
+  "Sumur Kota Tercemar": "The City Wells Are Fouled",
+  "Sumur tercemar di ": "The fouled wells of ",
+  "Sumur-sumur kota berbau busuk dan warga jatuh sakit; air bersih jadi barang langka.": "The city wells reek and townsfolk fall ill; clean water becomes a scarce good.",
+  "Tidak ada pakta pertahanan dengan ": "There is no defensive pact with ",
+  "Utusan perkawinan ke ": "The marriage envoy to "
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -14211,7 +14498,8 @@ CivitasI18N.register('en', 'ui', {
   "Upah yang adil membuat warga menjaga bangunan ini seperti miliknya sendiri, Baginda. Kerja paksa hanya meninggalkan dendam.": "Fair wages make people guard this building as their own, Your Majesty. Forced labour only leaves resentment behind.",
   "Di pasar, harga pangan dan kabar jalan lebih cepat sampai daripada laporan resmi, Baginda. Dengarkan juga suara dari bawah.": "At the market, food prices and road news arrive faster than official reports, Your Majesty. Listen to voices from below as well.",
   "Tidak ada ancaman besar yang terlihat, Baginda, tetapi justru saat tenang inilah jaringan asing paling berani bergerak.": "No great threat is visible, Your Majesty, but quiet times are exactly when foreign networks dare to move most.",
-  "Tinjau keputusan bulan lalu sebelum membuat yang baru, Baginda. Kerajaan yang belajar dari catatannya jarang mengulang kesalahan.": "Review last month's decisions before making new ones, Your Majesty. A kingdom that learns from its records rarely repeats its mistakes."
+  "Tinjau keputusan bulan lalu sebelum membuat yang baru, Baginda. Kerajaan yang belajar dari catatannya jarang mengulang kesalahan.": "Review last month's decisions before making new ones, Your Majesty. A kingdom that learns from its records rarely repeats its mistakes.",
+  "Putus Pakta Pertahanan": "Break Defensive Pact"
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -15487,7 +15775,63 @@ CivitasI18N.register('zh', 'engine', {
   "Utusan istana berunding di tepi sungai ": "宫廷使者在以下地区的河岸谈判：",
   "Utusan istana menuntut bendungan dibuka sebagian dan membayar ganti rugi air: sungai mengalir lagi, reputasi naik, kas berkurang.": "宫廷使者要求部分开坝并支付用水补偿：河水重新流淌，声望上升，国库减少。",
   "Utusan koalisi baru saja berkeliling tahun ini; istana tetangga menunggu setahun sebelum diajak berperang bersama lagi.": "联盟使者今年已经巡访过；邻国宫廷要等一年才愿再被邀共同作战。",
-  "Utusan protes & ganti rugi air": "抗议使者与用水补偿"
+  "Utusan protes & ganti rugi air": "抗议使者与用水补偿",
+  " (pembelian dipotong ke plafon lumbung ": "（购买已削减至粮仓上限 ",
+  " baru saja menolak tuntutan upeti tahun ini; utusan kedua hanya akan ditertawakan. Perkuat pasukan, lalu coba tahun depan.": "今年刚拒绝纳贡要求；第二位使者只会被嘲笑。先扩充军队，明年再试。",
+  " baru saja pulang. Beri istana mereka enam bulan, lalu coba lagi.": "刚返回。给对方宫廷六个月时间，再试一次。",
+  " diputus. Wibawa dan reputasi membayarnya, dan mereka kini punya alasan perang.": "已被撕毁。威望与声誉为此付出代价，而对方如今有了开战理由。",
+  " disegel untuk kerabat tertua seharga ": "）已为最年长的亲属盖印，花费 ",
+  " ditutup dan disaring dengan arang dan kapur seharga ": "已被封闭并用木炭和石灰过滤，花费 ",
+  " emas. Air mata air hulu mengalir ke bak kota; infrastruktur dan kesehatan naik, biaya krisis kini ": " 金币。上游泉水流入城市水池；基础设施与健康上升，危机如今每月花费 ",
+  " emas. Bangsawan lega, sengketa berhenti, dan takhta terlihat mengalah pada keluarga lama.": " 金币。贵族松了口气，争端平息，而王座显得向旧家族让步。",
+  " emas. Kota bernapas lagi dan biaya krisis kini ": " 金币。城市重新喘息，危机如今每月花费 ",
+  " emas. Semua pengklaim pulang membawa sesuatu dan biaya krisis kini ": " 金币。每位索赔者都带着些东西回家，危机如今每月花费 ",
+  " emas. Tanah sengketa kembali ke takhta; keluarga lama pulang menyimpan dendam.": " 金币。争议土地回归王座；旧家族怀恨回家。",
+  " emas. Tiap kampung kebagian air dan biaya krisis kini ": " 金币。每个街区都分到了水，危机如今每月花费 ",
+  " memutus pakta pertahanan dengan ": "撕毁了与",
+  " menolak pinangan untuk saat ini. Perbaiki hubungan atau coba lagi sesudah enam bulan.": "暂时拒绝了联姻提议。改善关系，或六个月后再试。",
+  " pangan).": " 粮食）。",
+  " pangan). Bagikan, jual lewat pasar, atau tetapkan kebijakan pangan cadangan untuk memperbesar lumbung.": " 粮食）。分发、经市场出售，或设定粮食储备政策来扩大粮仓。",
+  " sepihak; istana mereka mencatat pengkhianatan itu.": "的防御条约，单方面撕毁；对方宫廷记下了这次背叛。",
+  " sudah ": " 已经是 ",
+  " sudah dicabut; tidak ada yang berubah.": "的继承权已被剥夺；没有任何变化。",
+  " sudah dipenjara; tidak ada yang berubah.": "已被囚禁；没有任何变化。",
+  " tidak sedang dicabut; tidak ada yang berubah.": "的继承权目前未被剥夺；没有任何变化。",
+  " tidak sedang diembargo; tidak ada yang berubah.": "目前未被禁运；没有任何变化。",
+  " tidak sedang dipenjara; tidak ada yang berubah.": "目前未被囚禁；没有任何变化。",
+  "; tidak ada janji yang perlu diputus.": "之间没有需要撕毁的承诺。",
+  "; tidak ada yang berubah.": "；没有任何变化。",
+  "Akui pewaris gubernur": "承认总督的继承人",
+  "Angkat gubernur baru dari istana": "从宫廷任命新总督",
+  "Bagi tanah sengketa": "分割争议土地",
+  "Bangun saluran air bersih": "修建清洁水渠",
+  "Gerobak air dari sungai": "从河里运水",
+  "Gerobak dan perahu air sungai bersih berkeliling ": "装载清洁河水的车船巡回于",
+  "Gerobak dan perahu mengangkut air sungai bersih ke tiap kampung: pasokan berjalan selama sumur belum pulih.": "车船将清洁河水运到每个街区：在水井恢复期间供应不断。",
+  "Gubernur baru dari istana mengambil alih ": "来自宫廷的新总督接管了",
+  "Gubernur wafat dan dua kerabatnya sama-sama mengklaim tanah, gelar, dan gudang provinsi.": "总督去世，他的两位亲属都索要该省的土地、头衔和仓库。",
+  "Hukum suksesi sudah ": "继承法已经是",
+  "Jaga & saring sumur kota": "守卫并过滤城市水井",
+  "Jaringan aliansi salah satu istana sudah penuh (4). Putuskan janji lama dulu sebelum mengikat besan baru.": "其中一个宫廷的联盟网络已满（4）。先解除旧承诺，再结新姻亲。",
+  "Juru ukur istana membagi tanah dan gudang di antara para pengklaim: mahal dan lambat, tetapi semua pihak pulang membawa sesuatu.": "宫廷测量师在索赔者之间分割土地和仓库：昂贵而缓慢，但各方都带着些东西回家。",
+  "Juru ukur istana membagi tanah sengketa di ": "宫廷测量师分割了",
+  "Kalian sedang berperang; pernikahan politik menunggu perdamaian.": "你们正在交战；政治联姻须等和平。",
+  "Kalian tidak beraliansi dengan ": "你们与",
+  "Kebijakan itu sudah berlaku; tidak ada yang berubah.": "该政策已经生效；没有任何变化。",
+  "Lumbung kerajaan sudah penuh (": "王室粮仓已经满了（",
+  "Orang kepercayaan takhta mengambil alih provinsi dan tanah sengketa: keresahan turun, keluarga lama menyimpan dendam.": "王座的亲信接管该省和争议土地：动荡下降，旧家族怀恨在心。",
+  "Pemerintahan sudah ": "政体已经是",
+  "Pengawal menutup sumur tercemar dan tabib menyaring air dengan arang dan kapur: lebih murah, kota bernapas lagi.": "守卫封闭被污染的水井，医师用木炭和石灰过滤水：更便宜，城市重新喘息。",
+  "Piagam warisan disegel untuk kerabat tertua: Bangsawan lega dan sengketa berhenti, tetapi takhta terlihat tunduk pada keluarga gubernur.": "继承文书为最年长的亲属盖印：贵族松了口气，争端平息，但王座显得屈服于总督家族。",
+  "Piagam warisan gubernur ": "总督继承文书（省份：",
+  "Saluran air bersih dibangun ke ": "清洁水渠修建至",
+  "Saluran batu dari mata air hulu ke bak kota: mahal dan berbulan-bulan, tetapi infrastruktur, kesehatan, dan kemakmuran naik permanen.": "从上游泉眼到城市水池的石渠：昂贵且需数月，但基础设施、健康与繁荣永久上升。",
+  "Sengketa Warisan Gubernur": "总督继承争端",
+  "Sumur Kota Tercemar": "城市水井被污染",
+  "Sumur tercemar di ": "被污染的水井位于",
+  "Sumur-sumur kota berbau busuk dan warga jatuh sakit; air bersih jadi barang langka.": "城市水井恶臭，市民病倒；清洁水成了稀缺品。",
+  "Tidak ada pakta pertahanan dengan ": "与",
+  "Utusan perkawinan ke ": "前往"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -17356,7 +17700,8 @@ CivitasI18N.register('zh', 'ui', {
   "Upah yang adil membuat warga menjaga bangunan ini seperti miliknya sendiri, Baginda. Kerja paksa hanya meninggalkan dendam.": "陛下，公平的工钱会让百姓像守护自己的东西一样守护这座建筑。强迫劳役只会留下怨恨。",
   "Di pasar, harga pangan dan kabar jalan lebih cepat sampai daripada laporan resmi, Baginda. Dengarkan juga suara dari bawah.": "陛下，在市场上，粮价和道路消息比官方报告到得更快。也请听听来自下层的声音。",
   "Tidak ada ancaman besar yang terlihat, Baginda, tetapi justru saat tenang inilah jaringan asing paling berani bergerak.": "陛下，眼下看不到重大威胁，但恰恰是这种平静时候，外国网络最敢行动。",
-  "Tinjau keputusan bulan lalu sebelum membuat yang baru, Baginda. Kerajaan yang belajar dari catatannya jarang mengulang kesalahan.": "陛下，在做新决定之前，请先回顾上个月的决定。从记录中学习的王国很少重蹈覆辙。"
+  "Tinjau keputusan bulan lalu sebelum membuat yang baru, Baginda. Kerajaan yang belajar dari catatannya jarang mengulang kesalahan.": "陛下，在做新决定之前，请先回顾上个月的决定。从记录中学习的王国很少重蹈覆辙。",
+  "Putus Pakta Pertahanan": "撕毁防御条约"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -24302,6 +24647,7 @@ function throneSituation(d) {
     borderDispute: 'diplomasi', pilgrimage: 'diplomasi',
     bumper: 'rapat', festival: 'rapat', prodigy: 'rapat',
     riverDam: 'diplomasi', shipwreck: 'diplomasi',
+    governorInheritance: 'pemberontakan', cleanWater: 'wabah',
     heirIllness: 'suksesi', nobleHostage: 'diplomasi',
     diplomacy: 'diplomasi',
     alliance: 'diplomasi', tribute: 'diplomasi', embargo: 'diplomasi',
@@ -24383,7 +24729,14 @@ function throneChoiceVoice(c, situation) {
     damSabotage: ['tegas', 'matamata', 'berat'],
     damShare: ['diplomasi', 'rakyat', 'baik'],
     wreckSalvage: ['tegas', 'penasihat', 'berat'],
-    wreckReturn: ['bantu_rakyat', 'rakyat', 'baik']
+    wreckReturn: ['bantu_rakyat', 'rakyat', 'baik'],
+    /* Event terbaru parent run ini (warisan gubernur/air bersih). */
+    heirRecognize: ['diplomasi', 'penasihat', 'baik'],
+    heirAppoint: ['tegas', 'penasihat', 'berat'],
+    heirDivide: ['diplomasi', 'bendahara', 'baik'],
+    aqueduct: ['bangun', 'rakyat', 'baik'],
+    wellsGuard: ['patroli', 'rakyat', 'baik'],
+    waterCart: ['bantu_rakyat', 'rakyat', 'baik']
   };
   if (exact[c.id]) return exact[c.id];
   var t = (String(c.id || '') + ' ' + String(c.label || '')).toLowerCase();
@@ -25396,7 +25749,8 @@ function dipExtraHTML(k, x) {
         : '<button class="btn wine sm" data-act="press-claim" data-id="' + esc(x.id) +
           '" data-name="' + esc(x.name) + '">Tuntut Klaim Takhta</button>')
     : b('grantClaim', 'Susun Klaim · 250 emas');
-  return (pact || warBetweenUI(k.id, x.id) ? '' : b('defensivePact', 'Usulkan Pakta Pertahanan')) +
+  return (pact ? b('breakPact', 'Putus Pakta Pertahanan')
+      : warBetweenUI(k.id, x.id) ? '' : b('defensivePact', 'Usulkan Pakta Pertahanan')) +
     b('sendGift', 'Kirim Hadiah') + b('threaten', 'Ancam') +
     b('demandTribute', 'Tuntut Upeti') +
     (embargoed ? b('liftEmbargo', 'Lepas Embargo', 'primary') : b('embargo', 'Embargo')) +
