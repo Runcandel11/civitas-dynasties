@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>CIVITAS: DYNASTIES</title>
+<rect x="8" y="8" width="496" height="496" rx="102" fill="#171008" stroke="#8a6d2f" stroke-width="9"/>
+<rect x="28" y="28" width="456" height="456" rx="84" fill="none" stroke="#c9a24b" stroke-opacity=".55" stroke-width="3"/>
+<path d="M87 67h338v150c0 118-70 192-169 238C157 409 87 335 87 217Z" fill="#6e1f24" stroke="#e6c876" stroke-width="11"/>
+<path d="M109 90h294v127c0 103-61 168-147 209-86-41-147-106-147-209Z" fill="#58181d" stroke="#c9a24b" stroke-opacity=".65" stroke-width="4"/>
+<path d="M138 298V176l61 48 57-82 57 82 61-48v122Z" fill="#e6c876" stroke="#8a6d2f" stroke-width="6" stroke-linejoin="round"/>
+<rect x="132" y="286" width="248" height="34" rx="12" fill="#c9a24b" stroke="#8a6d2f" stroke-width="6"/>
+<g fill="#e6c876" stroke="#8a6d2f" stroke-width="5"><circle cx="138" cy="168" r="18"/><circle cx="256" cy="134" r="20"/><circle cx="374" cy="168" r="18"/></g>
+<g><circle cx="190" cy="303" r="11" fill="#6e1f24"/><circle cx="256" cy="303" r="11" fill="#243c46"/><circle cx="322" cy="303" r="11" fill="#6e1f24"/></g>
+<g fill="#e6c876"><path d="M195 346l13 23-13 23-13-23Z"/><path d="M256 346l13 23-13 23-13-23Z"/><path d="M317 346l13 23-13 23-13-23Z"/></g></svg>
