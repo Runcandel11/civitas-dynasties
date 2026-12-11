@@ -1176,6 +1176,44 @@ html[data-lang="zh"] body{line-height:1.65}
 }
 html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 
+/* ---------- rincian kas bulanan & kartu pembangunan ----------
+   HP dulu: label boleh membungkus, angka tidak pernah; kartu bangunan
+   dua kolom di 390px, satu kolom di layar sangat sempit. */
+.stat .v.good{color:#44602c} .stat .v.bad{color:#a12c2c}
+.ledger{margin-top:4px; min-width:0}
+.ledger-head{font-family:var(--serif); font-size:13px; font-weight:700;
+  letter-spacing:.08em; text-transform:uppercase; color:#5c421c; margin:14px 0 2px}
+.ledger-head:first-child{margin-top:6px}
+.ledger-row{display:flex; justify-content:space-between; align-items:baseline;
+  gap:14px; padding:6px 2px; border-bottom:1px solid rgba(107,79,34,.22); font-size:14px}
+.ledger-row span{min-width:0; overflow-wrap:anywhere}
+.ledger-row b{white-space:nowrap; font-variant-numeric:tabular-nums}
+.ledger-row.total{border-top:2px solid var(--line); border-bottom:0; font-weight:700}
+.ledger-note{margin:6px 0 0}
+.ledger-net{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+  gap:4px 14px; margin-top:12px; padding:12px 14px; border-radius:5px;
+  font-family:var(--serif); font-size:16px; font-weight:700}
+.ledger-net b{font-size:25px; line-height:1.1; white-space:nowrap; font-variant-numeric:tabular-nums}
+.ledger-net.is-good{color:#37462a; border:1px solid #7a8a5c; background:rgba(85,102,63,.16)}
+.ledger-net.is-bad{color:#6e1f24; border:1px solid var(--wine2); background:rgba(143,43,49,.13)}
+.ledger-warn,.build-warn{border-left:3px solid var(--wine2); background:rgba(143,43,49,.12);
+  color:#6e1f24; padding:8px 12px; margin:10px 0; font-size:13.5px; overflow-wrap:anywhere}
+.build-card{border:1px solid var(--line); border-radius:6px; padding:12px; margin:10px 0;
+  min-width:0; background:linear-gradient(180deg,rgba(255,248,228,.55),rgba(230,205,160,.32))}
+.build-card .t{font-family:var(--serif); font-size:16.5px; color:#3a270e; overflow-wrap:anywhere}
+.build-card .btn{width:100%; min-height:44px; margin-top:10px}
+.build-kind{border-left:3px solid var(--gold); background:rgba(201,162,75,.15);
+  padding:7px 11px; margin:9px 0 0; font-size:13px; color:#4a3312}
+.build-max{font-size:13.5px; font-weight:700; color:#5c421c; margin:9px 0 0}
+.build-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 2px}
+.build-stat{border:1px solid rgba(107,79,34,.28); border-radius:5px; padding:7px 9px;
+  min-width:0; background:rgba(255,251,238,.5)}
+.build-stat .k{font-size:11px; line-height:1.35; letter-spacing:.04em;
+  text-transform:uppercase; color:var(--muted); overflow-wrap:anywhere}
+.build-stat .v{font-weight:700; font-size:14.5px; line-height:1.3; margin-top:2px;
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+@media(max-width:340px){.build-grid{grid-template-columns:1fr} .ledger-net b{font-size:22px}}
+
 </style>
 </head>
 <body>
@@ -1257,15 +1295,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   ];
 
   var BUILDINGS = [
-    { id: 'farm', name: 'Ladang & Sawah', cost: 80, desc: 'Menaikkan hasil pertanian dan mengurangi kelangkaan.' },
-    { id: 'mine', name: 'Tambang', cost: 140, desc: 'Menggali kekayaan bumi; terbaik di provinsi besi dan emas.' },
-    { id: 'ranch', name: 'Peternakan', cost: 90, desc: 'Ternak dan kuda untuk pangan dan pasukan.' },
-    { id: 'workshop', name: 'Bengkel & Industri', cost: 150, desc: 'Pengrajin mengubah bahan mentah jadi barang mahal.' },
-    { id: 'market', name: 'Pasar', cost: 120, desc: 'Perdagangan tumbuh, bea cukai naik.' },
-    { id: 'roads', name: 'Jalan & Infrastruktur', cost: 100, desc: 'Jalan batu mempercepat dagang, logistik, dan ketertiban.' },
-    { id: 'fort', name: 'Benteng', cost: 160, desc: 'Tembok dan menara yang membuat pengepungan jauh lebih lama.' },
-    { id: 'port', name: 'Pelabuhan', cost: 150, desc: 'Dermaga dagang dan galangan; terbaik di pesisir.' },
-    { id: 'academy', name: 'Kuil & Akademi', cost: 130, desc: 'Ilmu dan iman: legitimasi dan kualitas pejabat naik.' }
+    { id: 'farm', name: 'Ladang & Sawah', cost: 80, upkeep: 0.12, economic: true, desc: 'Menaikkan hasil pertanian dan mengurangi kelangkaan.' },
+    { id: 'mine', name: 'Tambang', cost: 140, upkeep: 0.18, economic: true, desc: 'Menggali kekayaan bumi; terbaik di provinsi besi dan emas.' },
+    { id: 'ranch', name: 'Peternakan', cost: 90, upkeep: 0.12, economic: true, desc: 'Ternak dan kuda untuk pangan dan pasukan.' },
+    { id: 'workshop', name: 'Bengkel & Industri', cost: 150, upkeep: 0.18, economic: true, desc: 'Pengrajin mengubah bahan mentah jadi barang mahal.' },
+    { id: 'market', name: 'Pasar', cost: 120, upkeep: 0.15, economic: true, desc: 'Perdagangan tumbuh, bea cukai naik.' },
+    { id: 'roads', name: 'Jalan & Infrastruktur', cost: 100, upkeep: 0.1, economic: true, desc: 'Jalan batu mempercepat dagang, logistik, dan ketertiban.' },
+    { id: 'fort', name: 'Benteng', cost: 160, upkeep: 0.45, economic: false, desc: 'Tembok dan menara yang membuat pengepungan jauh lebih lama.' },
+    { id: 'port', name: 'Pelabuhan', cost: 150, upkeep: 0.18, economic: true, desc: 'Dermaga dagang dan galangan; terbaik di pesisir.' },
+    { id: 'academy', name: 'Kuil & Akademi', cost: 130, upkeep: 0.25, economic: false, desc: 'Ilmu dan iman: legitimasi dan kualitas pejabat naik.' }
   ];
 
   var TRAITS = ['Berani', 'Bijaksana', 'Ambisius', 'Sabar', 'Kejam', 'Baik Hati',
@@ -2140,10 +2178,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 
   function buildingBonus(p) {
     var b = p.buildings || {};
-    var bonus = (b.farm || 0) * 0.08 + (b.ranch || 0) * 0.07 +
-      (b.workshop || 0) * 0.12 + (b.roads || 0) * 0.06 + (b.academy || 0) * 0.04;
-    bonus += (b.mine || 0) * (p.resource === 'gold' || p.resource === 'iron' ? 0.18 : 0.06);
-    bonus += (b.port || 0) * (p.coastal ? 0.12 : 0.03);
+    /* Imbal hasil diukur ulang 11 Des 2026 (bug kas bulanan bos):
+     * bangunan ekonomi harus benar-benar menaikkan hasil tanah jauh di
+     * atas biaya rawatnya, termasuk pasar yang dulu tidak dihitung di
+     * sini sama sekali. Hasil menurun tetap ada di provinceOutput. */
+    var bonus = (b.farm || 0) * 0.13 + (b.ranch || 0) * 0.11 +
+      (b.workshop || 0) * 0.19 + (b.market || 0) * 0.08 +
+      (b.roads || 0) * 0.09 + (b.academy || 0) * 0.05;
+    bonus += (b.mine || 0) * (p.resource === 'gold' || p.resource === 'iron' ? 0.28 : 0.09);
+    bonus += (b.port || 0) * (p.coastal ? 0.18 : 0.04);
     return bonus;
   }
   /* Tingkat kota: desa -> metropolis, dari penduduk + infrastruktur.
@@ -2171,7 +2214,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var b = p.buildings || {};
     return (CARRYING[p.terrain] || 80000) *
       (1 + p.infrastructure / 600 + (b.farm || 0) * 0.035 + (b.ranch || 0) * 0.02 +
-       (b.port || 0) * 0.025 + (p.capital ? 0.15 : 0) + (p.cityTier || 0) * 0.025) *
+       (b.port || 0) * 0.025 + (p.capital ? 0.15 : 0) + cityTierOf(p) * 0.025) *
       (k && hasTech(k, 'irrigation') ? 1.10 : 1) *
       (k && hasTech(k, 'medicine') ? 1.08 : 1);
   }
@@ -2183,8 +2226,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var bonus = buildingBonus(p);
     return (effPop / 1980) * (0.45 + p.prosperity / 100) *
       terrainOf(p).output * resourceOf(p).value *
-      (1 + bonus / (1 + bonus * 0.75) + p.infrastructure / 400) *
-      (1 + (p.cityTier || 0) * 0.05) *
+      (1 + bonus / (1 + bonus * 0.5) + p.infrastructure / 300) *
+      (1 + cityTierOf(p) * 0.05) *
       (1 - clamp(p.scarcity, 0, 80) / 160) * (1 - clamp(p.unrest, 0, 100) / 350);
   }
   function lawEffects(k) {
@@ -2211,7 +2254,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (state && state.version !== 2) migrateState(state);
     var k = kg(state, kingdomId);
     var zero = { income: 0, expenses: 0, net: 0,
-      breakdown: { tax: 0, customs: 0, trade: 0, upkeep: 0, interest: 0, administration: 0 } };
+      breakdown: { tax: 0, customs: 0, trade: 0, tributeIn: 0, upkeep: 0, interest: 0,
+        administration: 0, local: 0, maintenance: 0, court: 0, tributeOut: 0 } };
     if (!k || !k.alive) return zero;
     var gov = govOf(k), laws = lawEffects(k);
     var ruler = effectiveRuler(state, k);
@@ -2223,8 +2267,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var governor = ch(state, k.governors[p.id]);
       var gMod = governor && governor.alive ? 0.92 + governor.stats.stewardship / 80 : 1;
       tax += out * k.taxRate * gov.taxMod * laws.tax * steward * gMod;
-      var tradeBase = out * (0.09 + (p.buildings.market || 0) * 0.034 +
-        (p.buildings.port || 0) * 0.030 + (p.coastal ? 0.03 : 0));
+      var tradeBase = out * (0.09 + (p.buildings.market || 0) * 0.05 +
+        (p.buildings.port || 0) * 0.045 + (p.coastal ? 0.03 : 0));
       var cvol = customsVolume(k.customsRate);
       trade += tradeBase * 0.54 * cvol;
       customs += tradeBase * (k.customsRate * 2.7) * cvol;
@@ -2240,7 +2284,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     state.kingdoms.forEach(function (o) {
       if (o.alive && o.tributes && o.tributes[k.id]) tributeOut += o.tributes[k.id];
     });
-    trade += tributeIn;
+    /* Upeti masuk baris sendiri, bukan disembunyikan di perdagangan. */
     var upkeep = 0;
     UNITS.forEach(function (u) { upkeep += (k.army[u.id] || 0) * u.upkeep; });
     upkeep += (k.mercenaries && k.mercenaries.monthsLeft > 0 ? k.mercenaries.count * 0.02 : 0);
@@ -2252,28 +2296,48 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     upkeep *= (1 + k.inflation);
     var interest = (k.creditors || []).reduce(function (a, c) { return a + c.amount * c.rate / 12; }, 0);
     if (k.debt > 0 && !interest) interest = k.debt * 0.008;
-    /* Negeri besar dan makmur MAHAL: pejabat, perawatan jalan/bangunan/
-     * kota, dan istana menelan sebagian besar surplus. Tanpa ini kas
-     * menumpuk tanpa batas dan emas kehilangan makna. */
-    var upkeepLand = 0;
+    /* Biaya negeri, diukur ulang sesudah bug kas bulanan bos 11 Des
+     * 2026 ("bikin bangunan & infrastruktur tapi malah turun tiap
+     * bulan"). Tiga jebakan lama dibuang: (1) tingkat kota baru terisi
+     * di tick pertama, jadi laporan awal tampak positif lalu biaya
+     * administrasi melonjak ~13 emas/bulan tanpa sebab terlihat —
+     * kini cityTierOf() dihitung langsung dan jujur sejak hari
+     * pertama; (2) rawat bangunan 0,65/tingkat + kuadrat + infra/48
+     * melebihi tambahan pajak di provinsi kecil/sedang, jadi investasi
+     * ekonomi sering merugikan — kini pemeliharaan kecil per jenis
+     * bangunan (BUILDINGS.upkeep), infra/160, tanpa kuadrat; (3) semua
+     * ditumpuk jadi satu "administrasi" — kini dipecah pejabat &
+     * provinsi / pemeliharaan / istana / upeti supaya UI bisa
+     * menunjukkan persis ke mana kas pergi. Rem kas akhir permainan
+     * tetap ada: hasil menurun, pasukan, dan belanja istana yang
+     * tumbuh mengikuti timbunan kas. */
+    var local = 0, maintenance = 0;
     provs.forEach(function (p) {
-      var b = p.buildings || {}, levels = 0;
-      for (var key in b) levels += b[key] || 0;
-      /* Perawatan naik kuadrat dengan jumlah bangunan: kota 25 tingkat
-       * bangunan menelan tukang, penjaga, dan pejabat jauh lebih banyak
-       * daripada 25 desa — rem utama ledakan kas akhir permainan. */
-      upkeepLand += 1.0 + p.population / 23000 + p.infrastructure / 48 +
-        levels * 0.65 + levels * levels * 0.018 + (p.cityTier || 0) * 1.2 + p.fort * 0.3;
+      var b = p.buildings || {};
+      local += 1.9 + p.population / 20000 + cityTierOf(p) * 0.3;
+      maintenance += p.infrastructure / 160 + p.fort * 0.2;
+      var levels = 0;
+      BUILDINGS.forEach(function (def) {
+        levels += b[def.id] || 0;
+        maintenance += (b[def.id] || 0) * (def.upkeep || 0.15);
+      });
+      /* Kota yang sudah sangat padat bangunan memang mahal dirawat
+       * (tukang, penjaga, pejabat) — tetapi hanya lewat ambang 9
+       * tingkat, jadi pembangunan awal/menengah tidak pernah jadi
+       * jebakan dan pratinjau menunjukkan titik jenuhnya dengan jujur. */
+      maintenance += Math.pow(Math.max(0, levels - 9), 2) * 0.055;
     });
-    var administration = upkeepLand * (k.government === 'empire' ? 1.18 : 1.0) +
-      2.5 + Object.keys(k.governors).length * 0.4 + tributeOut +
+    var govMult = k.government === 'empire' ? 1.18 : 1.0;
+    local *= govMult; maintenance *= govMult;
+    var court = 4 + Object.keys(k.governors).length * 0.4 +
       (k.fiscal ? k.fiscal.relief * provs.length * 0.7 : 0) + (k.spies || 0) * 1.2 +
       /* Istana yang duduk di atas timbunan emas jadi boros dan bocor:
        * pesta, hadiah, dan pejabat yang ikut mencicipi. Menimbun tetap
-       * mungkin, tetapi tidak pernah gratis tanpa batas. */
-      Math.max(0, k.gold - 1500) * 0.016 +
-      Math.max(0, k.gold - 6000) * 0.024;
-    if (hasTech(k, 'bureaucracy')) administration *= 0.85;
+       * mungkin dan kini terlihat sebagai baris istana, tetapi tidak
+       * pernah gratis tanpa batas. */
+      Math.max(0, k.gold - 2000) * 0.008 +
+      Math.max(0, k.gold - 8000) * 0.035;
+    if (hasTech(k, 'bureaucracy')) { local *= 0.85; maintenance *= 0.85; court *= 0.85; }
     if (isPlayerKingdom(state, k) && hasBundle(state, 'title_treasurer')) { tax *= 1.15; customs *= 1.15; trade *= 1.15; }
     var pol = k.policies || {};
     if (pol.trade === 'proteksi') { trade *= 0.88; customs *= 1.28; }
@@ -2281,15 +2345,65 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (pol.conscription === 'wajib') upkeep *= 1.12;
     /* Penghematan istana dari Rapat Singgasana: nyata di laporan bulanan,
      * bukan emas sulap — istana dan pasukan hidup lebih irit 12 bulan. */
-    if (k.austerityMonths > 0) { administration *= 0.62; upkeep *= 0.86; }
-    var income = tax + customs + trade;
+    if (k.austerityMonths > 0) { local *= 0.62; maintenance *= 0.62; court *= 0.62; upkeep *= 0.86; }
+    var administration = local + maintenance + court + tributeOut;
+    var income = tax + customs + trade + tributeIn;
     var expenses = upkeep + interest + administration;
     return {
       income: round1(income), expenses: round1(expenses), net: round1(income - expenses),
       breakdown: { tax: round1(tax), customs: round1(customs), trade: round1(trade),
+        tributeIn: round1(tributeIn),
         upkeep: round1(upkeep), interest: round1(interest),
-        administration: round1(administration) }
+        administration: round1(administration), local: round1(local),
+        maintenance: round1(maintenance), court: round1(court),
+        tributeOut: round1(tributeOut) }
     };
+  }
+
+  /* Satu rumus biaya bangun untuk pemain, AI, dan pratinjau UI — label
+   * tombol dulu selalu biaya dasar padahal mesin menagih s.d. 3,4x.
+   * Kenaikan per tingkat diperlunak (0,6 -> 0,35) supaya tingkat
+   * tinggi tetap balik modal dalam jangka wajar. */
+  function buildCostOf(state, k, p, b, playerDiscount) {
+    var level = (p.buildings || {})[b.id] || 0;
+    return Math.round(b.cost * (1 + level * 0.35) * (1 + k.inflation) *
+      (playerDiscount && hasBundle(state, 'title_architect') ? 0.65 : 1));
+  }
+  /* Pratinjau jujur SEBELUM membangun: biaya sebenarnya, tambahan
+   * pendapatan, pemeliharaan, bersih per bulan, dan balik modal —
+   * diukur dari laporan bulanan mesin yang sama (provinsi diubah
+   * sesaat lalu dikembalikan persis, tanpa menyentuh kas/RNG). */
+  function buildPreview(state, provinceId, buildingId) {
+    var k = playerKingdom(state), p = prov(state, provinceId);
+    var b = BUILDING_BY[buildingId];
+    if (!k || !p || !b || p.ownerId !== k.id) return null;
+    var level = (p.buildings || {})[b.id] || 0;
+    var credits = (state.shopCredits && state.shopCredits.buildings) || 0;
+    var cost = buildCostOf(state, k, p, b, true);
+    var before = monthlyReport(state, k.id);
+    var out = { cost: cost, free: credits > 0, credits: credits, level: level,
+      nextLevel: Math.min(5, level + 1), max: level >= 5,
+      affordable: credits > 0 || k.gold >= cost, economic: b.economic !== false,
+      incomeDelta: 0, maintenanceDelta: 0, netDelta: 0, paybackMonths: null,
+      netBefore: before.net, netAfter: before.net };
+    if (out.max) return out;
+    var simpan = { buildings: Object.assign({}, p.buildings),
+      infrastructure: p.infrastructure, fort: p.fort, prosperity: p.prosperity };
+    p.buildings[b.id] = level + 1;
+    if (b.id === 'roads') p.infrastructure = clamp(p.infrastructure + 14, 0, 100);
+    if (b.id === 'fort') p.fort = Math.min(6, p.fort + 1);
+    p.prosperity = clamp(p.prosperity + 3, 0, 100);
+    var after = monthlyReport(state, k.id);
+    p.buildings = simpan.buildings; p.infrastructure = simpan.infrastructure;
+    p.fort = simpan.fort; p.prosperity = simpan.prosperity;
+    var r2 = function (v) { return Math.round(v * 100) / 100; };
+    out.incomeDelta = r2(after.income - before.income);
+    out.maintenanceDelta = r2(after.expenses - before.expenses);
+    out.netDelta = r2(after.net - before.net);
+    out.netAfter = after.net;
+    out.paybackMonths = out.free ? 0
+      : (out.netDelta > 0 ? Math.ceil(cost / out.netDelta) : null);
+    return out;
   }
 
   function tickEconomy(state) {
@@ -2417,6 +2531,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var ruler = effectiveRuler(state, k);
     var commander = ruler ? 0.65 + ruler.stats.martial / 35 : 1;
     if (k.mercenaries && k.mercenaries.monthsLeft > 0) raw += k.mercenaries.count * 1.6;
+    /* Milisi tanah sendiri: rakyat membela rumahnya, jadi negeri yang
+     * tidak sedang menyerang siapa pun tidak jadi mangsa gratis hanya
+     * karena pasukan tetapnya kecil. Penyerang tidak membawanya. */
+    if (defending) raw += kingdomProvinces(state, k.id).reduce(function (a, p) {
+      return a + p.population;
+    }, 0) / 650;
     var power = raw * (0.5 + k.quality / 100) * (0.5 + k.morale / 100) *
       commander * govOf(k).levyMod * lawEffects(k).levy;
     if (hasTech(k, 'steel')) power *= 1.15;
@@ -2873,7 +2993,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           var p = pick(state, provs);
           var b = pick(state, BUILDINGS);
           var level = p.buildings[b.id] || 0;
-          var cost = b.cost * (1 + level * 0.6) * (1 + k.inflation);
+          var cost = buildCostOf(state, k, p, b, false);
           if (level < 5 && k.gold >= cost) {
             k.gold = round1(k.gold - cost);
             p.buildings[b.id] = level + 1;
@@ -2881,10 +3001,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             if (b.id === 'fort') p.fort = Math.min(6, p.fort + 1);
           }
         }
-        /* Rekrut */
+        /* Rekrut — sasaran pasukan menurut watak, bukan mentok plafon
+         * penduduk: sesudah ekonomi diperbaiki AI mampu membayar, dan
+         * sasaran lama (55-115% plafon) membuat semua tetangga jadi
+         * mesin perang dalam satu dekade. */
         var aiPop = provs.reduce(function (acc, p) { return acc + p.population; }, 0);
         var aiTroops = 0; UNITS.forEach(function (u) { aiTroops += k.army[u.id] || 0; });
-        if (k.gold > 200 && aiTroops < Math.max(700, aiPop / 42) * (0.55 + pers.aggression * 0.6) &&
+        if (k.gold > 200 && aiTroops < Math.max(700, aiPop / 42) * (0.28 + pers.aggression * 0.3) &&
             chance(state, 0.06 + pers.aggression * 0.10)) {
           var coastalN = provs.filter(function (p) { return p.coastal; }).length;
           /* Plafon armada menurut panjang pesisir dan watak: dulu semua
@@ -2931,9 +3054,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         /* Perang tetangga sesuai agresi, dengan jeda antarperang. */
         var atWar = kingdomAtWar(state, k.id);
         /* Dulu ~3 perang/tahun di dunia dan pemain diam selalu jadi mangsa.
-         * Penguasa waras menunggu kas, jeda, dan keunggulan nyata. */
-        if (!atWar && k.gold > 160 && state.date.year - (k.lastWarYear || 0) >= 4 &&
-            chance(state, 0.0026 + pers.aggression * 0.013)) {
+         * Penguasa waras menunggu kas, jeda, dan keunggulan nyata.
+         * Sesudah ekonomi diperbaiki (11 Des 2026) AI tidak lagi bangkrut
+         * permanen, jadi kehati-hatian ini yang menahan perang tanpa
+         * henti — bukan kas kosong. */
+        if (!atWar && k.gold > 160 && state.date.year - (k.lastWarYear || 0) >= 5 &&
+            chance(state, 0.0016 + pers.aggression * 0.0085)) {
           var targets = neighborKingdoms(state, k).filter(function (t) {
             /* Vasal dilindungi tuannya, dan negeri yang sudah dikeroyok dua
              * perang tidak ditambah penyerang AI ketiga. */
@@ -2960,7 +3086,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
               (target.defensivePacts || []).reduce(function (acc, id) {
                 var o = kg(state, id); return acc + (o && o.alive ? armyPower(state, o, null, true) * 0.3 : 0);
               }, 0);
-            var need = shield * (pers.aggression > 0.75 ? 0.96 : 1.08) *
+            var need = shield * (pers.aggression > 0.75 ? 1.08 : 1.22) *
               ((k.casusBelli || {})[target.id] >= state.date.year ? 0.92 : 1);
             if (mine > need) {
               /* Negeri kecil di hadapan tetangga jauh lebih kuat kadang
@@ -3397,8 +3523,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (!b) return no('Bangunan tidak dikenal.');
         var level = p.buildings[b.id] || 0;
         if (level >= 5) return no(b.name + ' di ' + p.name + ' sudah tingkat tertinggi.');
-        cost = Math.round(b.cost * (1 + level * 0.6) * (1 + k.inflation) *
-          (hasBundle(state, 'title_architect') ? 0.65 : 1));
+        cost = buildCostOf(state, k, p, b, true);
         var freeBuild = state.shopCredits && state.shopCredits.buildings > 0;
         if (!freeBuild && k.gold < cost) return no('Emas tidak cukup: butuh ' + cost + ', tersedia ' + Math.floor(k.gold) + '. Pinjam dulu atau naikkan pendapatan.');
         if (freeBuild) state.shopCredits.buildings--; else k.gold -= cost;
@@ -6396,7 +6521,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             : (want === 'port' ? provs.filter(function (x) { return x.coastal; })[0] || provs[0]
             : provs.slice().sort(function (a, b) { return b.population - a.population; })[0]);
           var def = byId(BUILDINGS, want), level = p.buildings[want] || 0;
-          var cost = def.cost * (1 + level * 0.6) * (1 + k.inflation);
+          var cost = buildCostOf(state, k, p, def, false);
           if (level < 5 && k.gold >= cost + 80) {
             k.gold = round1(k.gold - cost); p.buildings[want] = level + 1;
           }
@@ -7722,6 +7847,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     playerKingdom: playerKingdom, performAction: performAction,
     dynastyStats: dynastyStats, killCharacter: killCharacter,
     collapseKingdom: collapseKingdom, monthlyReport: monthlyReport,
+    buildPreview: buildPreview,
     armyPower: armyPower, neighborKingdoms: neighborKingdoms,
     migrateState: migrateState, repairState: repairState,
     hasThroneClaim: hasThroneClaim, economyReport: economyReport,
@@ -10210,6 +10336,44 @@ CivitasI18N.registerPatterns('en', [
    dan utang), " di bawah " = " under " (guru dan kerajaan). Tiga
    tabrakan arti yang tidak bisa netral ditangani pola di dasar berkas. */
 CivitasI18N.register('en', 'ui', {
+  " Pengeluaran terbesar: ": " Largest expense: ",
+  " emas untuk bangunan ini.": " gold for this building.",
+  " emas/bulan).": " gold/month).",
+  " emas/bulan). Naikkan pajak atau bea seperlunya, kurangi beban terbesar itu, tunda pembangunan baru, dan bangun hanya yang bersih per bulannya positif.": " gold/month). Raise taxes or duties as needed, cut that largest burden, postpone new building, and build only what is net positive each month.",
+  " tahun (": " years (",
+  " tersisa": " remaining",
+  " — pembangunan berikutnya gratis.": " — your next building is free.",
+  "Angka tiap kartu dihitung sebelum kamu membangun: biaya sebenarnya sekali bayar, lalu efeknya ke kas tiap bulan.": "Each card is worked out before you build: the true one-off cost, then its effect on the treasury every month.",
+  "Balik modal": "Payback",
+  "Bangun Gratis": "Build Free",
+  "Bangunan & infrastruktur menaikkan pajak dan perdagangan di atas — hasilnya sudah termasuk di baris-baris itu, bukan pendapatan terpisah.": "Buildings & infrastructure raise the tax and trade above — their returns are already in those lines, not separate income.",
+  "Bersih bangunan / bulan": "Building net / month",
+  "Biaya bangun": "Build cost",
+  "Biaya ilmu & wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan.": "A cost of learning & prestige, not a treasury investment — you are paying for legitimacy and officials, not income.",
+  "Biaya pertahanan, bukan investasi kas — benteng membeli waktu saat pengepungan, bukan pendapatan.": "A defence cost, not a treasury investment — a fort buys time in a siege, not income.",
+  "Bukan investasi kas.": "Not a treasury investment.",
+  "Gratis (kredit bangunan)": "Free (building credit)",
+  "Kas berkurang tiap bulan.": "The treasury shrinks every month.",
+  "Kas kerajaan sesudahnya / bulan": "Treasury afterwards / month",
+  "Kas kurang ": "The treasury is short ",
+  "Kredit bangunan: ": "Building credits: ",
+  "Menuju tingkat ": "Going to level ",
+  "Pejabat & provinsi": "Officials & provinces",
+  "Pemeliharaan / bulan": "Upkeep / month",
+  "Pemeliharaan bangunan & infrastruktur": "Building & infrastructure upkeep",
+  "Pendapatan / bulan": "Income / month",
+  "Pengeluaran / bulan": "Expenses / month",
+  "Peringatan: bangunan ini membuat kas bulanan negatif": "Warning: this building makes the monthly treasury negative",
+  "Peringatan: kas bulanan sudah negatif dan bangunan ini membuatnya makin negatif": "Warning: the monthly treasury is already negative and this building makes it more negative",
+  "Perkiraan biaya dan kas bulanan belum bisa dihitung istana.": "The court cannot yet work out the cost and monthly treasury estimate.",
+  "Rincian Kas Bulanan": "Monthly Treasury Breakdown",
+  "Sudah tingkat maksimum — tidak bisa ditingkatkan lagi.": "Already at the maximum level — it cannot be upgraded further.",
+  "Tidak balik modal dari kas": "Never pays for itself in gold",
+  "Tingkat Maksimum": "Maximum Level",
+  "Total pendapatan": "Total income",
+  "Total pengeluaran": "Total expenses",
+  "Upeti keluar": "Tribute paid",
+  "Upeti masuk": "Tribute received",
   "Plafon pasar bayaran": "Mercenary market cap",
   "corinthinteractive@gmail.com": "corinthinteractive@gmail.com",
   "Dukungan": "Support",
@@ -11517,13 +11681,11 @@ CivitasI18N.register('en', 'ui', {
   "Perbendaharaan ": "Treasury of ",
   "Kas (emas)": "Treasury (gold)",
   "Bersih / bulan": "Net / month",
-  "Laporan bulanan bendahara": "The treasurer's monthly report",
   "Pajak tanah & penduduk": "Land & population tax",
   "Bea cukai": "Customs duties",
   "Perawatan pasukan": "Army upkeep",
   "Bunga utang": "Debt interest",
   "Administrasi istana": "Palace administration",
-  "Selisih sebulan": "Monthly balance",
   "Kelangkaan musiman, keresahan, dan bangunan provinsi menggerakkan angka ini tiap bulan.": "Seasonal scarcity, unrest, and provincial buildings move these figures every month.",
   "Langka": "Scarce",
   "Provinsi & Pembangunan": "Provinces & Building",
@@ -12975,6 +13137,44 @@ CivitasI18N.registerPatterns('zh', [
    CivitasI18N.registerPatterns() di dasar berkas ini (lihat src/i18n.js).
    Selesai bila test/i18n-coverage.js hijau. */
 CivitasI18N.register('zh', 'ui', {
+  " Pengeluaran terbesar: ": "最大支出：",
+  " emas untuk bangunan ini.": "黄金才能建造此建筑。",
+  " emas/bulan).": "黄金/月）。",
+  " emas/bulan). Naikkan pajak atau bea seperlunya, kurangi beban terbesar itu, tunda pembangunan baru, dan bangun hanya yang bersih per bulannya positif.": "黄金/月）。可适当提高税收或关税、削减这项最大负担、暂缓新建建筑，只建造每月净收益为正的建筑。",
+  " tahun (": "年（",
+  " tersisa": "个",
+  " — pembangunan berikutnya gratis.": "——下一座建筑免费。",
+  "Angka tiap kartu dihitung sebelum kamu membangun: biaya sebenarnya sekali bayar, lalu efeknya ke kas tiap bulan.": "每张卡片都在建造前算清：一次性的实际费用，以及它每月对金库的影响。",
+  "Balik modal": "回本时间",
+  "Bangun Gratis": "免费建造",
+  "Bangunan & infrastruktur menaikkan pajak dan perdagangan di atas — hasilnya sudah termasuk di baris-baris itu, bukan pendapatan terpisah.": "建筑与基础设施会提高上方的税收和贸易——其收益已包含在这些项目中，并非单独收入。",
+  "Bersih bangunan / bulan": "建筑净额 / 月",
+  "Biaya bangun": "建造成本",
+  "Biaya ilmu & wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan.": "这是学识与威望的开支，并非金库投资——你支付的是合法性与官员，而非收入。",
+  "Biaya pertahanan, bukan investasi kas — benteng membeli waktu saat pengepungan, bukan pendapatan.": "这是防御开支，并非金库投资——要塞在围城中换取时间，而非收入。",
+  "Bukan investasi kas.": "并非金库投资。",
+  "Gratis (kredit bangunan)": "免费（建筑额度）",
+  "Kas berkurang tiap bulan.": "金库每月都在减少。",
+  "Kas kerajaan sesudahnya / bulan": "建成后金库 / 月",
+  "Kas kurang ": "金库还差",
+  "Kredit bangunan: ": "建筑额度还剩",
+  "Menuju tingkat ": "将升至等级",
+  "Pejabat & provinsi": "官员与行省",
+  "Pemeliharaan / bulan": "维护费 / 月",
+  "Pemeliharaan bangunan & infrastruktur": "建筑与基础设施维护",
+  "Pendapatan / bulan": "收入 / 月",
+  "Pengeluaran / bulan": "支出 / 月",
+  "Peringatan: bangunan ini membuat kas bulanan negatif": "警告：此建筑会使每月金库变为负数",
+  "Peringatan: kas bulanan sudah negatif dan bangunan ini membuatnya makin negatif": "警告：每月金库已为负数，此建筑会让它负得更多",
+  "Perkiraan biaya dan kas bulanan belum bisa dihitung istana.": "王宫尚无法估算费用与每月金库。",
+  "Rincian Kas Bulanan": "每月金库明细",
+  "Sudah tingkat maksimum — tidak bisa ditingkatkan lagi.": "已达最高等级——无法再升级。",
+  "Tidak balik modal dari kas": "无法靠金库收入回本",
+  "Tingkat Maksimum": "最高等级",
+  "Total pendapatan": "收入总计",
+  "Total pengeluaran": "支出总计",
+  "Upeti keluar": "缴纳贡金",
+  "Upeti masuk": "收到贡金",
   "Plafon pasar bayaran": "雇佣兵市场上限",
   "corinthinteractive@gmail.com": "corinthinteractive@gmail.com",
   "Dukungan": "支持",
@@ -13874,7 +14074,6 @@ CivitasI18N.register('zh', 'ui', {
   "Lanjut": "继续",
   "Lanjut Bermain": "继续游玩",
   "Lanjutkan — ": "继续 — ",
-  "Laporan bulanan bendahara": "财政大臣月报",
   "Laporan intel di Ikhtisar dan Diplomasi memperingatkan sebagian rencana gelap. Danai mata-mata untuk membuka peluang mencegahnya. Reputasi dan casus belli (alasan sah berperang) terlihat di Diplomasi, bersama embargo, upeti, hadiah, ancaman, dan koalisi.": "总览和外交中的情报报告会警告部分阴暗计划。资助间谍，以获得阻止它们的机会。声誉和宣战借口（合法的开战理由）可见于外交，还有禁运、贡金、礼物、威胁和联盟。",
   "Laporan Mata-mata": "间谍报告",
   "Latar peta dunia": "世界地图背景",
@@ -14324,7 +14523,6 @@ CivitasI18N.register('zh', 'ui', {
   "Selesai": "完成",
   "selidiki": "调查",
   "Selisih": "差额",
-  "Selisih sebulan": "每月差额",
   "Sembilan Balai": "九座大厅",
   "Semi": "春季",
   "Semua": "全部",
@@ -20851,6 +21049,139 @@ function fmt1(v) {
   return (Math.abs(n) >= 100 || n === Math.round(n)) ? num(n)
     : I18N.formatNumber(n, { maximumFractionDigits: 1 });
 }
+/* ---------------- kas bulanan & pratinjau pembangunan ----------------
+   Bug bos 11 Des 2026: kas bulanan tidak jelas dan bangunan bisa
+   membuat neraca negatif tanpa terlihat. Angka bulanan SELALU satu
+   desimal (num()/signed() membulatkan ke emas utuh, jadi +0,4 dan
+   -0,4 sama-sama tampil 0), rincian dari breakdown mesin apa adanya,
+   dan tiap kartu bangunan memakai E.buildPreview — biaya sebenarnya
+   yang ditagih mesin, bukan b.cost dasar. Total buku kas dijumlahkan
+   dari baris yang tampil supaya hitungan di layar persis nyambung. */
+function roundGold1(v) { var n = Math.round((Number(v) || 0) * 10) / 10; return n === 0 ? 0 : n; }
+function gold1(v) {
+  return I18N.formatNumber(roundGold1(v),
+    { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+function signedGold1(v) {
+  var n = roundGold1(v);
+  return (n > 0 ? '+' : n < 0 ? '−' : '') + gold1(Math.abs(n));
+}
+function monthlyLedgerData(r) {
+  var b = objOf(r && r.breakdown);
+  var income = [['Pajak tanah & penduduk', b.tax], ['Bea cukai', b.customs],
+    ['Perdagangan', b.trade]];
+  if (Number(b.tributeIn) > 0) income.push(['Upeti masuk', b.tributeIn]);
+  var expenses = [['Perawatan pasukan', b.upkeep], ['Bunga utang', b.interest]];
+  /* administration = local+maintenance+court+tributeOut; baris pecahannya
+     saja yang tampil, jangan pernah dihitung ganda. Mesin lama tanpa
+     pecahan tetap jujur dengan satu baris administrasi. */
+  if (hasNum(b.local) || hasNum(b.maintenance) || hasNum(b.court)) {
+    expenses.push(['Pejabat & provinsi', b.local],
+      ['Pemeliharaan bangunan & infrastruktur', b.maintenance], ['Istana', b.court]);
+    if (Number(b.tributeOut) > 0) expenses.push(['Upeti keluar', b.tributeOut]);
+  } else expenses.push(['Administrasi istana', b.administration]);
+  var clean = function (rows) {
+    return rows.map(function (x) { return [x[0], roundGold1(x[1])]; });
+  };
+  var sum = function (rows) {
+    return roundGold1(rows.reduce(function (a, x) { return a + x[1]; }, 0));
+  };
+  income = clean(income); expenses = clean(expenses);
+  var inTotal = sum(income), outTotal = sum(expenses);
+  return { income: income, expenses: expenses, inTotal: inTotal,
+    outTotal: outTotal, net: roundGold1(inTotal - outTotal) };
+}
+function monthlyLedgerHTML(led) {
+  var row = function (label, v, neg, total) {
+    return (total ? '<div class="ledger-row total">' : '<div class="ledger-row">') +
+      '<span>' + esc(label) +
+      '</span><b class="' + (neg ? 'bad' : 'good') + '">' + (neg ? '−' : '+') +
+      gold1(Math.abs(v)) + '</b></div>';
+  };
+  var big = led.expenses.slice().sort(function (a, b) { return b[1] - a[1]; })[0];
+  return '<div class="ledger" id="kas-bulanan">' +
+    '<div class="ledger-head">Pendapatan / bulan</div>' +
+    led.income.map(function (x) { return row(x[0], x[1], false); }).join('') +
+    row('Total pendapatan', led.inTotal, false, true) +
+    '<p class="small muted ledger-note">Bangunan &amp; infrastruktur menaikkan pajak dan ' +
+    'perdagangan di atas — hasilnya sudah termasuk di baris-baris itu, bukan ' +
+    'pendapatan terpisah.</p>' +
+    '<div class="ledger-head">Pengeluaran / bulan</div>' +
+    led.expenses.map(function (x) { return row(x[0], x[1], true); }).join('') +
+    row('Total pengeluaran', led.outTotal, true, true) +
+    '<div class="ledger-net ' + (led.net < 0 ? 'is-bad' : 'is-good') +
+    '"><span>Bersih / bulan</span><b>' + signedGold1(led.net) + ' emas</b></div>' +
+    (led.net < 0 && big
+      ? '<p class="ledger-warn"><b>Kas berkurang tiap bulan.</b> Pengeluaran terbesar: ' +
+        esc(big[0]) + ' (' + gold1(big[1]) + ' emas/bulan). Naikkan pajak atau bea ' +
+        'seperlunya, kurangi beban terbesar itu, tunda pembangunan baru, dan bangun ' +
+        'hanya yang bersih per bulannya positif.</p>'
+      : '') +
+    '<p class="small muted">Kelangkaan musiman, keresahan, dan bangunan provinsi menggerakkan angka ini tiap bulan.</p></div>';
+}
+function paybackText(pv) {
+  if (pv.free) return 'Gratis (kredit bangunan)';
+  if (pv.paybackMonths == null) return 'Tidak balik modal dari kas';
+  var m = Math.max(1, Math.round(Number(pv.paybackMonths) || 0));
+  if (m <= 18) return '± ' + num(m) + ' bulan';
+  return '± ' + gold1(m / 12) + ' tahun (' + num(m) + ' bulan)';
+}
+function buildCardHTML(p, b, mine) {
+  var lv = (p.buildings || {})[b.id] || 0;
+  var pv = (E && typeof E.buildPreview === 'function')
+    ? safe(function () { return E.buildPreview(S, p.id, b.id); }, null) : null;
+  var head = '<div class="build-card"><div class="t">' + esc(b.name) +
+    (lv ? ' <span class="chip">tingkat ' + lv + '</span>' : '') + '</div>' +
+    '<div class="small muted">' + esc(b.desc || '') + '</div>';
+  var button = function (label, disabled) {
+    return '<button class="btn light" data-act="build" data-p="' + esc(p.id) +
+      '" data-b="' + esc(b.id) + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>';
+  };
+  /* Tanpa pratinjau mesin jangan mengarang angka: biaya dasar b.cost
+     adalah label bohong yang sedang diperbaiki. */
+  if (!pv) return head +
+    '<p class="small muted">Perkiraan biaya dan kas bulanan belum bisa dihitung istana.</p>' +
+    button('Bangun', false) + '</div>';
+  if (pv.max) return head +
+    '<p class="build-max">Sudah tingkat maksimum — tidak bisa ditingkatkan lagi.</p>' +
+    button('Tingkat Maksimum', true) + '</div>';
+  var before = roundGold1(pv.netBefore), after = roundGold1(pv.netAfter);
+  var warn = (after < 0 && before >= 0)
+    ? 'Peringatan: bangunan ini membuat kas bulanan negatif'
+    : (before < 0 && after < before)
+      ? 'Peringatan: kas bulanan sudah negatif dan bangunan ini membuatnya makin negatif'
+      : '';
+  var cell = function (label, value, cls) {
+    return '<div class="build-stat"><div class="k">' + esc(label) + '</div>' +
+      '<div class="v' + (cls ? ' ' + cls : '') + '">' + value + '</div></div>';
+  };
+  var tone = function (v) { return roundGold1(v) > 0 ? 'good' : roundGold1(v) < 0 ? 'bad' : ''; };
+  var short = Math.ceil((Number(pv.cost) || 0) - (Number(mine && mine.gold) || 0));
+  return head +
+    '<div class="small muted">Menuju tingkat ' + pv.nextLevel + '.</div>' +
+    (pv.economic === false
+      ? '<p class="build-kind">' + (b.id === 'fort'
+          ? 'Biaya pertahanan, bukan investasi kas — benteng membeli waktu saat pengepungan, bukan pendapatan.'
+          : b.id === 'academy'
+            ? 'Biaya ilmu &amp; wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan.'
+            : 'Bukan investasi kas.') + '</p>'
+      : '') +
+    '<div class="build-grid">' +
+    cell('Biaya bangun', pv.free ? 'Gratis (kredit bangunan)' : num(pv.cost) + ' emas') +
+    cell('Balik modal', paybackText(pv), pv.paybackMonths == null && !pv.free ? 'bad' : '') +
+    cell('Pendapatan / bulan', signedGold1(pv.incomeDelta) + ' emas', tone(pv.incomeDelta)) +
+    cell('Pemeliharaan / bulan', signedGold1(-(Number(pv.maintenanceDelta) || 0)) + ' emas',
+      tone(-(Number(pv.maintenanceDelta) || 0))) +
+    cell('Bersih bangunan / bulan', signedGold1(pv.netDelta) + ' emas', tone(pv.netDelta)) +
+    cell('Kas kerajaan sesudahnya / bulan', signedGold1(after) + ' emas', tone(after)) +
+    '</div>' +
+    (warn ? '<p class="build-warn"><b>' + warn + '</b> (' + signedGold1(before) + ' → ' +
+      signedGold1(after) + ' emas/bulan).</p>' : '') +
+    (!pv.affordable && short > 0
+      ? '<p class="build-warn">Kas kurang ' + num(short) + ' emas untuk bangunan ini.</p>' : '') +
+    button(pv.free ? 'Bangun Gratis' : 'Bangun · ' + num(pv.cost) + ' emas', !pv.affordable) +
+    '</div>';
+}
 var COMMODITY_FALLBACK = [
   { id: 'grain', name: 'Pangan' }, { id: 'wood', name: 'Kayu' },
   { id: 'iron', name: 'Besi' }, { id: 'stone', name: 'Batu' },
@@ -23055,14 +23386,12 @@ function provinceDetail() {
       : '<p class="small muted">Belum ada bangunan besar.</p>') +
     (isMine
       ? '<h3>Perintah Pembangunan</h3><p class="small muted">Kas kerajaan ' + num(mine.gold) + ' emas.</p>' +
-        buildings.map(function (b) {
-          var lv = (p.buildings || {})[b.id] || 0;
-          return '<div class="row-item"><div class="grow"><div class="t">' + esc(b.name) +
-            (lv ? ' <span class="chip">tingkat ' + lv + '</span>' : '') + '</div>' +
-            '<div class="small muted">' + esc(b.desc || '') + '</div></div>' +
-            '<button class="btn light sm" data-act="build" data-p="' + esc(p.id) + '" data-b="' + esc(b.id) +
-            '">Bangun · ' + num(b.cost) + '</button></div>';
-        }).join('') +
+        (Number(objOf(S.shopCredits).buildings) > 0
+          ? '<p class="small"><b>Kredit bangunan: ' + num(objOf(S.shopCredits).buildings) +
+            ' tersisa</b> — pembangunan berikutnya gratis.</p>' : '') +
+        '<p class="small muted">Angka tiap kartu dihitung sebelum kamu membangun: biaya ' +
+        'sebenarnya sekali bayar, lalu efeknya ke kas tiap bulan.</p>' +
+        buildings.map(function (b) { return buildCardHTML(p, b, mine); }).join('') +
         '<div class="btn-row"><button class="btn wine" data-act="suppress" data-id="' + esc(p.id) +
         '">Redam Kerusuhan</button></div>'
       : owner ? '<div class="btn-row"><button class="btn light" data-act="tab" data-v="diplomacy">Hadapi lewat Diplomasi</button></div>'
@@ -23391,27 +23720,17 @@ function viewEconomy() {
   var k = myKingdom(); if (!k) return noKingdomPanel('Perbendaharaan');
   var r = safe(function () { return E.monthlyReport(S, k.id); }, null) ||
     { income: 0, expenses: 0, net: 0, breakdown: {} };
-  var b = r.breakdown || {};
   var provs = provsOf(k.id);
-  var line = function (label, v, neg) {
-    return '<tr><td>' + label + '</td><td class="num ' + (neg ? 'bad' : 'good') + '">' +
-      (neg ? '−' : '+') + num(Math.abs(v || 0)) + '</td></tr>';
-  };
+  var led = monthlyLedgerData(r);
   return '<div class="stack">' + wayOutHTML() + '<div class="cols"><div class="stack">' +
     '<div class="panel">' + (asset('city') ? '<img class="banner-img" alt="" src="' + esc(asset('city')) + '">' : '') +
     '<h2>Perbendaharaan ' + esc(k.name) + '</h2>' +
     '<div class="stat-grid">' +
     '<div class="stat"><div class="v">' + num(k.gold) + '</div><div class="k">Kas (emas)</div></div>' +
-    '<div class="stat"><div class="v">' + signed(r.net) + '</div><div class="k">Bersih / bulan</div></div>' +
+    '<div class="stat"><div class="v ' + (led.net < 0 ? 'bad' : 'good') + '">' + signedGold1(led.net) + '</div><div class="k">Bersih / bulan</div></div>' +
     '<div class="stat"><div class="v">' + num(k.debt) + '</div><div class="k">Utang</div></div>' +
     '<div class="stat"><div class="v">' + num((k.inflation || 0) * 100) + '%</div><div class="k">Inflasi</div></div></div>' +
-    '<h3>Laporan bulanan bendahara</h3><table><tbody>' +
-    line('Pajak tanah & penduduk', b.tax) + line('Bea cukai', b.customs) +
-    line('Perdagangan', b.trade) + line('Perawatan pasukan', b.upkeep, 1) +
-    line('Bunga utang', b.interest, 1) + line('Administrasi istana', b.administration, 1) +
-    '<tr><td><b>Selisih sebulan</b></td><td class="num"><b>' + signed(r.net) + ' emas</b></td></tr>' +
-    '</tbody></table>' +
-    '<p class="small muted">Kelangkaan musiman, keresahan, dan bangunan provinsi menggerakkan angka ini tiap bulan.</p></div>' +
+    '<h3>Rincian Kas Bulanan</h3>' + monthlyLedgerHTML(led) + '</div>' +
     '<div class="panel"><h2>Provinsi &amp; Pembangunan</h2>' +
     '<div class="table-wrap"><table><thead><tr><th>Provinsi</th><th>Sumber daya</th>' +
     '<th class="num">Penduduk</th><th class="num">Makmur</th><th class="num">Langka</th><th></th></tr></thead><tbody>' +
