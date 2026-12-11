@@ -2071,7 +2071,25 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           'Kisah dinasti berlanjut lewat ' + fullName(state, rel) + '.',
           k2 ? k2.id : rel.locationKingdomId, state.player.dynastyId);
       }
-      /* Bila dinasti benar-benar punah, status dibiarkan jujur, tanpa crash. */
+      if (!rel) {
+        /* Dinasti benar-benar punah (kerabat terakhir wafat): permainan
+         * TIDAK berakhir dan tidak terkunci. Kerabat bangsawan jauh
+         * diangkat sebagai pewaris angkat dinasti yang sama, membawa
+         * klaim takhta lama bila ada — garis berlanjut dari pengasingan. */
+        var claimId = ruled.length ? ruled[0].id
+          : (kg(state, state.player.claimKingdomId) ? state.player.claimKingdomId : null);
+        var hostId = deterministicHost(state, claimId);
+        var heir = spawnDeterministicCharacter(state, {
+          dynastyId: state.player.dynastyId, age: 24, prestige: 30,
+          locationKingdomId: hostId, title: 'Anak angkat dinasti' });
+        if (claimId) addClaim(heir, claimId);
+        switchPlayerTo(state, heir, 'exile');
+        state.player.claimKingdomId = claimId;
+        state.player.hostKingdomId = hostId;
+        addHistory(state, 'suksesi',
+          'Kisah dinasti berlanjut lewat ' + fullName(state, heir) + '.',
+          claimId || hostId, state.player.dynastyId);
+      }
     }
     return c;
   }
@@ -3266,7 +3284,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     tickDepthYearly(state);
   }
   function advanceDays(state, n) {
-    if (state && state.version !== 2) migrateState(state);
+    if (state) { if (state.version !== 2) migrateState(state); else repairState(state); }
     n = Math.max(0, Math.floor(n || 0));
     /* Simulasi hanya bergerak di batas bulan, jadi hari di dalam bulan
      * dilompati sekaligus — tanggal dan urutan tick persis sama. */
@@ -3346,7 +3364,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   }
   function performAction(state, action) {
     if (!state || !action || !action.type) return no('Aksi tidak dikenal.');
-    if (state.version !== 2) migrateState(state);
+    if (state.version !== 2) migrateState(state); else repairState(state);
     var pc = ch(state, state.player.characterId);
     if (!pc || !pc.alive) return no('Tidak ada anggota dinasti yang hidup untuk bertindak.');
     var k = needKingdom(state);
@@ -3456,10 +3474,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (k.vassalOf === target.id) return no('Kamu vasal mereka; nyatakan kemerdekaan dulu.');
         ensureKingdomV2(state, k);
         var hasCasus = k.casusBelli[target.id] && k.casusBelli[target.id] >= state.date.year;
+        /* Klaim takhta resmi adalah alasan sah yang sama kuatnya dengan
+         * casus belli: perang bertujuan menuntut klaim, legitimasi naik,
+         * reputasi tidak dihukum (gencatan yang dilanggar tetap dihukum). */
+        var hasClaim = hasThroneClaim(state, pc, target.id);
         var breaksTruce = (k.truces || {})[target.id] >= state.date.year;
-        var w = startWar(state, k, target, action.reason || (hasCasus ? 'membalas pengkhianatan' : 'klaim wilayah'));
+        var w = startWar(state, k, target, action.reason ||
+          (hasClaim ? 'menuntut klaim takhta dinasti'
+            : hasCasus ? 'membalas pengkhianatan' : 'klaim wilayah'));
         if (w) {
-          if (hasCasus) k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+          if (hasCasus || hasClaim) k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
           else k.reputation = clamp(k.reputation - 5, 0, 100);
           if (breaksTruce) {
             k.reputation = clamp(k.reputation - 12, 0, 100);
@@ -4006,8 +4030,416 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     });
     refreshTradeRoutes(state);
   }
+
+  /* ---------------- Perbaikan save / anti-buntu struktural ----------------
+   * Save lama, save rusak sebagian, dan dinasti yang punah di tengah
+   * permainan tidak boleh menjadi soft-lock permanen. repairState
+   * idempoten dan TANPA lemparan RNG: save sehat tidak berubah sama
+   * sekali (urutan acak dunia tidak bergeser), save rusak dipulihkan
+   * deterministik — nextIds dihitung ulang dari id terbesar, tetangga
+   * provinsi dibangun ulang dari x/y, stats/field hilang diisi dari id,
+   * array/counter dipaksa bentuknya, penguasa mati diganti pewaris,
+   * dan pemain yang mati/punah dipindah ke kerabat hidup atau pewaris
+   * angkat dinasti yang sama. Dipanggil migrateState, advanceDays, dan
+   * performAction, jadi autosave sesudah kematian kerabat terakhir pun
+   * selalu bisa dimuat dan dimainkan lagi. */
+  function finiteNum(v, fallback) {
+    return (typeof v === 'number' && isFinite(v)) ? v : fallback;
+  }
+  function deterministicStats(id) {
+    var keys = ['diplomacy', 'martial', 'stewardship', 'intrigue', 'learning'];
+    var out = {};
+    keys.forEach(function (key, i) { out[key] = 8 + ((id * 7 + i * 5) % 9); });
+    return out;
+  }
+  function padDense(list, id, make) {
+    while (list.length < id - 1) list.push(make(list.length + 1));
+  }
+  function spawnDeterministicCharacter(state, o) {
+    var id = state.nextIds.character++;
+    padDense(state.characters, id, function (tid) {
+      return { id: tid, name: '—', nameSource: 'builtin', dynastyId: null,
+        gender: 'm', birthYear: state.date.year - 60, birthMonth: 1,
+        deathYear: state.date.year, alive: false, health: 0, traits: [],
+        stats: deterministicStats(tid), fatherId: null, motherId: null,
+        spouseId: null, children: [], imprisoned: false, disinherited: false,
+        imprisonedYear: null, imprisonedMonth: null, prestige: 0,
+        locationKingdomId: null, title: '', claims: [] };
+    });
+    var gender = id % 2 ? 'm' : 'f';
+    var pool = gender === 'm' ? MALE_NAMES : FEMALE_NAMES;
+    var c = { id: id, name: pool[(id * 7) % pool.length], nameSource: 'builtin',
+      dynastyId: o.dynastyId || null, gender: gender,
+      birthYear: state.date.year - (o.age || 24), birthMonth: 1 + (id % 12),
+      deathYear: null, alive: true, health: 85,
+      traits: [TRAITS[id % TRAITS.length], TRAITS[(id + 7) % TRAITS.length]],
+      stats: deterministicStats(id), fatherId: null, motherId: null,
+      spouseId: null, children: [], imprisoned: false, disinherited: false,
+      imprisonedYear: null, imprisonedMonth: null, prestige: o.prestige || 0,
+      locationKingdomId: o.locationKingdomId || null,
+      title: o.title || '', claims: [] };
+    ensureCharacterDepth(c);
+    state.characters.push(c);
+    return c;
+  }
+  function spawnDeterministicDynasty(state) {
+    var id = state.nextIds.dynasty++;
+    padDense(state.dynasties, id, function (tid) {
+      return { id: tid, name: '—', nameSource: 'builtin', founderId: null,
+        foundedYear: state.date.year, prestige: 0, motto: MOTTOS[tid % MOTTOS.length],
+        color: COLORS[tid % COLORS.length] };
+    });
+    var d = { id: id, name: DYNASTY_NAMES[(id * 5) % DYNASTY_NAMES.length],
+      nameSource: 'builtin', founderId: null, foundedYear: state.date.year,
+      prestige: 0, motto: MOTTOS[id % MOTTOS.length],
+      color: COLORS[id % COLORS.length] };
+    state.dynasties.push(d);
+    return d;
+  }
+  function deterministicHost(state, excludeId) {
+    var alive = state.kingdoms.filter(function (k) {
+      return k && k.alive && k.id !== excludeId;
+    });
+    return alive.length ? alive[0].id : null;
+  }
+  /* Klaim takhta pemain hidup di dua tempat: claims karakter (klaim
+   * resmi/leluhur yang sudah disalin) dan player.claimKingdomId (klaim
+   * pengasingan). Semua gerbang perang membaca helper ini supaya klaim
+   * yang tampil di UI selalu diakui mesin. */
+  function hasThroneClaim(state, c, kingdomId) {
+    if (!state || kingdomId == null) return false;
+    var character = (c && typeof c === 'object') ? c : ch(state, c);
+    if (character && Array.isArray(character.claims) &&
+        character.claims.some(function (id) { return String(id) === String(kingdomId); })) {
+      return true;
+    }
+    return !!(character && state.player &&
+      String(character.id) === String(state.player.characterId) &&
+      state.player.claimKingdomId != null &&
+      String(state.player.claimKingdomId) === String(kingdomId));
+  }
+  function denseRepair(state, key, make) {
+    var list = state[key];
+    var bad = list.some(function (e, i) {
+      return !e || typeof e !== 'object' || e.id !== i + 1;
+    });
+    if (!bad) return;
+    var byIdMap = {}, maxId = 0;
+    list.forEach(function (e) {
+      if (!e || typeof e !== 'object') return;
+      var id = Math.floor(finiteNum(e.id, 0));
+      if (id < 1 || byIdMap[id]) id = 0;
+      if (!id) { do { maxId++; } while (byIdMap[maxId]); id = maxId; }
+      e.id = id; byIdMap[id] = e;
+      if (id > maxId) maxId = id;
+    });
+    var out = [];
+    for (var i = 1; i <= maxId; i++) out.push(byIdMap[i] || make(i));
+    state[key] = out;
+  }
+  function repairState(state) {
+    if (!state || typeof state !== 'object') return state;
+    if (!state.date || typeof state.date !== 'object') {
+      state.date = { year: finiteNum(state.startYear, 1000), month: 1, day: 1 };
+    }
+    state.date.year = Math.floor(finiteNum(state.date.year, finiteNum(state.startYear, 1000)));
+    state.date.month = clamp(Math.floor(finiteNum(state.date.month, 1)), 1, 12);
+    state.date.day = clamp(Math.floor(finiteNum(state.date.day, 1)), 1, 31);
+    if (typeof state.startYear !== 'number' || !isFinite(state.startYear)) {
+      state.startYear = state.date.year;
+    }
+    if (typeof state.rngState !== 'number' || !isFinite(state.rngState)) {
+      state.rngState = (finiteNum(state.seed, 1) >>> 0) || 1;
+    }
+    ['provinces', 'kingdoms', 'dynasties', 'characters', 'wars', 'history',
+     'events', 'pendingDecisions', 'intel', 'achievements', 'plots',
+     'blockades', 'entitlements', 'tradeRoutes'].forEach(function (key) {
+      if (!Array.isArray(state[key])) state[key] = [];
+    });
+    if (!state.counters || typeof state.counters !== 'object') state.counters = {};
+    ['kingdomsFormed', 'playerKingdomsFormed', 'wars', 'collapses',
+     'peakProvinces'].forEach(function (key) {
+      state.counters[key] = finiteNum(state.counters[key], 0);
+    });
+    state.counters.peakYear = finiteNum(state.counters.peakYear, state.startYear);
+    if (!state.player || typeof state.player !== 'object') {
+      state.player = { dynastyId: null, characterId: null, status: 'exile',
+        influence: 20, personalGold: 100, claimKingdomId: null, hostKingdomId: null };
+    }
+    state.player.influence = finiteNum(state.player.influence, 0);
+    state.player.personalGold = finiteNum(state.player.personalGold, 0);
+    if (['ruler', 'vassal', 'exile', 'noble'].indexOf(state.player.status) < 0) {
+      state.player.status = 'exile';
+    }
+    /* Akses entitas O(1) mengasumsikan id = indeks+1; save dengan celah
+     * atau duplikat dirapikan padat (celah jadi nisan mati) supaya ch/kg
+     * tidak pernah menunjuk orang yang salah. Save sehat tidak disentuh. */
+    denseRepair(state, 'characters', function (tid) {
+      return { id: tid, name: '—', nameSource: 'builtin', dynastyId: null,
+        gender: 'm', birthYear: state.date.year - 60, birthMonth: 1,
+        deathYear: state.date.year, alive: false, health: 0, traits: [],
+        stats: deterministicStats(tid), fatherId: null, motherId: null,
+        spouseId: null, children: [], imprisoned: false, disinherited: false,
+        imprisonedYear: null, imprisonedMonth: null, prestige: 0,
+        locationKingdomId: null, title: '', claims: [] };
+    });
+    denseRepair(state, 'dynasties', function (tid) {
+      return { id: tid, name: '—', nameSource: 'builtin', founderId: null,
+        foundedYear: state.date.year, prestige: 0, motto: MOTTOS[tid % MOTTOS.length],
+        color: COLORS[tid % COLORS.length] };
+    });
+    denseRepair(state, 'kingdoms', function (tid) {
+      return { id: tid, name: '—', nameSource: 'builtin', dynastyId: null,
+        rulerId: null, color: COLORS[tid % COLORS.length], capitalId: null,
+        government: 'monarchy', succession: 'eldest', gold: 0, debt: 0,
+        taxRate: 0.22, customsRate: 0.1, legitimacy: 50, inflation: 0,
+        prestige: 0, alive: false, foundedYear: state.date.year,
+        personality: { aggression: 0.4, diplomacy: 0.5, economy: 0.5, piety: 0.5, label: 'Hati-hati' },
+        army: { infantry: 0, archers: 0, cavalry: 0, heavyCavalry: 0, siege: 0, navy: 0 },
+        morale: 50, quality: 50, alliances: [], vassalOf: null,
+        factions: [], governors: {}, laws: { taxPrivilege: 'sedang', levy: 'sedang', council: 'penasihat' },
+        warExhaustion: 0, lastWarYear: state.date.year };
+    });
+    denseRepair(state, 'provinces', function (tid) {
+      return { id: tid, name: 'Tanah ' + tid, nameSource: 'builtin',
+        x: 500, y: 320, poly: [[488, 308], [512, 308], [512, 332], [488, 332]],
+        neighbors: [], terrain: 'plains', resource: 'grain', ownerId: null,
+        population: 0, prosperity: 50, infrastructure: 20, fort: 0,
+        buildings: {}, unrest: 10, scarcity: 0, capital: false, coastal: false };
+    });
+    if (!state.nextIds || typeof state.nextIds !== 'object') state.nextIds = {};
+    [['province', 'provinces'], ['kingdom', 'kingdoms'], ['dynasty', 'dynasties'],
+     ['character', 'characters'], ['war', 'wars'], ['event', 'events'],
+     ['decision', 'pendingDecisions'], ['intel', 'intel'],
+     ['route', 'tradeRoutes'], ['plot', 'plots']].forEach(function (pair) {
+      var maxId = 0;
+      state[pair[1]].forEach(function (e) {
+        if (e && typeof e.id === 'number' && e.id > maxId) maxId = e.id;
+      });
+      var want = Math.floor(finiteNum(state.nextIds[pair[0]], 1));
+      state.nextIds[pair[0]] = Math.max(want, maxId + 1, 1);
+    });
+    /* Provinsi: field angka, pemilik menggantung, tetangga hilang. */
+    var neighborsBad = false;
+    state.provinces.forEach(function (p) {
+      if (typeof p.name !== 'string' || !p.name) { p.name = 'Tanah ' + p.id; p.nameSource = 'builtin'; }
+      p.x = finiteNum(p.x, 500); p.y = finiteNum(p.y, 320);
+      if (!Array.isArray(p.poly) || p.poly.length < 3) {
+        p.poly = [[p.x - 12, p.y - 12], [p.x + 12, p.y - 12],
+                  [p.x + 12, p.y + 12], [p.x - 12, p.y + 12]];
+      }
+      if (!TERRAIN_BY[p.terrain]) p.terrain = 'plains';
+      if (!RESOURCE_BY[p.resource]) p.resource = 'grain';
+      p.population = Math.max(0, finiteNum(p.population, 20000));
+      p.prosperity = clamp(finiteNum(p.prosperity, 50), 0, 100);
+      p.infrastructure = clamp(finiteNum(p.infrastructure, 20), 0, 100);
+      p.fort = clamp(finiteNum(p.fort, 0), 0, 6);
+      p.unrest = clamp(finiteNum(p.unrest, 10), 0, 100);
+      p.scarcity = clamp(finiteNum(p.scarcity, 0), 0, 100);
+      if (!p.buildings || typeof p.buildings !== 'object') p.buildings = {};
+      if (p.ownerId != null && !kg(state, p.ownerId)) p.ownerId = null;
+      if (!p.ownerId) p.capital = false;
+      if (!Array.isArray(p.neighbors) ||
+          p.neighbors.some(function (id) { return !prov(state, id) || id === p.id; })) {
+        neighborsBad = true;
+      }
+      ensureProvinceV2(p);
+    });
+    if (neighborsBad) {
+      /* Rumus yang sama dengan pembuatan dunia: jarak <122, y diskala. */
+      state.provinces.forEach(function (p) {
+        p.neighbors = state.provinces.filter(function (q) {
+          if (q.id === p.id) return false;
+          var dx = p.x - q.x, dy = (p.y - q.y) * 1.35;
+          return Math.sqrt(dx * dx + dy * dy) < 122;
+        }).map(function (q) { return q.id; });
+      });
+    }
+    bustProvinceIndex();
+    /* Karakter: stats/traits/relasi menggantung. */
+    state.characters.forEach(function (c) {
+      if (typeof c.name !== 'string' || !c.name) { c.name = 'Bangsawan'; c.nameSource = 'builtin'; }
+      if (c.gender !== 'm' && c.gender !== 'f') c.gender = c.id % 2 ? 'm' : 'f';
+      c.birthYear = Math.floor(finiteNum(c.birthYear, state.date.year - 30));
+      c.birthMonth = clamp(Math.floor(finiteNum(c.birthMonth, 1)), 1, 12);
+      if (typeof c.alive !== 'boolean') c.alive = !c.deathYear;
+      c.health = clamp(finiteNum(c.health, c.alive ? 80 : 0), 0, 100);
+      if (!Array.isArray(c.traits)) c.traits = [TRAITS[c.id % TRAITS.length]];
+      if (!c.stats || typeof c.stats !== 'object') c.stats = {};
+      var det = deterministicStats(c.id);
+      ['diplomacy', 'martial', 'stewardship', 'intrigue', 'learning'].forEach(function (key) {
+        c.stats[key] = clamp(finiteNum(c.stats[key], det[key]), 1, 25);
+      });
+      if (!Array.isArray(c.children)) c.children = [];
+      c.children = c.children.filter(function (id) { return !!ch(state, id); });
+      if (!Array.isArray(c.claims)) c.claims = [];
+      c.claims = c.claims.filter(function (id) { return !!kg(state, id); });
+      ['fatherId', 'motherId', 'spouseId'].forEach(function (key) {
+        if (c[key] != null && !ch(state, c[key])) c[key] = null;
+      });
+      if (c.dynastyId != null && !dyn(state, c.dynastyId)) c.dynastyId = null;
+      if (c.locationKingdomId != null && !kg(state, c.locationKingdomId)) {
+        c.locationKingdomId = null;
+      }
+      c.prestige = finiteNum(c.prestige, 0);
+      if (typeof c.title !== 'string') c.title = '';
+      ensureCharacterDepth(c);
+    });
+    state.dynasties.forEach(function (d) {
+      if (typeof d.name !== 'string' || !d.name) { d.name = '—'; d.nameSource = 'builtin'; }
+      if (!d.color) d.color = COLORS[d.id % COLORS.length];
+      if (!d.motto) d.motto = MOTTOS[d.id % MOTTOS.length];
+      d.prestige = finiteNum(d.prestige, 0);
+      d.foundedYear = Math.floor(finiteNum(d.foundedYear, state.date.year));
+    });
+    /* Kerajaan: pasukan/faksi/aliansi, dinasti + penguasa yang hilang. */
+    state.kingdoms.forEach(function (k) {
+      if (typeof k.name !== 'string' || !k.name) { k.name = '—'; k.nameSource = 'builtin'; }
+      if (typeof k.alive !== 'boolean') k.alive = true;
+      if (!k.color) k.color = COLORS[k.id % COLORS.length];
+      if (!GOV_BY[k.government]) k.government = 'monarchy';
+      if (!byId(SUCCESSION, k.succession)) k.succession = 'eldest';
+      k.gold = finiteNum(k.gold, 300); k.debt = Math.max(0, finiteNum(k.debt, 0));
+      k.taxRate = clamp(finiteNum(k.taxRate, 0.22), 0, 0.6);
+      k.customsRate = clamp(finiteNum(k.customsRate, 0.1), 0, 0.4);
+      k.legitimacy = clamp(finiteNum(k.legitimacy, 60), 0, 100);
+      k.inflation = clamp(finiteNum(k.inflation, 0), 0, 0.8);
+      k.prestige = finiteNum(k.prestige, 0);
+      k.morale = clamp(finiteNum(k.morale, 65), 0, 100);
+      k.quality = clamp(finiteNum(k.quality, 65), 0, 100);
+      k.warExhaustion = clamp(finiteNum(k.warExhaustion, 0), 0, 100);
+      if (!k.personality || typeof k.personality !== 'object') {
+        k.personality = { aggression: 0.4, diplomacy: 0.5, economy: 0.5, piety: 0.5, label: 'Hati-hati' };
+      }
+      ['aggression', 'diplomacy', 'economy', 'piety'].forEach(function (key) {
+        k.personality[key] = clamp(finiteNum(k.personality[key], 0.5), 0, 1);
+      });
+      if (!k.personality.label) k.personality.label = 'Hati-hati';
+      if (!k.army || typeof k.army !== 'object') k.army = {};
+      UNITS.forEach(function (u) {
+        k.army[u.id] = Math.max(0, Math.floor(finiteNum(k.army[u.id], 0)));
+      });
+      if (!Array.isArray(k.factions) || !k.factions.length) {
+        k.factions = [
+          { name: 'Bangsawan', power: 45, loyalty: 60 },
+          { name: 'Pendeta', power: 30, loyalty: 60 },
+          { name: 'Pedagang', power: 35, loyalty: 55 }];
+      }
+      k.factions.forEach(function (f) {
+        if (!f || typeof f !== 'object') return;
+        if (!f.name) f.name = 'Bangsawan';
+        f.power = clamp(finiteNum(f.power, 40), 0, 100);
+        f.loyalty = clamp(finiteNum(f.loyalty, 55), 0, 100);
+      });
+      k.factions = k.factions.filter(function (f) { return f && typeof f === 'object'; });
+      if (!k.governors || typeof k.governors !== 'object') k.governors = {};
+      Object.keys(k.governors).forEach(function (pid) {
+        if (!prov(state, +pid) || !ch(state, k.governors[pid])) delete k.governors[pid];
+      });
+      if (!Array.isArray(k.alliances)) k.alliances = [];
+      k.alliances = k.alliances.filter(function (id) {
+        return id !== k.id && !!kg(state, id);
+      });
+      if (k.vassalOf != null && (k.vassalOf === k.id || !kg(state, k.vassalOf) ||
+          !kg(state, k.vassalOf).alive)) k.vassalOf = null;
+      if (!k.laws || typeof k.laws !== 'object') {
+        k.laws = { taxPrivilege: 'sedang', levy: 'sedang', council: 'penasihat' };
+      }
+      ensureKingdomV2(state, k);
+      k.defensivePacts = (k.defensivePacts || []).filter(function (id) {
+        return id !== k.id && !!kg(state, id);
+      });
+      k.embargoes = (k.embargoes || []).filter(function (id) { return !!kg(state, id); });
+      if (k.alive && !dyn(state, k.dynastyId)) {
+        var nd = spawnDeterministicDynasty(state);
+        k.dynastyId = nd.id;
+      }
+      var owned = kingdomProvinces(state, k.id);
+      if (k.alive && owned.length &&
+          (!prov(state, k.capitalId) || prov(state, k.capitalId).ownerId !== k.id)) {
+        k.capitalId = owned.slice().sort(function (a, b) {
+          return b.population - a.population || a.id - b.id;
+        })[0].id;
+        owned.forEach(function (p) { p.capital = p.id === k.capitalId; });
+      }
+      var ruler = ch(state, k.rulerId);
+      if (k.alive && (!ruler || !ruler.alive)) {
+        var heir = heirOf(state, k);
+        if (heir) {
+          k.rulerId = heir.id;
+          heir.locationKingdomId = k.id;
+          heir.title = heir.gender === 'f' ? 'Ratu' : 'Raja'; markRuler(heir);
+        } else {
+          var noble = spawnDeterministicCharacter(state, {
+            dynastyId: k.dynastyId, age: 32, prestige: 60,
+            locationKingdomId: k.id, title: 'Penguasa' });
+          noble.title = noble.gender === 'f' ? 'Ratu' : 'Raja'; markRuler(noble);
+          var kd = dyn(state, k.dynastyId);
+          if (kd && !kd.founderId) kd.founderId = noble.id;
+          k.rulerId = noble.id;
+        }
+      }
+    });
+    state.wars.forEach(function (w) {
+      if (!w || typeof w !== 'object') return;
+      w.score = finiteNum(w.score, 0);
+      if (!Array.isArray(w.capturedProvinceIds)) w.capturedProvinceIds = [];
+      var a = kg(state, w.attackerId), d = kg(state, w.defenderId);
+      if (w.active && (!a || !d || !a.alive || !d.alive)) w.active = false;
+    });
+    /* Pemain: dinasti hilang dibuat ulang, karakter mati/punah diganti. */
+    if (!dyn(state, state.player.dynastyId)) {
+      state.player.dynastyId = spawnDeterministicDynasty(state).id;
+    }
+    if (state.player.claimKingdomId != null && !kg(state, state.player.claimKingdomId)) {
+      state.player.claimKingdomId = null;
+    }
+    if (state.player.hostKingdomId != null &&
+        (!kg(state, state.player.hostKingdomId) ||
+         !kg(state, state.player.hostKingdomId).alive)) {
+      state.player.hostKingdomId = null;
+    }
+    var pc = ch(state, state.player.characterId);
+    if (pc && pc.alive && pc.dynastyId !== state.player.dynastyId) {
+      pc.dynastyId = state.player.dynastyId;
+    }
+    if (!pc || !pc.alive) {
+      var rel = bestLivingRelative(state, pc);
+      var claimId = state.player.claimKingdomId;
+      if (!rel) {
+        var hostId = state.player.hostKingdomId ||
+          deterministicHost(state, claimId);
+        rel = spawnDeterministicCharacter(state, {
+          dynastyId: state.player.dynastyId, age: 24, prestige: 30,
+          locationKingdomId: hostId, title: 'Anak angkat dinasti' });
+        if (claimId) addClaim(rel, claimId);
+        state.player.hostKingdomId = hostId;
+      }
+      var relKingdom = null;
+      state.kingdoms.forEach(function (k) {
+        if (k.alive && k.rulerId === rel.id) relKingdom = k;
+      });
+      switchPlayerTo(state, rel, relKingdom
+        ? (relKingdom.vassalOf ? 'vassal' : 'ruler')
+        : (state.player.status === 'ruler' ? 'exile' : state.player.status));
+      if (relKingdom) {
+        state.player.claimKingdomId = null; state.player.hostKingdomId = null;
+      } else if (!state.player.hostKingdomId) {
+        state.player.hostKingdomId = deterministicHost(state, claimId);
+        if (!rel.locationKingdomId) rel.locationKingdomId = state.player.hostKingdomId;
+      }
+      if (pc) {
+        addHistory(state, 'suksesi',
+          'Kisah dinasti berlanjut lewat ' + fullName(state, rel) + '.',
+          relKingdom ? relKingdom.id : (claimId || rel.locationKingdomId),
+          state.player.dynastyId);
+      }
+    }
+    return state;
+  }
   function migrateState(state) {
     if (!state || typeof state !== 'object') return state;
+    repairState(state);
     state.nextIds = state.nextIds || {};
     ['event', 'decision', 'intel', 'route', 'plot'].forEach(function (k) {
       if (!state.nextIds[k]) state.nextIds[k] = 1;
@@ -6839,9 +7271,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         ' melawan ' + target.name + '. Perang bersama dimulai.');
     }
     if (type === 'grantClaim') {
-      var c = ch(state, action.characterId) || pc;
+      var c = action.characterId ? ch(state, action.characterId) : pc;
+      if (!c || !c.alive) return no('Tokoh penerima klaim tidak ada.');
+      if (c.dynastyId !== state.player.dynastyId) {
+        return no('Klaim resmi hanya disusun untuk anggota dinastimu sendiri.');
+      }
       if (!target || !target.alive || (k && target.id === k.id)) return no('Takhta yang diklaim tidak valid.');
-      if ((c.claims || []).indexOf(target.id) >= 0) return no(c.name + ' sudah memegang klaim atas ' + target.name + '.');
+      if (hasThroneClaim(state, c, target.id)) return no(c.name + ' sudah memegang klaim atas ' + target.name + '.');
       /* Mengarang klaim itu pekerjaan ahli silsilah dan juru tulis,
        * bukan ketukan gratis. */
       if (!k || k.gold < 250) return no('Menyusun klaim resmi butuh 250 emas untuk ahli silsilah dan juru tulis.');
@@ -6851,10 +7287,21 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
     if (type === 'pressClaim') {
       if (!target || !target.alive) return no('Takhta sasaran tidak ada.');
-      if (!pc.claims || pc.claims.indexOf(target.id) < 0) return no('Kamu tidak punya klaim atas ' + target.name + '.');
-      k.casusBelli[target.id] = state.date.year + 10;
+      if (!hasThroneClaim(state, pc, target.id)) return no('Kamu tidak punya klaim atas ' + target.name + '.');
+      if (!k) {
+        return no('Klaimmu atas ' + target.name + ' sah, tetapi menuntutnya butuh kerajaan ' +
+          'dan pasukan. Kumpulkan dukungan, rebut takhta leluhur, atau dirikan kerajaan dulu.');
+      }
+      if (target.id === k.id) return no('Tidak bisa memerangi kerajaan sendiri.');
+      if (k.vassalOf === target.id) return no('Kamu vasal mereka; nyatakan kemerdekaan dulu.');
+      /* Perang yang sudah berjalan ditolak SEBELUM casus ditulis, supaya
+       * tuntutan gagal tidak meninggalkan alasan perang gratis. */
+      if (activeWarBetween(state, k.id, target.id)) return no('Kalian sudah berperang.');
       var w = startWar(state, k, target, 'menuntut klaim takhta dinasti');
-      return w ? ok('Klaim dinasti dituntut dengan senjata terhadap ' + target.name + '.') : no('Kalian sudah berperang.');
+      if (!w) return no('Kalian sudah berperang.');
+      k.casusBelli[target.id] = state.date.year + 10;
+      k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+      return ok('Klaim dinasti dituntut dengan senjata terhadap ' + target.name + '.');
     }
     if (type === 'defensivePact') {
       if (!target || !target.alive || target.id === k.id) return no('Sasaran pakta tidak valid.');
@@ -7276,7 +7723,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     dynastyStats: dynastyStats, killCharacter: killCharacter,
     collapseKingdom: collapseKingdom, monthlyReport: monthlyReport,
     armyPower: armyPower, neighborKingdoms: neighborKingdoms,
-    migrateState: migrateState, economyReport: economyReport,
+    migrateState: migrateState, repairState: repairState,
+    hasThroneClaim: hasThroneClaim, economyReport: economyReport,
     triggerEvent: triggerEvent, activeEvents: activeEvents,
     triggerBetrayal: triggerBetrayal,
     BUNDLES: BUNDLES, applyBundle: applyBundle, activeBuffs: activeBuffs,
@@ -9691,7 +10139,12 @@ CivitasI18N.register('en', 'engine', {
   "wilayah yang terlalu luas untuk diperintah": "a realm too vast to govern",
   "Yang Adil": "the Just",
   "Yang Terlilit Utang": "the Debt-Bound",
-  "Yang Terpercaya": "the Trusted"
+  "Yang Terpercaya": "the Trusted",
+  " sah, tetapi menuntutnya butuh kerajaan dan pasukan. Kumpulkan dukungan, rebut takhta leluhur, atau dirikan kerajaan dulu.": " is rightful, but pressing it needs a kingdom and an army. Gather support, reclaim the ancestral throne, or found a kingdom first.",
+  "Klaim resmi hanya disusun untuk anggota dinastimu sendiri.": "A formal claim can only be drawn up for a member of your own dynasty.",
+  "Klaimmu atas ": "Your claim to ",
+  "Pendeta": "Clergy",
+  "Tokoh penerima klaim tidak ada.": "The character to receive the claim does not exist."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -9846,13 +10299,7 @@ CivitasI18N.register('en', 'ui', {
   "Batal": "Cancel",
   "isi save kosong atau bukan data permainan": "the save is empty or is not game data",
   "save dibuat versi game yang lebih baru (versi ": "the save was made by a newer version of the game (version ",
-  "tanggal permainan hilang": "the game date is missing",
   "data peta hilang": "map data is missing",
-  "data kerajaan/dinasti hilang": "kingdom/dynasty data is missing",
-  "data karakter hilang": "character data is missing",
-  "data dinasti pemain hilang": "player dynasty data is missing",
-  "dinasti pemain tidak ditemukan di dalam save": "the player's dynasty was not found in the save",
-  "karakter pemain tidak ditemukan di dalam save": "the player's character was not found in the save",
   "Perangkat sedang offline.": "This device is offline.",
   "Tamu": "Guest",
   "Belum ada skor yang menunggu. Mainkan dinastimu dulu.": "No score is waiting yet. Play your dynasty first.",
@@ -11436,7 +11883,15 @@ CivitasI18N.register('en', 'ui', {
   "Kerajaan yang kamu dirikan": "Kingdoms you founded",
   "Kerajaan yang Sudah Berdiri": "Kingdoms Already Founded",
   "Mengambil total online terbaru…": "Fetching the latest online total…",
-  "Tamu dan skor yang belum terkirim tidak masuk total online.": "Guests and scores not yet submitted are not included in the online total."
+  "Tamu dan skor yang belum terkirim tidak masuk total online.": "Guests and scores not yet submitted are not included in the online total.",
+  " akan dituntut dengan senjata. Perang ini bertujuan menuntut klaim takhta: legitimasi naik karena alasanmu sah, tetapi kas dan pasukan tetap membayarnya.": " will be pressed by force of arms. This war aims to press your throne claim: legitimacy rises because your cause is rightful, but the treasury and your troops still pay for it.",
+  "data kerajaan hilang": "kingdom data is missing",
+  "Klaim dinastimu atas ": "Your dynasty's claim to ",
+  "klaim takhtamu": "your throne claim",
+  "Susun Klaim · 250 emas": "Draw Up Claim · 250 gold",
+  "Tuntut dengan Senjata": "Press It by Force of Arms",
+  "Tuntut Klaim Takhta": "Press Throne Claim",
+  "Tuntut Klaim Takhta?": "Press the Throne Claim?"
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -12475,7 +12930,12 @@ CivitasI18N.register('zh', 'engine', {
   "wilayah yang terlalu luas untuk diperintah": "过于广阔、难以统治的领土",
   "Yang Adil": "公正者",
   "Yang Terlilit Utang": "债务缠身者",
-  "Yang Terpercaya": "可信者"
+  "Yang Terpercaya": "可信者",
+  " sah, tetapi menuntutnya butuh kerajaan dan pasukan. Kumpulkan dukungan, rebut takhta leluhur, atau dirikan kerajaan dulu.": "是正当的，但主张它需要王国与军队。先积聚支持、夺回祖先王座，或建立自己的王国。",
+  "Klaim resmi hanya disusun untuk anggota dinastimu sendiri.": "正式宣称只能为你自己王朝的成员拟定。",
+  "Klaimmu atas ": "你对",
+  "Pendeta": "僧侣",
+  "Tokoh penerima klaim tidak ada.": "接受宣称的人物不存在。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -12986,10 +13446,7 @@ CivitasI18N.register('zh', 'ui', {
   "Dari tingkat ": "从等级 ",
   "Darnley Portrait of Elizabeth I (sekitar 1575)": "Darnley Portrait of Elizabeth I（约1575年）",
   "Dashboard Pemain": "玩家面板",
-  "data dinasti pemain hilang": "玩家王朝数据缺失",
   "Data istana": "王宫数据",
-  "data karakter hilang": "人物数据缺失",
-  "data kerajaan/dinasti hilang": "王国/王朝数据缺失",
   "Data lokal / terakhir tersinkron": "本地 / 最近同步数据",
   "data peta hilang": "地图数据缺失",
   "Dataran": "平原",
@@ -13023,7 +13480,6 @@ CivitasI18N.register('zh', 'ui', {
   "Dinasti Baru": "新王朝",
   "Dinasti Berdiri": "王朝建立",
   "Dinasti dalam slot ini hilang dari perangkat. Berkas ekspor yang pernah kamu unduh tetap aman.": "此槽位中的王朝已从设备消失。你曾下载的导出文件仍安全。",
-  "dinasti pemain tidak ditemukan di dalam save": "存档中找不到玩家王朝",
   "Dinasti terbuka": "已打开的王朝",
   "Dinasti tersimpan, tahun ": "王朝已保存，年份 ",
   "Dinasti tidak boleh padam karena sepi: cari pasangan atau adopsi pewaris sah kapan pun.": "王朝不应因冷清而熄灭：随时寻找配偶或收养合法继承人。",
@@ -13250,7 +13706,6 @@ CivitasI18N.register('zh', 'ui', {
   "Kanselir": "宰相",
   "Kantong Emas": "金袋",
   "Karakter": "人物",
-  "karakter pemain tidak ditemukan di dalam save": "存档中找不到玩家人物",
   "karantina": "隔离",
   "Karismatik": "有魅力",
   "Karl Eduard Biermann, setelah Karl Friedrich Schinkel": "Karl Eduard Biermann，仿 Karl Friedrich Schinkel",
@@ -13978,7 +14433,6 @@ CivitasI18N.register('zh', 'ui', {
   "Tanah Subur": "沃土",
   "Tanah tanpa penguasa — dinasti tanpa takhta bisa mendirikan kerajaan dari panel jalan keluar.": "无主土地 —— 无王座的王朝可从出路面版建立王国。",
   "Tang Yi": "Tang Yi",
-  "tanggal permainan hilang": "游戏日期缺失",
   "Tanpa akun pun seluruh permainan terbuka": "没有账号，整个游戏也开放",
   "Tanpa aliansi kerajaan; mahar dan garis darah tetap nyata.": "没有王国联盟；嫁妆和血脉依然真实。",
   "tanpa batas tercatat": "无记录上限",
@@ -14194,7 +14648,15 @@ CivitasI18N.register('zh', 'ui', {
   "Kerajaan yang kamu dirikan": "你建立的王国",
   "Kerajaan yang Sudah Berdiri": "已经建立的王国",
   "Mengambil total online terbaru…": "正在获取最新在线总数…",
-  "Tamu dan skor yang belum terkirim tidak masuk total online.": "访客和尚未提交的分数不计入在线总数。"
+  "Tamu dan skor yang belum terkirim tidak masuk total online.": "访客和尚未提交的分数不计入在线总数。",
+  " akan dituntut dengan senjata. Perang ini bertujuan menuntut klaim takhta: legitimasi naik karena alasanmu sah, tetapi kas dan pasukan tetap membayarnya.": "将被以武力主张。这场战争旨在主张你的王座宣称：因理由正当，合法性上升，但国库与军队仍要付出代价。",
+  "data kerajaan hilang": "王国数据缺失",
+  "Klaim dinastimu atas ": "你的王朝对",
+  "klaim takhtamu": "你的王座宣称",
+  "Susun Klaim · 250 emas": "拟定宣称 · 250黄金",
+  "Tuntut dengan Senjata": "以武力主张",
+  "Tuntut Klaim Takhta": "主张王座宣称",
+  "Tuntut Klaim Takhta?": "主张王座宣称？"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -17787,6 +18249,14 @@ document.addEventListener('pointerdown', function () { userInteracted = true; up
 document.addEventListener('keydown', function () { userInteracted = true; updateMusic(); });
 document.addEventListener('touchend', function () { userInteracted = true; updateMusic(); });
 document.addEventListener('click', function () { userInteracted = true; updateMusic(); });
+/* Coba lagi autoplay di setiap sinyal halaman siap/kembali terlihat,
+   plus beberapa percobaan awal — browser yang mengizinkan suara
+   (situs sering dimainkan, PWA, pengaturan suara situs) langsung
+   bunyi tanpa sentuhan; yang memblokir tetap menunggu interaksi. */
+window.addEventListener('load', updateMusic);
+window.addEventListener('pageshow', updateMusic);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) updateMusic(); });
+[300, 1000, 2500, 5000].forEach(function (ms) { setTimeout(updateMusic, ms); });
 
 /* Bunyi istana CC0 tertanam (segel, genderang, lonceng, koin, pedang,
    perkamen, fanfare — kredit di CIVITAS_ASSET_CREDITS), hanya untuk
@@ -18034,18 +18504,18 @@ function storeDelete(id) {
   if (storeMode === 'local') return Promise.resolve();
   return idbTx('readwrite', function (s) { return s.delete(id); }).catch(function () {});
 }
-/* Validasi save: kembalikan alasan berbahasa Indonesia, bukan crash. */
+/* Validasi save: kembalikan alasan berbahasa Indonesia, bukan crash.
+   Hanya kerusakan yang TIDAK bisa dipulihkan yang ditolak di sini
+   (peta/kerajaan hilang, versi lebih baru). Dinasti punah, karakter
+   pemain wafat, nextIds/tetangga/stats hilang, dan field lain yang
+   rusak dipulihkan deterministik oleh repairState mesin saat muat —
+   save seperti itu tetap bisa dibuka dan dimainkan, bukan soft-lock. */
 function saveProblem(state) {
   if (!state || typeof state !== 'object') return 'isi save kosong atau bukan data permainan';
   if (state.version != null && Number(state.version) > 2)
     return 'save dibuat versi game yang lebih baru (versi ' + state.version + ')';
-  if (!state.date || state.date.year == null) return 'tanggal permainan hilang';
   if (!Array.isArray(state.provinces) || !state.provinces.length) return 'data peta hilang';
-  if (!Array.isArray(state.kingdoms) || !Array.isArray(state.dynasties)) return 'data kerajaan/dinasti hilang';
-  if (!Array.isArray(state.characters) || !state.characters.length) return 'data karakter hilang';
-  if (!state.player || state.player.dynastyId == null) return 'data dinasti pemain hilang';
-  if (!byId(state.dynasties, state.player.dynastyId)) return 'dinasti pemain tidak ditemukan di dalam save';
-  if (!byId(state.characters, state.player.characterId)) return 'karakter pemain tidak ditemukan di dalam save';
+  if (!Array.isArray(state.kingdoms) || !state.kingdoms.length) return 'data kerajaan hilang';
   return null;
 }
 /* Migrasi save v1 -> v2 lewat mesin bila tersedia; idempotent.
@@ -18060,9 +18530,18 @@ function migrateStateSafe(state) {
 }
 function normalizeState(s) {
   s = migrateStateSafe(s);
+  /* Validasi ulang sesudah migrasi/perbaikan: bila mesin punya
+     repairState, jalankan sekali lagi supaya pemain yang wafat/punah
+     dan field rusak benar-benar pulih sebelum layar pertama digambar. */
+  if (E && typeof E.repairState === 'function') {
+    s = withCanonical(s, function () {
+      try { return E.repairState(s) || s; } catch (e) { return s; }
+    });
+  }
   s.history = Array.isArray(s.history) ? s.history : [];
   s.wars = Array.isArray(s.wars) ? s.wars : [];
   s.counters = s.counters || {};
+  if (!s.player || typeof s.player !== 'object') s.player = {};
   s.player.influence = Number(s.player.influence) || 0;
   s.player.personalGold = Number(s.player.personalGold) || 0;
   s.player.status = STATUS[s.player.status] ? s.player.status : 'noble';
@@ -18070,10 +18549,11 @@ function normalizeState(s) {
 }
 function slotMeta(state) {
   return withCanonical(state, function () {
-    var d = byId(state.dynasties, state.player.dynastyId);
+    var player = (state && state.player) || {};
+    var d = byId(state.dynasties || [], player.dynastyId);
     var k = safe(function () { return E.playerKingdom(state); }, null);
-    return { year: state.date.year, dynasty: d ? d.name : 'Dinasti',
-      kingdom: k ? k.name : (STATUS[state.player.status] || ''), status: state.player.status };
+    return { year: state.date ? state.date.year : '', dynasty: d ? d.name : 'Dinasti',
+      kingdom: k ? k.name : (STATUS[player.status] || ''), status: player.status };
   });
 }
 /* Meta save di arsip/beranda: catatan slot selalu kanonis. Nama bawaan
@@ -19906,6 +20386,8 @@ function importSave(file) {
     var problem = saveProblem(state);
     if (problem) throw new Error(problem);
     state = normalizeState(state);
+    problem = saveProblem(state);
+    if (problem) throw new Error(problem);
     var rec = { id: 'slot-' + Date.now(), name: (data && data.name) || file.name.replace(/\.json$/i, ''),
       savedAt: Date.now(), meta: slotMeta(state), state: state };
     return storePut(rec).then(function () { return rec; });
@@ -21475,11 +21957,21 @@ function dipExtraHTML(k, x) {
       '" data-id="' + esc(x.id) + '">' + label + '</button>';
   };
   var pact = arrOf(k.defensivePacts).some(function (i) { return String(i) === String(x.id); });
+  /* Klaim takhta hidup di UI: susun klaim resmi (250 emas) bila belum
+     punya, tuntut dengan senjata bila sudah — mesin mengakui klaim ini
+     sebagai alasan perang yang sah. */
+  var hasClaim = claimsOf(me()).some(function (id) { return String(id) === String(x.id); });
+  var claimBtn = hasClaim
+    ? '<span class="chip red">klaim takhtamu</span>' +
+      (warBetweenUI(k.id, x.id) ? ''
+        : '<button class="btn wine sm" data-act="press-claim" data-id="' + esc(x.id) +
+          '" data-name="' + esc(x.name) + '">Tuntut Klaim Takhta</button>')
+    : b('grantClaim', 'Susun Klaim · 250 emas');
   return (pact || warBetweenUI(k.id, x.id) ? '' : b('defensivePact', 'Usulkan Pakta Pertahanan')) +
     b('sendGift', 'Kirim Hadiah') + b('threaten', 'Ancam') +
     b('demandTribute', 'Tuntut Upeti') +
     (embargoed ? b('liftEmbargo', 'Lepas Embargo', 'primary') : b('embargo', 'Embargo')) +
-    b('formCoalition', 'Koalisi Melawannya');
+    b('formCoalition', 'Koalisi Melawannya') + claimBtn;
 }
 function kingdomSprintLine(x) {
   var k = myKingdom(), bits = [];
@@ -23102,12 +23594,15 @@ function viewDiplomacy() {
   var alive = S.kingdoms.filter(function (x) { return x.alive !== false && (!k || x.id !== k.id); })
     .sort(function (a, b) { return provsOf(b.id).length - provsOf(a.id).length; });
   var rel = function (x) {
-    if (!k) return String(S.player.hostKingdomId) === String(x.id) ? '<span class="chip green">tempat bernaung</span>'
-      : String(S.player.claimKingdomId) === String(x.id) ? '<span class="chip red">klaim leluhurmu</span>' : '';
+    var myClaim = claimsOf(me()).some(function (id) { return String(id) === String(x.id); });
+    if (!k) return (String(S.player.hostKingdomId) === String(x.id) ? '<span class="chip green">tempat bernaung</span>' : '') +
+      (String(S.player.claimKingdomId) === String(x.id) ? '<span class="chip red">klaim leluhurmu</span>'
+        : myClaim ? '<span class="chip red">klaim takhtamu</span>' : '');
+    var claimChip = myClaim ? '<span class="chip red">klaim takhtamu</span>' : '';
     var war = S.wars.some(function (w) { return w.active !== false &&
       ((String(w.attackerId) === String(k.id) && String(w.defenderId) === String(x.id)) ||
        (String(w.defenderId) === String(k.id) && String(w.attackerId) === String(x.id))); });
-    return (war ? '<span class="chip red">berperang</span>' : '') +
+    return claimChip + (war ? '<span class="chip red">berperang</span>' : '') +
       ((k.alliances || []).some(function (i) { return String(i) === String(x.id); }) ? '<span class="chip green">aliansi</span>' : '') +
       (arrOf(k.defensivePacts).some(function (i) { return String(i) === String(x.id); })
         ? '<span class="chip green">pakta pertahanan</span>' : '') +
@@ -23147,7 +23642,10 @@ function viewDiplomacy() {
             (war ? '<button class="btn primary sm" data-act="peace" data-id="' + esc(war.id) + '">Ajukan Damai</button>'
                  : '<button class="btn wine sm" data-act="declare-war" data-id="' + esc(x.id) + '" data-name="' + esc(x.name) + '">Nyatakan Perang</button>')
           : '<button class="btn light sm" data-act="dip" data-type="acceptVassalage" data-id="' + esc(x.id) + '">Berlindung sebagai Vasal</button>' +
-            '<button class="btn light sm" data-act="engine" data-type="gatherSupport">Kumpulkan Dukungan</button>') +
+            '<button class="btn light sm" data-act="engine" data-type="gatherSupport">Kumpulkan Dukungan</button>' +
+            (claimsOf(me()).some(function (id) { return String(id) === String(x.id); })
+              ? '<button class="btn wine sm" data-act="press-claim" data-id="' + esc(x.id) +
+                '" data-name="' + esc(x.name) + '">Tuntut Klaim Takhta</button>' : '')) +
         (k ? dipExtraHTML(k, x) : '') +
         (ruler ? '<button class="btn light sm" data-act="char" data-id="' + esc(ruler.id) + '">Lihat Penguasa</button>' : '') +
         '</div></div></div>';
@@ -23318,7 +23816,10 @@ function loadSlot(id) {
         '<button class="btn light" data-act="saves">Arsip Save</button></div>');
       return;
     }
-    closeDialog(); enterGame(r.state, 'overview');
+    var normalized = normalizeState(r.state);
+    var problem2 = saveProblem(normalized);
+    if (problem2) { toast('Save ini tidak bisa dibuka: ' + problem2 + '.', true); return; }
+    closeDialog(); enterGame(normalized, 'overview');
     toast('Dinasti ' + (myDynasty() ? myDynasty().name : '') + ' dibuka kembali, tahun ' + S.date.year + '.');
   }).catch(function (e) {
     toast('Arsip tidak terbaca: ' + (e && e.message || 'penyimpanan menolak') + '. Kamu bisa mulai baru atau impor berkas.', true);
@@ -23570,6 +24071,16 @@ document.addEventListener('click', function (ev) {
         '. Perang menguras kas, moral, dan legitimasi — dan tetangga lain akan membaca gerakmu.',
         'Bunyikan Genderang', function () {
           var r = doAction({ type: 'declareWar', targetId: idVal(id) });
+          if (r && r.ok) playDubbing('war');
+          updateMusic();
+        }); break;
+    case 'press-claim':
+      confirmSheet('Tuntut Klaim Takhta?',
+        'Klaim dinastimu atas ' + (el.getAttribute('data-name') || 'kerajaan itu') +
+        ' akan dituntut dengan senjata. Perang ini bertujuan menuntut klaim takhta: ' +
+        'legitimasi naik karena alasanmu sah, tetapi kas dan pasukan tetap membayarnya.',
+        'Tuntut dengan Senjata', function () {
+          var r = doAction({ type: 'pressClaim', targetId: idVal(id) });
           if (r && r.ok) playDubbing('war');
           updateMusic();
         }); break;
