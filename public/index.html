@@ -1466,7 +1466,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'bandits', name: 'Perampok', icon: '🗡', desc: 'Gerombolan perampok memutus jalan dagang.' },
     { id: 'pirates', name: 'Bajak Laut', icon: '🏴', desc: 'Bajak laut memburu kapal dagang di pesisir.' },
     { id: 'comet', name: 'Komet di Langit Ibu Kota', icon: '☄', desc: 'Bintang berekor melintasi langit; istana dan rakyat membaca pertanda.' },
-    { id: 'counterfeit', name: 'Pemalsuan Mata Uang', icon: '🪙', desc: 'Uang palsu beredar di pasar; harga dan kepercayaan pada kas istana goyah.' }
+    { id: 'counterfeit', name: 'Pemalsuan Mata Uang', icon: '🪙', desc: 'Uang palsu beredar di pasar; harga dan kepercayaan pada kas istana goyah.' },
+    { id: 'livestockPlague', name: 'Wabah Ternak', icon: '🐄', desc: 'Penyakit menyerang kawanan ternak; susu, wol, dan hewan penarik langka.' },
+    { id: 'guildStrike', name: 'Mogok Gilda', icon: '⚒', desc: 'Para pengrajin dan pedagang kota menutup bengkel, menuntut piagam dan pajak yang adil.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2340,7 +2342,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   var CRISIS_SEVERITY = [0, 0.07, 0.165, 0.30];
   var CRISIS_TYPE_MOD = { drought: 1, cropFailure: 1, flood: 0.95, pests: 0.8,
     harshWinter: 0.85, plague: 1.15, fire: 0.9, quake: 1.05, storm: 0.85,
-    bandits: 0.7, pirates: 0.75, scandal: 0.45, counterfeit: 0.6 };
+    bandits: 0.7, pirates: 0.75, scandal: 0.45, counterfeit: 0.6,
+    livestockPlague: 0.85, guildStrike: 0.7 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -2368,6 +2371,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         desc: 'Uang lama ditarik dan dicetak ulang: mahal, tetapi inflasi turun dan pasar percaya lagi.' },
       huntForgers: { label: 'Buru jaringan pemalsu',
         desc: 'Mata-mata dan pengawal pasar memburu pemalsu: lebih murah, uang palsu berhenti beredar.' },
+      cullHerds: { label: 'Musnahkan ternak sakit',
+        desc: 'Kawanan yang terjangkit dimusnahkan dan dikubur: wabah berhenti, tetapi pangan dan kemakmuran terpukul.' },
+      restockHerds: { label: 'Beli ternak pengganti',
+        desc: 'Istana membeli kawanan sehat dari negeri tetangga dan membagikannya ke peternak: mahal, pemulihan cepat.' },
+      guildCharter: { label: 'Berikan piagam gilda',
+        desc: 'Gilda mendapat piagam resmi dan keringanan bea: bengkel buka lagi, faksi Pedagang setia, wibawa takhta sedikit turun.' },
+      breakStrike: { label: 'Bubarkan mogok dengan pengawal',
+        desc: 'Pengawal istana membuka bengkel paksa: lebih murah dan cepat, tetapi keresahan kota dan faksi Pedagang membara.' },
       ignore: { label: 'Abaikan',
         desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
     };
@@ -2835,6 +2846,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           available: (k.spies || 0) >= 1,
           reason: 'Butuh jaringan mata-mata (danai mata-mata dulu).' }),
         ignore];
+    } else if (e.type === 'livestockPlague') {
+      plans = [plan('cullHerds', { relief: 1, ends: true,
+          cost: 25 + labor * 0.5 * sev }),
+        plan('restockHerds', { amount: need, relief: 0.62,
+          cost: 45 + labor * 1.1 * sev }),
+        granary, ignore];
+    } else if (e.type === 'guildStrike') {
+      plans = [plan('guildCharter', { relief: 1, ends: true,
+          cost: 40 + labor * 0.7 * sev }),
+        plan('breakStrike', { relief: 0.8, ends: true,
+          cost: 18 + labor * 0.35 * sev }),
+        subsidy, ignore];
     } else {
       plans = [plan('rebuild', { relief: 0.65, cost: 30 + labor * sev,
           mutate: function (p) {
@@ -3013,6 +3036,51 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       state.events = state.events.filter(function (x) { return x.id !== e.id; });
       msg = 'Mata uang ditarik dan dicetak ulang di ' + names +
         ': inflasi turun, pasar percaya lagi, faksi Pedagang lega.';
+    } else if (pl.id === 'cullHerds') {
+      provs.forEach(function (p) {
+        p.scarcity = clamp(p.scarcity + 8, 0, 92);
+        p.prosperity = clamp(p.prosperity - 5, 5, 100);
+        p.unrest = clamp(p.unrest - 3, 0, 100);
+      });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Ternak sakit di ' + names +
+        ' dimusnahkan dan dikubur jauh dari padang. Wabah berhenti, tetapi susu dan wol langka musim ini.';
+    } else if (pl.id === 'restockHerds') {
+      provs.forEach(function (p) {
+        p.scarcity = Math.max(0, p.scarcity - 9);
+        p.prosperity = clamp(p.prosperity + 4, 5, 100);
+        p.unrest = clamp(p.unrest - 7, 0, 100);
+        p.foodSecurity = clamp((p.foodSecurity || 60) + 9, 0, 100);
+      });
+      k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+      msg = 'Kawanan sehat dibeli dan dibagikan ke peternak ' + names +
+        ' seharga ' + pl.cost + ' emas. Padang kembali ramai dan biaya krisis kini ' +
+        pl.monthlyAfter + ' emas sebulan.';
+    } else if (pl.id === 'guildCharter') {
+      k.legitimacy = clamp(k.legitimacy - 3, 1, 100);
+      k.reputation = clamp((k.reputation || 62) + 4, 0, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 14, 0, 100);
+      });
+      provs.forEach(function (p) {
+        p.prosperity = clamp(p.prosperity + 5, 5, 100);
+        p.unrest = clamp(p.unrest - 9, 0, 100);
+      });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Piagam gilda disegel di ' + names +
+        ': bengkel buka lagi, faksi Pedagang setia, dan kota kembali berdentang.';
+    } else if (pl.id === 'breakStrike') {
+      k.legitimacy = clamp(k.legitimacy - 5, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 13, 0, 100);
+      });
+      provs.forEach(function (p) {
+        p.prosperity = clamp(p.prosperity - 4, 5, 100);
+        p.unrest = clamp(p.unrest + 11, 0, 100);
+      });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Pengawal istana membuka bengkel ' + names +
+        ' dengan paksa. Mogok berakhir, tetapi kota menyimpan dendam.';
     } else if (pl.id === 'huntForgers') {
       k.inflation = clamp((k.inflation || 0) * 0.7, 0, 0.85);
       k.reputation = clamp((k.reputation || 62) + 3, 0, 100);
@@ -3073,6 +3141,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if ((k.inflation || 0) > 0.18 && afford(by.recoin, 60)) choice = 'recoin';
       else if (afford(by.huntForgers, 40)) choice = 'huntForgers';
       else if (afford(by.recoin, 160)) choice = 'recoin';
+    } else if (e.type === 'livestockPlague') {
+      if (afford(by.restockHerds) && ((pers.economy || 0.5) >= 0.55 || kind)) choice = 'restockHerds';
+      else if (afford(by.cullHerds, 40)) choice = 'cullHerds';
+      else if (by.granary.available && by.granary.coverage >= 0.4) choice = 'granary';
+    } else if (e.type === 'guildStrike') {
+      if (cruel && afford(by.breakStrike, 30)) choice = 'breakStrike';
+      else if (afford(by.guildCharter, 60)) choice = 'guildCharter';
+      else if (afford(by.subsidy, 70)) choice = 'subsidy';
     } else if (afford(by.rebuild) && (pers.economy || 0.5) >= 0.45) choice = 'rebuild';
     else if (afford(by.subsidy, 70)) choice = 'subsidy';
     applyCrisisPolicy(state, k, e, choice);
@@ -4325,7 +4401,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   function creditLimit(state, k) {
     var provs = kingdomProvinces(state, k.id).length;
     var income = Math.max(0, monthlyReport(state, k.id).income || 0);
-    return Math.round(1500 + 350 * provs + 12 * income);
+    var limit = 1500 + 350 * provs + 12 * income;
+    /* Kreditur mengingat restrukturisasi: plafon separuh selama lima
+     * tahun sesudahnya, jadi potongan utang tidak bisa langsung
+     * ditukar pinjaman baru sebesar potongannya. */
+    if (k.creditPenaltyUntil != null && absMonth(state) < k.creditPenaltyUntil) {
+      /* Ruang darurat kecil tetap ada di atas utang sisa (anti-buntu
+       * bangkrut), tetapi tidak cukup untuk mengulang lingkarannya. */
+      limit = Math.max(limit * 0.5, Math.min(limit, (k.debt || 0) + 300));
+    }
+    return Math.round(limit);
   }
   function performAction(state, action) {
     if (!state || !action || !action.type) return no('Aksi tidak dikenal.');
@@ -4385,6 +4470,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           'Lunasi sebagian, besarkan negeri, atau naikkan pendapatan dulu.');
         amount = Math.min(amount, limit - Math.round(k.debt));
         k.debt += amount; k.gold += amount; addCreditor(state, k, amount);
+        k.lastBorrowAt = absMonth(state);
         return ok('Meminjam ' + amount + ' emas. Total utang ' + k.debt + ' dari plafon ' + limit +
           ' emas, bunga berjalan tiap bulan.');
       }
@@ -4403,12 +4489,25 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (k.lastRestructureYear != null && state.date.year - k.lastRestructureYear < 3) {
           return no('Kreditur baru mau berunding lagi setelah tiga tahun. Pendapatan tetap mengalir; pajak dan pinjaman kecil masih bisa dipakai.');
         }
+        /* Restrukturisasi adalah jalan keluar bangkrut, bukan diskon
+         * utang segar: kas yang masih cukup untuk melunasi, atau
+         * pinjaman yang baru diambil tahun ini selagi kas positif,
+         * tidak dipotong. Kas negatif sungguhan selalu boleh —
+         * anti-buntu tidak pernah dikunci. */
+        if (k.debt > 0 && k.gold >= k.debt) {
+          return no('Kasmu masih cukup untuk melunasi utang itu sendiri; kreditur tidak mau memotong utang negeri yang mampu membayar. Lunasi sebagian atau pakai kasnya dulu.');
+        }
+        if (k.gold >= 0 && k.lastBorrowAt != null &&
+            absMonth(state) - k.lastBorrowAt < 12) {
+          return no('Utang itu baru diambil tahun ini dan kasmu masih positif; kreditur menolak memotong pinjaman segar. Tunggu setahun, lunasi sebagian, atau buktikan kesulitan nyata.');
+        }
         var before = k.debt;
         k.debt = Math.round(k.debt * 0.35); syncCreditors(k, true);
         k.gold = Math.max(k.gold, 60);
         k.inflation = clamp(k.inflation * 0.5, 0, 0.8);
         k.legitimacy = clamp(k.legitimacy - 14, 1, 100);
         k.prestige -= 30; k.lastRestructureYear = state.date.year;
+        k.creditPenaltyUntil = absMonth(state) + 60;
         k.factions.forEach(function (f) { f.loyalty = clamp(f.loyalty - 6, 0, 100); });
         addHistory(state, 'ekonomi', k.name + ' merestrukturisasi utang dari ' + before + ' menjadi ' + k.debt + ' emas.', k.id, k.dynastyId);
         return ok('Utang dipotong dari ' + before + ' menjadi ' + k.debt + ' emas dan kas diisi kembali. Legitimasi turun, tetapi kerajaan bisa bernapas lagi.');
@@ -4654,17 +4753,29 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         c = ch(state, action.characterId);
         if (!c || !c.alive) return no('Karakter tidak ditemukan atau sudah wafat.');
         if (c.id === pc.id) return no('Tidak bisa melakukan itu pada diri sendiri.');
+        /* Yurisdiksi nyata: penjara hanya untuk orang yang berada di
+         * negerimu atau anggota dinastimu sendiri — penguasa rival di
+         * ibu kotanya tidak bisa ditangkap dari istanamu. Hak waris
+         * hanya urusan dinastimu. */
+        var myKinC = c.dynastyId === state.player.dynastyId;
+        var inMyLand = !!(k && c.locationKingdomId === k.id);
         if (type === 'imprison') {
           if (!k) return no('Hanya penguasa yang bisa memenjarakan.');
+          if (!inMyLand && !myKinC) return no(c.name +
+            ' berada di luar yurisdiksimu; pengawalmu tidak bisa menangkap orang di negeri asing. Perang, klaim, atau diplomasi adalah jalanmu ke sana.');
           c.imprisoned = true; c.imprisonedYear = state.date.year; c.imprisonedMonth = state.date.month;
           k.legitimacy = clamp(k.legitimacy - 4, 1, 100);
           addHistory(state, 'politik', fullName(state, c) + ' dipenjara atas perintah ' + pc.name + '.', k.id, c.dynastyId);
           return ok(c.name + ' dipenjara. Ia dilewati dalam suksesi selama ditawan, dan bebas oleh tebusan atau waktu.');
         }
         if (type === 'release') {
+          if (!inMyLand) return no(c.name +
+            ' ditawan di luar negerimu; hanya tebusan yang bisa membebaskannya dari sini.');
           c.imprisoned = false; c.imprisonedYear = null;
           return ok(c.name + ' dibebaskan dari penjara.');
         }
+        if (!myKinC) return no('Hak waris ' + c.name +
+          ' adalah urusan dinastinya sendiri, bukan dinastimu.');
         if (type === 'disinherit') {
           c.disinherited = true;
           if (k) k.factions[0].loyalty = clamp(k.factions[0].loyalty - 5, 0, 100);
@@ -4677,6 +4788,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       case 'ransom': {
         c = action.characterId ? ch(state, action.characterId) : pc;
         if (!c || !c.imprisoned) return no('Tidak ada tawanan yang perlu ditebus.');
+        if (c.id !== pc.id && c.dynastyId !== state.player.dynastyId) {
+          return no('Tebusan istana hanya untuk dirimu dan kerabat dinastimu; ' +
+            c.name + ' adalah tawanan urusan dinastinya sendiri.');
+        }
         cost = 60;
         if (state.player.personalGold >= cost) state.player.personalGold -= cost;
         else if (k && k.gold >= cost) k.gold -= cost;
@@ -5615,10 +5730,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   var EVENT_MONTHS = { drought: 6, bumper: 3, cropFailure: 4, flood: 3,
     plague: 6, fire: 2, quake: 3, storm: 2, pests: 4, harshWinter: 3,
     mine: 8, migrants: 4, festival: 2, prodigy: 1, scandal: 3,
-    bandits: 5, pirates: 5, comet: 2, counterfeit: 5 };
+    bandits: 5, pirates: 5, comet: 2, counterfeit: 5,
+    livestockPlague: 5, guildStrike: 4 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
-    'counterfeit'];
+    'counterfeit', 'livestockPlague', 'guildStrike'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -5645,6 +5761,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (kind === 'scandal') return ['investigate', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'counterfeit') return ['recoin', 'huntForgers', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'livestockPlague') return ['cullHerds', 'restockHerds', 'granary', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'guildStrike') return ['guildCharter', 'breakStrike', 'subsidy', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'comet') return [
       { id: 'omen', label: 'Upacara pertanda baik', desc: 'Pendeta menafsirkan komet sebagai restu langit: legitimasi dan kesetiaan Pendeta naik, dibayar dari kas.' },
@@ -6009,6 +6129,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (p.capital && ownerK && ownerK.legitimacy < 55) add('comet', 1);
     if (ownerK && (ownerK.inflation || 0) > 0.2) add('counterfeit', 2);
     else if (p.buildings && (p.buildings.market || 0) >= 3) add('counterfeit', 1);
+    /* Wabah ternak lahir di tanah peternakan dan padang; mogok gilda
+     * di kota pasar/bengkel besar, apalagi pajak dan bea menekan. */
+    if (p.resource === 'livestock') add('livestockPlague', 2);
+    else if (p.terrain === 'steppe' || p.terrain === 'plains') add('livestockPlague', 1);
+    if (p.buildings && ((p.buildings.market || 0) >= 2 ||
+        (p.buildings.workshop || 0) >= 2)) {
+      add('guildStrike', 1);
+      if (ownerK && ((ownerK.taxRate || 0) > 0.35 ||
+          (ownerK.customsRate || 0) > 0.25)) add('guildStrike', 1);
+    }
     return out;
   }
   function spawnEvents(state) {
@@ -6036,6 +6166,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'plague') mod *= 1 - 0.09 * s * (k && hasTech(k, 'medicine') ? 0.5 : 1);
       else if (e.type === 'mine' && (commodity === 'iron' || commodity === 'stone')) mod *= 1 + 0.55 * s;
       else if (e.type === 'festival' && commodity === 'goods') mod *= 1 + 0.12 * s;
+      else if (e.type === 'livestockPlague' && (commodity === 'horses' || commodity === 'cloth')) mod *= 1 - 0.16 * s;
+      else if (e.type === 'livestockPlague' && commodity === 'grain') mod *= 1 - 0.07 * s;
+      else if (e.type === 'guildStrike' && (commodity === 'goods' || commodity === 'cloth')) mod *= 1 - 0.15 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
     });
     if (mod < 1 && k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) {
@@ -6139,6 +6272,20 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           }
           p.prosperity = clamp(p.prosperity - 0.8 * s, 5, 100);
           p.unrest = clamp(p.unrest + 1.2 * s, 0, 100);
+        } else if (e.type === 'livestockPlague') {
+          p.scarcity = clamp(p.scarcity + 4.5 * s, 0, 92);
+          p.stocks.grain = Math.max(0, p.stocks.grain * (1 - 0.04 * s));
+          p.prosperity = clamp(p.prosperity - 1.4 * s, 5, 100);
+          p.unrest = clamp(p.unrest + 1.4 * s, 0, 100);
+        } else if (e.type === 'guildStrike') {
+          p.prosperity = clamp(p.prosperity - 1.8 * s, 5, 100);
+          p.unrest = clamp(p.unrest + 2.4 * s, 0, 100);
+          p.stocks.goods = Math.max(0, p.stocks.goods * (1 - 0.08 * s));
+          if (k && k.alive) {
+            k.factions.forEach(function (f) {
+              if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 1.2 * s, 0, 100);
+            });
+          }
         } else if (e.type === 'comet') {
           p.unrest = clamp(p.unrest + 0.8 * s, 0, 100);
           if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.4 * s, 1, 100);
@@ -7878,6 +8025,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var loan = Math.round(Math.max(280, need * 2.4));
       k.debt += loan; k.gold = round1(k.gold + loan);
       addCreditor(state, k, loan);
+      k.lastBorrowAt = absMonth(state);
       msg = 'Kreditur mengucurkan ' + loan + ' emas. Kas bernapas, utang kini ' +
         Math.round(k.debt) + ' emas dan bunga berjalan.';
     } else if (choiceId === 'coronation') {
@@ -11372,7 +11520,34 @@ CivitasI18N.register('en', 'engine', {
   "Uang palsu beredar di pasar; harga dan kepercayaan pada kas istana goyah.": "False coin circulates in the market; prices and trust in the court treasury waver.",
   "Upacara digelar, tetapi Pendeta yang sedang tidak setia menafsirkan komet sebagai peringatan; legitimasi goyah.": "The ceremony is held, but the currently disloyal Priests read the comet as a warning; legitimacy wavers.",
   "Upacara pertanda baik": "Ceremony of the good omen",
-  "Upacara pertanda baik digelar; Pendeta menyatakan komet restu langit dan legitimasi naik.": "The ceremony of the good omen is held; the Priests declare the comet heaven's blessing and legitimacy rises."
+  "Upacara pertanda baik digelar; Pendeta menyatakan komet restu langit dan legitimasi naik.": "The ceremony of the good omen is held; the Priests declare the comet heaven's blessing and legitimacy rises.",
+  " adalah tawanan urusan dinastinya sendiri.": " is a prisoner of their own dynasty's affairs.",
+  " adalah urusan dinastinya sendiri, bukan dinastimu.": " is a matter for their own dynasty, not yours.",
+  " berada di luar yurisdiksimu; pengawalmu tidak bisa menangkap orang di negeri asing. Perang, klaim, atau diplomasi adalah jalanmu ke sana.": " is beyond your jurisdiction; your guards cannot seize people in a foreign realm. War, claims, or diplomacy are your road there.",
+  " dengan paksa. Mogok berakhir, tetapi kota menyimpan dendam.": " by force. The strike ends, but the city keeps its grudge.",
+  " dimusnahkan dan dikubur jauh dari padang. Wabah berhenti, tetapi susu dan wol langka musim ini.": " are destroyed and buried far from the pastures. The plague stops, but milk and wool are scarce this season.",
+  " ditawan di luar negerimu; hanya tebusan yang bisa membebaskannya dari sini.": " is held outside your realm; only ransom can free them from here.",
+  " emas. Padang kembali ramai dan biaya krisis kini ": " gold. The pastures are busy again and the crisis now costs ",
+  ": bengkel buka lagi, faksi Pedagang setia, dan kota kembali berdentang.": ": the workshops reopen, the Merchants faction is loyal, and the city rings with work again.",
+  "Beli ternak pengganti": "Buy replacement livestock",
+  "Berikan piagam gilda": "Grant a guild charter",
+  "Bubarkan mogok dengan pengawal": "Break the strike with guards",
+  "Gilda mendapat piagam resmi dan keringanan bea: bengkel buka lagi, faksi Pedagang setia, wibawa takhta sedikit turun.": "The guilds receive an official charter and customs relief: workshops reopen, the Merchants faction is loyal, and the throne's prestige dips a little.",
+  "Istana membeli kawanan sehat dari negeri tetangga dan membagikannya ke peternak: mahal, pemulihan cepat.": "The court buys healthy herds from neighbouring realms and gives them to herders: expensive, but recovery is swift.",
+  "Kasmu masih cukup untuk melunasi utang itu sendiri; kreditur tidak mau memotong utang negeri yang mampu membayar. Lunasi sebagian atau pakai kasnya dulu.": "Your treasury can still repay that debt itself; creditors will not cut the debt of a realm able to pay. Repay part of it or spend the gold first.",
+  "Kawanan sehat dibeli dan dibagikan ke peternak ": "Healthy herds are bought and given to the herders of ",
+  "Kawanan yang terjangkit dimusnahkan dan dikubur: wabah berhenti, tetapi pangan dan kemakmuran terpukul.": "Infected herds are destroyed and buried: the plague stops, but food and prosperity suffer.",
+  "Mogok Gilda": "Guild Strike",
+  "Musnahkan ternak sakit": "Destroy the sick livestock",
+  "Para pengrajin dan pedagang kota menutup bengkel, menuntut piagam dan pajak yang adil.": "The city's craftsmen and merchants close their workshops, demanding a charter and fair taxes.",
+  "Pengawal istana membuka bengkel ": "Court guards force open the workshops of ",
+  "Pengawal istana membuka bengkel paksa: lebih murah dan cepat, tetapi keresahan kota dan faksi Pedagang membara.": "Court guards force the workshops open: cheaper and faster, but the city's unrest and the Merchants faction smoulder.",
+  "Penyakit menyerang kawanan ternak; susu, wol, dan hewan penarik langka.": "Disease strikes the herds; milk, wool, and draft animals grow scarce.",
+  "Piagam gilda disegel di ": "The guild charter is sealed in ",
+  "Tebusan istana hanya untuk dirimu dan kerabat dinastimu; ": "Court ransom is only for you and your dynasty's kin; ",
+  "Ternak sakit di ": "The sick livestock of ",
+  "Utang itu baru diambil tahun ini dan kasmu masih positif; kreditur menolak memotong pinjaman segar. Tunggu setahun, lunasi sebagian, atau buktikan kesulitan nyata.": "That debt was only taken this year and your treasury is still positive; creditors refuse to cut a fresh loan. Wait a year, repay part of it, or prove real hardship.",
+  "Wabah Ternak": "Livestock Plague"
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -13233,7 +13408,8 @@ CivitasI18N.register('en', 'ui', {
   "Tambah dana darurat": "Add emergency funds",
   "Tanpa biaya, tanpa pembengkakan.": "No cost, and no overrun.",
   "tanpa faktor berat saat ini": "no heavy factors right now",
-  "total bisa hemat s.d. ": "the total may come in as low as "
+  "total bisa hemat s.d. ": "the total may come in as low as ",
+  "Kreditur masih mengingat restrukturisasi: plafon pinjaman separuh sampai lima tahun sesudahnya.": "Creditors still remember the restructuring: the borrowing limit is halved for five years after it."
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -14383,7 +14559,34 @@ CivitasI18N.register('zh', 'engine', {
   "Uang palsu beredar di pasar; harga dan kepercayaan pada kas istana goyah.": "假币在市场流通；物价与对宫廷国库的信任动摇。",
   "Upacara digelar, tetapi Pendeta yang sedang tidak setia menafsirkan komet sebagai peringatan; legitimasi goyah.": "仪式举行，但当前不忠的祭司将彗星解读为警告；合法性动摇。",
   "Upacara pertanda baik": "吉兆仪式",
-  "Upacara pertanda baik digelar; Pendeta menyatakan komet restu langit dan legitimasi naik.": "吉兆仪式举行；祭司宣称彗星是上天祝福，合法性上升。"
+  "Upacara pertanda baik digelar; Pendeta menyatakan komet restu langit dan legitimasi naik.": "吉兆仪式举行；祭司宣称彗星是上天祝福，合法性上升。",
+  " adalah tawanan urusan dinastinya sendiri.": " 是其自身王朝事务中的囚犯。",
+  " adalah urusan dinastinya sendiri, bukan dinastimu.": " 是其自身王朝的事务，不是你的。",
+  " berada di luar yurisdiksimu; pengawalmu tidak bisa menangkap orang di negeri asing. Perang, klaim, atau diplomasi adalah jalanmu ke sana.": " 在你的管辖之外；你的卫兵不能在外国抓人。战争、宣称或外交才是你通往那里的路。",
+  " dengan paksa. Mogok berakhir, tetapi kota menyimpan dendam.": " 强行打开。罢工结束，但城市记下了怨恨。",
+  " dimusnahkan dan dikubur jauh dari padang. Wabah berhenti, tetapi susu dan wol langka musim ini.": " 被销毁并埋在远离牧场之处。疫病停止，但本季牛奶和羊毛稀缺。",
+  " ditawan di luar negerimu; hanya tebusan yang bisa membebaskannya dari sini.": " 被扣押在你的国境之外；只有赎金能从这里将其释放。",
+  " emas. Padang kembali ramai dan biaya krisis kini ": " 金币。牧场恢复热闹，危机每月花费现为 ",
+  ": bengkel buka lagi, faksi Pedagang setia, dan kota kembali berdentang.": "：作坊重新开张，商人派系忠诚，城市再次响起劳作声。",
+  "Beli ternak pengganti": "购买替代牲畜",
+  "Berikan piagam gilda": "授予行会特许状",
+  "Bubarkan mogok dengan pengawal": "用卫兵镇压罢工",
+  "Gilda mendapat piagam resmi dan keringanan bea: bengkel buka lagi, faksi Pedagang setia, wibawa takhta sedikit turun.": "行会获得正式特许状和关税减免：作坊重新开张，商人派系忠诚，王座威望略降。",
+  "Istana membeli kawanan sehat dari negeri tetangga dan membagikannya ke peternak: mahal, pemulihan cepat.": "宫廷从邻国购买健康畜群分给牧民：花费高，但恢复快。",
+  "Kasmu masih cukup untuk melunasi utang itu sendiri; kreditur tidak mau memotong utang negeri yang mampu membayar. Lunasi sebagian atau pakai kasnya dulu.": "你的国库仍足以自行偿还那笔债务；债权人不愿削减有能力偿还的国家的债务。先偿还一部分或先花掉金币。",
+  "Kawanan sehat dibeli dan dibagikan ke peternak ": "健康畜群已购入并分给以下地区的牧民：",
+  "Kawanan yang terjangkit dimusnahkan dan dikubur: wabah berhenti, tetapi pangan dan kemakmuran terpukul.": "受感染的畜群被销毁掩埋：疫病停止，但粮食和繁荣受损。",
+  "Mogok Gilda": "行会罢工",
+  "Musnahkan ternak sakit": "销毁病畜",
+  "Para pengrajin dan pedagang kota menutup bengkel, menuntut piagam dan pajak yang adil.": "城市工匠和商人关闭作坊，要求特许状和公平税收。",
+  "Pengawal istana membuka bengkel ": "宫廷卫兵强行打开以下地区的作坊：",
+  "Pengawal istana membuka bengkel paksa: lebih murah dan cepat, tetapi keresahan kota dan faksi Pedagang membara.": "宫廷卫兵强行打开作坊：更便宜更快，但城市骚动和商人派系的怒火在燃烧。",
+  "Penyakit menyerang kawanan ternak; susu, wol, dan hewan penarik langka.": "疫病袭击畜群；牛奶、羊毛和役畜变得稀缺。",
+  "Piagam gilda disegel di ": "行会特许状已在以下地区盖印：",
+  "Tebusan istana hanya untuk dirimu dan kerabat dinastimu; ": "宫廷赎金只用于你和你的王朝亲族；",
+  "Ternak sakit di ": "以下地区的病畜",
+  "Utang itu baru diambil tahun ini dan kasmu masih positif; kreditur menolak memotong pinjaman segar. Tunggu setahun, lunasi sebagian, atau buktikan kesulitan nyata.": "那笔债务今年才借，国库仍为正数；债权人拒绝削减新贷款。等一年、偿还一部分，或证明确有困难。",
+  "Wabah Ternak": "牲畜疫病"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -16218,7 +16421,8 @@ CivitasI18N.register('zh', 'ui', {
   "Tambah dana darurat": "追加紧急资金",
   "Tanpa biaya, tanpa pembengkakan.": "没有费用，也不会超支。",
   "tanpa faktor berat saat ini": "目前没有沉重因素",
-  "total bisa hemat s.d. ": "总计最低可省至"
+  "total bisa hemat s.d. ": "总计最低可省至",
+  "Kreditur masih mengingat restrukturisasi: plafon pinjaman separuh sampai lima tahun sesudahnya.": "债权人仍记得重组：此后五年借款上限减半。"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -23039,7 +23243,8 @@ function throneSituation(d) {
     faction: 'pemberontakan', crisis: 'krisis', crisisOverrun: 'krisis', economy: 'krisis', economic: 'krisis',
     debt: 'krisis', inflation: 'krisis', fiscal: 'krisis', bankruptcy: 'krisis',
     succession: 'suksesi', heir: 'suksesi', comet: 'suksesi',
-    counterfeit: 'krisis', diplomacy: 'diplomasi',
+    counterfeit: 'krisis', livestockPlague: 'wabah', guildStrike: 'krisis',
+    diplomacy: 'diplomasi',
     alliance: 'diplomasi', tribute: 'diplomasi', embargo: 'diplomasi',
     coalition: 'diplomasi', migrants: 'diplomasi', building: 'pembangunan',
     construction: 'pembangunan'
@@ -25417,12 +25622,14 @@ function charSheet(id) {
     (spouse ? '<h3>Pasangan</h3>' + personLine(spouse) : '') +
     (kids.length ? '<h3>Anak (' + kids.length + ')</h3>' +
       kids.slice(0, 14).map(function (x) { return personLine(x); }).join('') : '') +
-    (c.alive && !isMe && (myKin || k)
+    (c.alive && !isMe && (myKin || (k && String(c.locationKingdomId) === String(k.id)))
       ? '<h3>Perintah</h3><div class="btn-row">' +
         (c.imprisoned
-          ? '<button class="btn primary" data-act="char-engine" data-type="release" data-id="' + esc(c.id) + '">Bebaskan</button>' +
-            '<button class="btn light" data-act="char-engine" data-type="ransom" data-id="' + esc(c.id) + '">Tebus</button>'
-          : (k ? '<button class="btn wine" data-act="char-engine" data-type="imprison" data-id="' + esc(c.id) + '">Penjarakan</button>' : '')) +
+          ? ((k && String(c.locationKingdomId) === String(k.id))
+              ? '<button class="btn primary" data-act="char-engine" data-type="release" data-id="' + esc(c.id) + '">Bebaskan</button>' : '') +
+            (myKin ? '<button class="btn light" data-act="char-engine" data-type="ransom" data-id="' + esc(c.id) + '">Tebus</button>' : '')
+          : ((k && (myKin || String(c.locationKingdomId) === String(k.id)))
+              ? '<button class="btn wine" data-act="char-engine" data-type="imprison" data-id="' + esc(c.id) + '">Penjarakan</button>' : '')) +
         (myKin ? (c.disinherited
           ? '<button class="btn light" data-act="char-engine" data-type="restoreHeir" data-id="' + esc(c.id) + '">Pulihkan Hak Waris</button>'
           : '<button class="btn light" data-act="char-engine" data-type="disinherit" data-id="' + esc(c.id) + '">Cabut Hak Waris</button>') : '') +
@@ -25479,6 +25686,9 @@ function viewEconomy() {
     '<div class="panel"><h2>Kreditur Istana</h2>' +
     '<p class="small">Utang kini <b>' + num(k.debt) + ' emas</b>. Bunga dan inflasi mengikuti utang; ' +
     'bila kas tercekik, restrukturisasi selalu membuka jalan.</p>' +
+    (k.creditPenaltyUntil != null &&
+      (S.date.year * 12 + S.date.month) < k.creditPenaltyUntil
+      ? '<p class="small muted">Kreditur masih mengingat restrukturisasi: plafon pinjaman separuh sampai lima tahun sesudahnya.</p>' : '') +
     '<label class="f" for="loan">Jumlah emas</label>' +
     '<input type="number" id="loan" min="10" step="10" value="200" inputmode="numeric">' +
     '<div class="btn-row"><button class="btn" data-act="borrow">Pinjam</button>' +
