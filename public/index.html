@@ -6223,15 +6223,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var give = Math.min(k.granary || 0, amount);
     if (!provs.length || give <= 0) return 0;
     var totalPop = provs.reduce(function (a, p) { return a + p.population; }, 0) || 1;
+    /* Efek sebanding dengan yang benar-benar dibagikan vs kebutuhan
+     * sebulan (populasi/2000): membagikan 5 pangan ke negeri besar
+     * tidak lagi memberi wibawa penuh seperti membuka lumbung penuh. */
+    var ratio = clamp(give / Math.max(1, totalPop / 2000), 0, 1);
     provs.forEach(function (p) {
       ensureProvinceV2(p);
       p.stocks.grain = round2(p.stocks.grain + give * p.population / totalPop);
-      p.foodSecurity = clamp(p.foodSecurity + 16, 0, 100);
-      p.unrest = clamp(p.unrest - 9, 0, 100);
-      p.scarcity = Math.max(0, p.scarcity - 14);
+      p.foodSecurity = clamp(p.foodSecurity + 16 * ratio, 0, 100);
+      p.unrest = clamp(p.unrest - 9 * ratio, 0, 100);
+      p.scarcity = Math.max(0, p.scarcity - 14 * ratio);
     });
     k.granary = round1(k.granary - give);
-    k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+    k.legitimacy = clamp(k.legitimacy + 4 * ratio, 1, 100);
     return give;
   }
   function payOrCredit(state, k, cost) {
@@ -6673,6 +6677,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
     if (type === 'openGranary') {
       if ((k.granary || 0) < 5) return no('Lumbung hampir kosong. Beli pangan dulu.');
+      /* Pembagian besar bukan keran wibawa: sekali per enam bulan,
+       * rakyat yang baru kenyang tidak makin terkesan diulang-ulang. */
+      if (absMonth(state) - (k.envoyAt.granary || -99999) < 6) {
+        return no('Lumbung baru saja dibuka untuk rakyat; pembagian besar berikutnya menunggu enam bulan.');
+      }
+      k.envoyAt.granary = absMonth(state);
       var need2 = kingdomProvinces(state, k.id).reduce(function (a, p) { return a + p.population / 2000; }, 0);
       var given = Math.round(distributeGranary(state, k, Math.max(60, need2)));
       throneHistory(state, k, 'granary', 'ekonomi',
@@ -6735,11 +6745,27 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       return ok('Kontra-mata-mata bekerja' + (before > state.plots.length ? '; makar terhadapmu digagalkan.' : '; tidak ada makar aktif yang ditemukan.'));
     }
     if (type === 'hireMercenaries') {
+      /* Pasar bayaran terbatas: plafon total menurut ukuran negeri
+       * (400 + 150/provinsi, maks 2.500) — meminjam lalu menyewa
+       * 9.000 orang hari pertama tidak lagi bisa. Harga per kepala
+       * naik mendekati plafon (kompi terakhir paling mahal), dan
+       * kontrak lama tidak ikut diperpanjang oleh sewa kecil baru:
+       * sisa bulan dirata-rata tertimbang jumlah. */
+      var mercCap = Math.min(2500, 400 + kingdomProvinces(state, k.id).length * 150);
+      var mercNow = k.mercenaries.monthsLeft > 0 ? k.mercenaries.count : 0;
       var count = clamp(Math.round(+action.count || 500), 50, 3000);
-      var cost4 = Math.round(count * 0.32 * (1 + k.inflation));
+      if (mercNow >= mercCap) {
+        return no('Pasar tentara bayaran sudah habis untuk negeri sebesar ini (' +
+          mercNow + '/' + mercCap + '). Perluas wilayah atau tunggu kontrak berakhir.');
+      }
+      count = Math.min(count, mercCap - mercNow);
+      var cost4 = Math.round(count * 0.32 * (1 + k.inflation) *
+        (1 + (mercNow + count / 2) / mercCap));
       if (k.gold < cost4) return no(count + ' tentara bayaran butuh ' + cost4 + ' emas di muka, plus gaji bulanan.');
       k.gold = round1(k.gold - cost4);
-      k.mercenaries = { count: (k.mercenaries.monthsLeft > 0 ? k.mercenaries.count : 0) + count, monthsLeft: 12 };
+      k.mercenaries = { count: mercNow + count,
+        monthsLeft: Math.max(1, Math.round(
+          (mercNow * (k.mercenaries.monthsLeft || 0) + count * 12) / (mercNow + count))) };
       if (count >= 500) throneHistory(state, k, 'mercenaries', 'perang',
         k.name + ' menyewa ' + count + ' tentara bayaran untuk 12 bulan.', 12);
       return ok(count + ' tentara bayaran bergabung selama 12 bulan. Kekuatan perang naik nyata, gaji berjalan.');
@@ -6757,7 +6783,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
     if (type === 'sendGift') {
       if (!target || !target.alive || target.id === k.id) return no('Sasaran hadiah tidak valid.');
+      /* Hadiah tahunan, bukan keran reputasi: satu per negeri per
+       * tahun, dendam lama hanya padam oleh hadiah yang sungguhan. */
+      if (absMonth(state) - (k.envoyAt['gift:' + target.id] || -99999) < 12) {
+        return no(target.name + ' sudah menerima hadiah istana tahun ini; hadiah berikutnya menunggu tahun depan.');
+      }
       if (k.gold < 80) return no('Hadiah istana yang pantas butuh 80 emas.');
+      k.envoyAt['gift:' + target.id] = absMonth(state);
       k.gold = round1(k.gold - 80); target.gold = round1(target.gold + 65);
       k.reputation = clamp(k.reputation + 5, 0, 100);
       delete target.casusBelli[k.id];
@@ -6828,6 +6860,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (!target || !target.alive || target.id === k.id) return no('Sasaran pakta tidak valid.');
       if (activeWarBetween(state, k.id, target.id)) return no('Kalian sedang berperang.');
       if ((k.defensivePacts || []).indexOf(target.id) >= 0) return no('Pakta pertahanan dengan ' + target.name + ' sudah ada.');
+      /* Jaringan pakta ada batasnya (maks 4 aktif) dan utusan pakta
+       * berangkat paling sering sekali per tiga bulan — lima belas
+       * pakta dalam sehari tidak lagi membuatmu tak tersentuh. */
+      if ((k.defensivePacts || []).length >= 4) {
+        return no('Jaringan pakta pertahananmu sudah penuh (4). Lepaskan satu dulu sebelum mengikat yang baru.');
+      }
+      if (absMonth(state) - (k.envoyAt.pact || -99999) < 3) {
+        return no('Utusan pakta baru saja berangkat; tunggu tiga bulan sebelum menawarkan pakta berikutnya.');
+      }
+      k.envoyAt.pact = absMonth(state);
       if (!chance(state, 0.55 + target.personality.diplomacy * 0.35 + pc.stats.diplomacy / 80 +
           (k.alliances.indexOf(target.id) >= 0 ? 0.2 : 0))) {
         return no(target.name + ' belum mau terikat pakta pertahanan. Perbaiki hubungan dulu.');
@@ -8702,6 +8744,11 @@ CivitasI18N.register('en', 'engine', {
   " kapal.": " ships.",
   " menenggelamkan ": " sank ",
   ": armada ": ": the fleet of ",
+  " sudah menerima hadiah istana tahun ini; hadiah berikutnya menunggu tahun depan.": " has already received a court gift this year; the next gift must wait until next year.",
+  "). Perluas wilayah atau tunggu kontrak berakhir.": "). Expand your realm or wait for contracts to end.",
+  "Jaringan pakta pertahananmu sudah penuh (4). Lepaskan satu dulu sebelum mengikat yang baru.": "Your defensive-pact network is already full (4). Release one before binding a new pact.",
+  "Lumbung baru saja dibuka untuk rakyat; pembagian besar berikutnya menunggu enam bulan.": "The granary was only just opened for the people; the next great distribution waits six months.",
+  "Pasar tentara bayaran sudah habis untuk negeri sebesar ini (": "The mercenary market is exhausted for a realm of this size (",
   "Pertempuran laut di lepas pantai ": "Naval battle off the coast of ",
   " (250 emas).": " (250 gold).",
   " (Dinasti ": " (Dynasty ",
@@ -9036,6 +9083,7 @@ CivitasI18N.register('en', 'engine', {
   "; tujuan: ": "; aim: ",
   "Abaikan": "Ignore it",
   "Abaikan kabar itu": "Ignore the news",
+  "Utusan pakta baru saja berangkat; tunggu tiga bulan sebelum menawarkan pakta berikutnya.": "A pact envoy has only just departed; wait three months before offering the next pact.",
   "adopsi": "adoption",
   "Adopsi resmi butuh ": "A formal adoption needs ",
   "Akademi dan terobosan teknologi.": "Academies and technological breakthroughs.",
@@ -9709,6 +9757,7 @@ CivitasI18N.registerPatterns('en', [
    dan utang), " di bawah " = " under " (guru dan kerajaan). Tiga
    tabrakan arti yang tidak bisa netral ditangani pola di dasar berkas. */
 CivitasI18N.register('en', 'ui', {
+  "Plafon pasar bayaran": "Mercenary market cap",
   "corinthinteractive@gmail.com": "corinthinteractive@gmail.com",
   "Dukungan": "Support",
   "Pertanyaan, laporan bug, atau masukan? Hubungi kami di ": "Questions, bug reports or feedback? Contact us at ",
@@ -11479,6 +11528,11 @@ CivitasI18N.register('zh', 'engine', {
   " kapal.": "艘船。",
   " menenggelamkan ": "，击沉了",
   ": armada ": "外海，舰队来自",
+  " sudah menerima hadiah istana tahun ini; hadiah berikutnya menunggu tahun depan.": " 今年已经收到过宫廷礼物；下一份礼物要等到明年。",
+  "). Perluas wilayah atau tunggu kontrak berakhir.": "）。扩张领土，或等待契约结束。",
+  "Jaringan pakta pertahananmu sudah penuh (4). Lepaskan satu dulu sebelum mengikat yang baru.": "你的防御条约网络已经满了（4）。先解除一个，再缔结新的。",
+  "Lumbung baru saja dibuka untuk rakyat; pembagian besar berikutnya menunggu enam bulan.": "粮仓刚刚为百姓打开过；下一次大规模发放要等六个月。",
+  "Pasar tentara bayaran sudah habis untuk negeri sebesar ini (": "对这样规模的王国来说，雇佣兵市场已经枯竭（",
   "Pertempuran laut di lepas pantai ": "海战发生在",
   " (250 emas).": "（250黄金）。",
   " (Dinasti ": "（王朝 ",
@@ -11813,6 +11867,7 @@ CivitasI18N.register('zh', 'engine', {
   "; tujuan: ": "；目标：",
   "Abaikan": "置之不理",
   "Abaikan kabar itu": "不理会那消息",
+  "Utusan pakta baru saja berangkat; tunggu tiga bulan sebelum menawarkan pakta berikutnya.": "条约使者刚刚出发；等三个月再提出下一份条约。",
   "adopsi": "过继",
   "Adopsi resmi butuh ": "正式过继需要 ",
   "Akademi dan terobosan teknologi.": "学院与科技突破。",
@@ -12460,6 +12515,7 @@ CivitasI18N.registerPatterns('zh', [
    CivitasI18N.registerPatterns() di dasar berkas ini (lihat src/i18n.js).
    Selesai bila test/i18n-coverage.js hijau. */
 CivitasI18N.register('zh', 'ui', {
+  "Plafon pasar bayaran": "雇佣兵市场上限",
   "corinthinteractive@gmail.com": "corinthinteractive@gmail.com",
   "Dukungan": "支持",
   "Pertanyaan, laporan bug, atau masukan? Hubungi kami di ": "有疑问、漏洞报告或建议？请通过以下邮箱联系我们：",
@@ -21455,10 +21511,12 @@ function kingdomSprintLine(x) {
 }
 function mercenaryHTML(k) {
   var m = objOf(k.mercenaries);
+  var mercCap = Math.min(2500, 400 + provsOf(k.id).length * 150);
   return '<div class="panel" id="mercenary-panel"><h2>Tentara Bayaran</h2>' +
     '<div class="stat-grid"><div class="stat"><div class="v">' + fmt1(m.count) +
     '</div><div class="k">Prajurit sewaan</div></div>' +
-    '<div class="stat"><div class="v">' + fmt1(m.monthsLeft) + '</div><div class="k">Sisa bulan kontrak</div></div></div>' +
+    '<div class="stat"><div class="v">' + fmt1(m.monthsLeft) + '</div><div class="k">Sisa bulan kontrak</div></div>' +
+    '<div class="stat"><div class="v">' + fmt1(mercCap) + '</div><div class="k">Plafon pasar bayaran</div></div></div>' +
     '<p class="small muted">Baja cepat saat perbatasan terbakar — mahal, dan pulang saat kontrak habis.</p>' +
     '<label class="f" for="merc-count">Jumlah yang disewa</label>' +
     '<div class="inline-ctl"><input type="number" id="merc-count" min="1" step="50" value="200" inputmode="numeric">' +
