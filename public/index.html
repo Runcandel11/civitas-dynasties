@@ -8504,6 +8504,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextVassalAudience !== 'number') th.nextVassalAudience = now + 36;
     if (typeof th.nextSpouseAudience !== 'number') th.nextSpouseAudience = now + 24;
     if (typeof th.nextGranaryAudience !== 'number') th.nextGranaryAudience = now + 20;
+    if (typeof th.nextAdmiralAudience !== 'number') th.nextAdmiralAudience = now + 26;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -9381,6 +9382,64 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextGranaryAudience = now + 48;
     return true;
   }
+  /* Audiensi Laksamana Agung: panglima laut istana bernama menghadap
+   * soal pesisir, kapal perang, dan rute laut nyata negeri — termasuk
+   * bajak laut/blokade yang sedang memutusnya. Pilihan berakibat
+   * mesin: patroli anti-bajak laut, perkuat dermaga, konvoi pedagang. */
+  function maybeAdmiralDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextAdmiralAudience ||
+        state.pendingDecisions.some(function (d) { return d.kind === 'admiralAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var coastal = provs.filter(function (p) { return p.coastal; });
+    if (!coastal.length) { th.nextAdmiralAudience = now + 24; return false; }
+    var navy = (k.army && k.army.navy) || 0;
+    var mine = {};
+    provs.forEach(function (p) { mine[p.id] = 1; });
+    var seaRoutes = (state.tradeRoutes || []).filter(function (r) {
+      var a = prov(state, r.fromProvinceId), b = prov(state, r.toProvinceId);
+      return a && b && a.coastal && b.coastal &&
+        a.neighbors.indexOf(b.id) < 0 && (mine[a.id] || mine[b.id]);
+    });
+    var seaCut = seaRoutes.filter(function (r) { return !r.active; }).length;
+    var pirates = (state.events || []).some(function (e) {
+      return e.type === 'pirates' && e.monthsLeft > 0 &&
+        e.provinceIds.some(function (id) { return mine[id]; });
+    });
+    if (!(pirates || seaCut > 0 || navy < coastal.length * 3)) {
+      th.nextAdmiralAudience = now + 12; return false;
+    }
+    var admiral = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.id !== k.rulerId &&
+        c.locationKingdomId === k.id && ageOf(state, c) >= 18;
+    }).sort(function (a, b) {
+      return (b.stats.martial || 0) - (a.stats.martial || 0); })[0];
+    var admiralName = admiral ? admiral.name : 'Laksamana agung istana';
+    var threat = pirates ? 'Bajak laut sedang memburu kapal kita di pesisir'
+      : seaCut > 0 ? 'Ada rute laut kita yang terputus dan pedagang menunggu kabar'
+      : 'Laut kita tenang, tetapi kapal perang kita tipis untuk pesisir seluas itu';
+    var text = 'Baginda, negeri kita punya ' + coastal.length +
+      ' provinsi pesisir, ' + navy + ' kapal perang, dan ' +
+      seaRoutes.length + ' rute laut dagang (' + seaCut +
+      ' sedang terputus). ' + threat +
+      '. Perintahkan patroli memburu bajak laut, perkuat dermaga ' +
+      'pelabuhan utama kita, atau kawal konvoi pedagang — laut yang ' +
+      'tidak dijaga akan dijaga orang lain, dengan harga mereka.';
+    var choices = [
+      { id: 'admiralPatrol', label: 'Patroli buru bajak laut', desc: 'Kas keluar menurut ukuran negeri: satu kapal perang baru diluncurkan, bajak laut di pesisir kita terusir lebih cepat, Pedagang lega.' },
+      { id: 'admiralHarbor', label: 'Perkuat dermaga pelabuhan utama', desc: 'Kas keluar untuk dermaga, gudang, dan menara suar: kemakmuran pelabuhan naik dan volume rute dagangnya membesar.' },
+      { id: 'admiralConvoy', label: 'Kawal konvoi pedagang', desc: 'Kapal perang mengawal rombongan dagang semusim: Pedagang sangat setia, wibawa takhta naik, rute laut lebih ramai.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Laksamana pulang ke dermaga; pesisir dan rute laut dibiarkan apa adanya.' }];
+    var d = addDecision(state, { kind: 'admiralAudience', key: 'admiralAudience',
+      kingdomId: k.id, characterId: admiral ? admiral.id : k.rulerId,
+      icon: '⚓', provinceId: coastal[0].id, choices: choices,
+      title: 'Audiensi Laksamana Agung ' + admiralName,
+      text: '"' + text + '" — ' + admiralName +
+        ', laksamana agung istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextAdmiralAudience = now + 3; return false; }
+    th.nextAdmiralAudience = now + 54;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -9402,6 +9461,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeVassalAudienceDecision(state, k, th)) return;
     if (maybeSpouseDecision(state, k, th)) return;
     if (maybeGranaryDecision(state, k, th)) return;
+    if (maybeAdmiralDecision(state, k, th)) return;
     if (maybeAcademyDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
@@ -10715,6 +10775,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       warPairs[w.defenderId + ':' + w.attackerId] = 1;
     });
     var changed = false;
+    var seaSig = state.provinces.length + ':' +
+      state.provinces.filter(function (z) { return z.coastal; })
+        .map(function (z) { return z.id; }).join(',');
     var routesList = state.tradeRoutes || [];
     for (var rti = 0; rti < routesList.length; rti++) { var r = routesList[rti];
       var a = state.provinces[r.fromProvinceId - 1] || null,
@@ -10726,6 +10789,34 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       for (var nai = 0; nai < a.neighbors.length; nai++) {
         var q = state.provinces[a.neighbors[nai] - 1] || null;
         if (q && cands.indexOf(q) < 0) cands.push(q);
+      }
+      /* Rute laut jangan punah: asal pesisir selalu menimbang tiga
+       * pelabuhan jauh terdekat (bukan tetangga) sebagai kandidat,
+       * supaya jalur laut bisa lahir dan bertahan — bajak laut dan
+       * blokade hanya bermakna bila rute laut sungguhan ada. */
+      if (a.coastal) {
+        /* Geometri dunia tetap: tiga pelabuhan jauh terdekat per
+         * provinsi di-cache per tanda tangan pesisir (tanpa RNG,
+         * hasil identik) supaya optimasi triwulanan tidak menyortir
+         * ulang ratusan kali setahun. */
+        var cache = optimizeTradeRoutes._seaPorts ||
+          (optimizeTradeRoutes._seaPorts = {});
+        var byProv = cache[seaSig] || (cache[seaSig] = {});
+        var portIds = byProv[a.id];
+        if (!portIds) {
+          portIds = state.provinces.filter(function (pq) {
+            return pq.coastal && pq.id !== a.id &&
+              a.neighbors.indexOf(pq.id) < 0;
+          }).sort(function (x, y) {
+            return Math.hypot(a.x - x.x, a.y - x.y) -
+              Math.hypot(a.x - y.x, a.y - y.y);
+          }).slice(0, 3).map(function (pq) { return pq.id; });
+          byProv[a.id] = portIds;
+        }
+        for (var pqi = 0; pqi < portIds.length; pqi++) {
+          var port = state.provinces[portIds[pqi] - 1];
+          if (port && cands.indexOf(port) < 0) cands.push(port);
+        }
       }
       var kept = [];
       for (var cfi = 0; cfi < cands.length; cfi++) {
@@ -10749,10 +10840,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         distOf[cands[dci].id] = Math.hypot(a.x - cands[dci].x, a.y - cands[dci].y);
       }
       var aPrices = a.localPrices;
+      function isSeaTo(b) {
+        return a.coastal && b.coastal && a.neighbors.indexOf(b.id) < 0;
+      }
       function scoreValue(b, id, surplus) {
         var from = aPrices[id], to = b.localPrices[id];
         var margin = from > 0 ? to / from - 1 : 0;
-        return margin * 100 - distOf[b.id] / 28 +
+        /* Kapal menempuh jarak jauh jauh lebih murah daripada karavan
+         * darat: penalti rute laut dist/160 (dulu dist/28 membunuh
+         * semua rute laut pada optimasi pertama), ditambah bonus
+         * pelabuhan tujuan yang ramai. */
+        var sea = isSeaTo(b);
+        return margin * 100 - distOf[b.id] / (sea ? 160 : 28) +
+          (sea ? Math.min(6, ((b.buildings && b.buildings.port) || 0) * 2) : 0) +
           Math.min(10, Math.max(0, surplus - 1) * 2) -
           (b.ownerId !== a.ownerId ? 2 : 0);
       }
@@ -10771,7 +10871,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           }
         }
       }
-      if (best && best.margin > 0.04 && best.value > currentValue + 7 &&
+      /* Rute laut yang sedang berjalan hanya pindah ke darat bila
+       * darat menang telak (>15 poin): jalur laut yang sudah dipetakan
+       * nakhoda tidak ditinggalkan karena selisih tipis sesaat. */
+      var switchGap = (isSeaTo(current) && !isSeaTo(best ? best.b : current)) ? 15 : 7;
+      if (best && best.margin > 0.04 && best.value > currentValue + switchGap &&
           (best.b.id !== r.toProvinceId || best.id !== r.commodity)) {
         r.toProvinceId = best.b.id; r.commodity = best.id;
         r.volume = round1(clamp(2 + a.population / 22000 +
@@ -11697,7 +11801,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (age >= 6) {
         state.pendingDecisions = state.pendingDecisions.filter(function (x) { return x.id !== d.id; });
         var p = prov(state, d.provinceId);
-        var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+        var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
         if (p && !gentle) p.unrest = clamp(p.unrest + 3, 0, 100);
         addHistory(state, 'keputusan', d.kind === 'diplomacy'
           ? 'Utusan soal "' + d.title + '" pulang tanpa jawaban; tidak ada yang berubah.'
@@ -12941,6 +13045,57 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         k.prestige = (k.prestige || 0) + 3;
         msg = 'Audit gudang ' + gName +
           ' menemukan kebocoran takaran kecil; 15 pangan kembali ke lumbung dan wibawa istana naik.';
+      }
+    } else if (choiceId === 'admiralPatrol' || choiceId === 'admiralHarbor' ||
+        choiceId === 'admiralConvoy') {
+      var adCh = ch(state, d.characterId);
+      var adName = adCh ? adCh.name : 'Laksamana agung istana';
+      var provN = kingdomProvinces(state, k.id).length;
+      if (choiceId === 'admiralPatrol') {
+        var patrolCost = clamp(Math.round(80 + provN * 14), 80, 360);
+        payOrCredit(state, k, patrolCost);
+        if (!k.army) k.army = {};
+        k.army.navy = (k.army.navy || 0) + 1;
+        var mineP = {};
+        kingdomProvinces(state, k.id).forEach(function (q) { mineP[q.id] = 1; });
+        (state.events || []).forEach(function (e) {
+          if (e.type === 'pirates' &&
+              e.provinceIds.some(function (id) { return mineP[id]; }))
+            e.monthsLeft = Math.max(0, e.monthsLeft - 2);
+        });
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 3, 0, 100);
+        });
+        k.prestige = (k.prestige || 0) + 2;
+        refreshTradeRoutes(state);
+        msg = 'Patroli ' + adName + ' diluncurkan seharga ' + patrolCost +
+          ' emas: satu kapal perang baru menjaga pesisir dan bajak laut terusir lebih cepat.';
+      } else if (choiceId === 'admiralHarbor') {
+        var harborCost = clamp(Math.round(90 + provN * 16), 90, 420);
+        payOrCredit(state, k, harborCost);
+        if (p) {
+          p.prosperity = clamp(p.prosperity + 4, 5, 100);
+          p.unrest = clamp(p.unrest - 4, 0, 100);
+        }
+        (state.tradeRoutes || []).forEach(function (r) {
+          if (p && (r.fromProvinceId === p.id || r.toProvinceId === p.id))
+            r.volume = round1(clamp(r.volume + 0.5, 1.5, 12));
+        });
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Dermaga ' + (p ? p.name : 'pelabuhan utama') +
+          ' diperkuat atas usul ' + adName + ' seharga ' + harborCost +
+          ' emas; kemakmurannya naik dan rute dagangnya membesar.';
+      } else {
+        var convoyCost = clamp(Math.round(50 + provN * 10), 50, 260);
+        payOrCredit(state, k, convoyCost);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 5, 0, 100);
+        });
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.prestige = (k.prestige || 0) + 3;
+        msg = 'Konvoi pedagang dikawal kapal perang ' + adName +
+          ' seharga ' + convoyCost +
+          ' emas; Pedagang setia dan wibawa takhta di laut naik.';
       }
     } else if (choiceId === 'ignore' && d.kind === 'spouseAudience') {
       var iRuler = ch(state, k.rulerId), iSpouse = ch(state, d.characterId);
@@ -17899,7 +18054,35 @@ CivitasI18N.register('ms', 'engine', {
   "Kepala lumbung istana": "Ketua jelapang istana",
   "Kepala lumbung pulang ke gudangnya; stok dan provinsi rawan dibiarkan apa adanya.": "Ketua jelapang pulang ke gudangnya; stok dan wilayah rawan dibiarkan apa adanya.",
   "provinsi rawan": "wilayah rawan",
-  "Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.": "Sebahagian stok jelapang diagihkan ke wilayah paling rawan makanan: keselamatan makanannya meningkat dan keresahannya menurun."
+  "Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.": "Sebahagian stok jelapang diagihkan ke wilayah paling rawan makanan: keselamatan makanannya meningkat dan keresahannya menurun.",
+  " diluncurkan seharga ": " dilancarkan dengan kos ",
+  " diperkuat atas usul ": " diperkukuh atas usul ",
+  " emas: satu kapal perang baru menjaga pesisir dan bajak laut terusir lebih cepat.": " emas: sebuah kapal perang baharu menjaga pesisir dan lanun dihalau lebih cepat.",
+  " emas; kemakmurannya naik dan rute dagangnya membesar.": " emas; kemakmurannya meningkat dan laluan dagangnya membesar.",
+  " emas; Pedagang setia dan wibawa takhta di laut naik.": " emas; Pedagang setia dan wibawa takhta di laut meningkat.",
+  " kapal perang, dan ": " kapal perang, dan ",
+  " provinsi pesisir, ": " wilayah pesisir, ",
+  " rute laut dagang (": " laluan dagang laut (",
+  " sedang terputus). ": " sedang terputus). ",
+  ", laksamana agung istana, menghadap langsung di singgasana.": ", laksamana agung istana, menghadap terus di singgahsana.",
+  ". Perintahkan patroli memburu bajak laut, perkuat dermaga pelabuhan utama kita, atau kawal konvoi pedagang — laut yang tidak dijaga akan dijaga orang lain, dengan harga mereka.": ". Perintahkan rondaan memburu lanun, perkukuh dermaga pelabuhan utama kita, atau kawal konvoi pedagang — laut yang tidak dijaga akan dijaga orang lain, dengan harga mereka.",
+  "Ada rute laut kita yang terputus dan pedagang menunggu kabar": "Ada laluan laut kita yang terputus dan pedagang menunggu khabar",
+  "Audiensi Laksamana Agung ": "Audiensi Laksamana Agung ",
+  "Baginda, negeri kita punya ": "Tuanku, negeri kita mempunyai ",
+  "Bajak laut sedang memburu kapal kita di pesisir": "Lanun sedang memburu kapal kita di pesisir",
+  "Dermaga ": "Dermaga ",
+  "Kapal perang mengawal rombongan dagang semusim: Pedagang sangat setia, wibawa takhta naik, rute laut lebih ramai.": "Kapal perang mengawal rombongan dagang semusim: Pedagang sangat setia, wibawa takhta meningkat, laluan laut lebih sibuk.",
+  "Kas keluar menurut ukuran negeri: satu kapal perang baru diluncurkan, bajak laut di pesisir kita terusir lebih cepat, Pedagang lega.": "Kos dikeluarkan mengikut saiz negeri: sebuah kapal perang baharu dilancarkan, lanun di pesisir kita dihalau lebih cepat, Pedagang lega.",
+  "Kas keluar untuk dermaga, gudang, dan menara suar: kemakmuran pelabuhan naik dan volume rute dagangnya membesar.": "Kos dikeluarkan untuk dermaga, gudang, dan menara api: kemakmuran pelabuhan meningkat dan isi padu laluan dagangnya membesar.",
+  "Kawal konvoi pedagang": "Kawal konvoi pedagang",
+  "Konvoi pedagang dikawal kapal perang ": "Konvoi pedagang dikawal kapal perang ",
+  "Laksamana agung istana": "Laksamana agung istana",
+  "Laksamana pulang ke dermaga; pesisir dan rute laut dibiarkan apa adanya.": "Laksamana pulang ke dermaga; pesisir dan laluan laut dibiarkan seperti sedia ada.",
+  "Laut kita tenang, tetapi kapal perang kita tipis untuk pesisir seluas itu": "Laut kita tenang, tetapi kapal perang kita nipis untuk pesisir seluas itu",
+  "Patroli ": "Rondaan ",
+  "Patroli buru bajak laut": "Rondaan buru lanun",
+  "pelabuhan utama": "pelabuhan utama",
+  "Perkuat dermaga pelabuhan utama": "Perkukuh dermaga pelabuhan utama"
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -19933,7 +20116,15 @@ CivitasI18N.register('ms', 'ui', {
   "jumlah tentara bayaran": "jumlah tentera upahan",
   "pangan yang dibeli": "makanan yang dibeli",
   "Sangat dingin": "Sangat dingin",
-  "Sangat hangat": "Sangat mesra"
+  "Sangat hangat": "Sangat mesra",
+  " ulang tahun lain dalam enam bulan ini.": " hari jadi lain dalam enam bulan ini.",
+  " · dewasa tahun ini": " · dewasa tahun ini",
+  " · genap ": " · genap ",
+  "bulan ini": "bulan ini",
+  "dalam ": "dalam ",
+  "Kalender Keluarga Istana": "Kalendar Keluarga Istana",
+  "Tidak ada ulang tahun kerabat dalam enam bulan ke depan.": "Tiada hari jadi kerabat dalam enam bulan akan datang.",
+  "Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.": "Hari jadi kerabat dinasti dalam enam bulan akan datang, yang terdekat di atas. Ketuk nama untuk membuka lembarannya."
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -22051,7 +22242,35 @@ CivitasI18N.register('en', 'engine', {
   "Kepala lumbung istana": "Keeper of the palace granary",
   "Kepala lumbung pulang ke gudangnya; stok dan provinsi rawan dibiarkan apa adanya.": "The granary keeper returns to the storehouse; stocks and the vulnerable province are left as they are.",
   "provinsi rawan": "the vulnerable province",
-  "Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.": "Part of the granary stock is distributed to the most food-vulnerable province: its food security rises and its unrest falls."
+  "Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.": "Part of the granary stock is distributed to the most food-vulnerable province: its food security rises and its unrest falls.",
+  " diluncurkan seharga ": " was launched for ",
+  " diperkuat atas usul ": " was strengthened on the advice of ",
+  " emas: satu kapal perang baru menjaga pesisir dan bajak laut terusir lebih cepat.": " gold: a new warship guards the coast and pirates are driven off sooner.",
+  " emas; kemakmurannya naik dan rute dagangnya membesar.": " gold; its prosperity rose and its trade routes grew.",
+  " emas; Pedagang setia dan wibawa takhta di laut naik.": " gold; the Merchants are loyal and the throne's authority at sea rose.",
+  " kapal perang, dan ": " warships, and ",
+  " provinsi pesisir, ": " coastal provinces, ",
+  " rute laut dagang (": " sea trade routes (",
+  " sedang terputus). ": " currently cut). ",
+  ", laksamana agung istana, menghadap langsung di singgasana.": ", grand admiral of the palace, stands before the throne in person.",
+  ". Perintahkan patroli memburu bajak laut, perkuat dermaga pelabuhan utama kita, atau kawal konvoi pedagang — laut yang tidak dijaga akan dijaga orang lain, dengan harga mereka.": ". Order patrols to hunt the pirates, strengthen the wharves of our main harbour, or escort the merchant convoys — a sea left unguarded will be guarded by others, at their price.",
+  "Ada rute laut kita yang terputus dan pedagang menunggu kabar": "Some of our sea routes are cut and the merchants await word",
+  "Audiensi Laksamana Agung ": "Audience with Grand Admiral ",
+  "Baginda, negeri kita punya ": "Your Majesty, our realm has ",
+  "Bajak laut sedang memburu kapal kita di pesisir": "Pirates are hunting our ships along the coast",
+  "Dermaga ": "The wharves of ",
+  "Kapal perang mengawal rombongan dagang semusim: Pedagang sangat setia, wibawa takhta naik, rute laut lebih ramai.": "Warships escort the merchant fleets for a season: the Merchants are deeply loyal, the throne's authority rises, and the sea routes grow busier.",
+  "Kas keluar menurut ukuran negeri: satu kapal perang baru diluncurkan, bajak laut di pesisir kita terusir lebih cepat, Pedagang lega.": "Gold is spent according to the realm's size: a new warship is launched, pirates on our coast are driven off sooner, and the Merchants breathe easier.",
+  "Kas keluar untuk dermaga, gudang, dan menara suar: kemakmuran pelabuhan naik dan volume rute dagangnya membesar.": "Gold is spent on wharves, warehouses, and a lighthouse: the harbour's prosperity rises and its trade route volume grows.",
+  "Kawal konvoi pedagang": "Escort the merchant convoys",
+  "Konvoi pedagang dikawal kapal perang ": "The merchant convoys were escorted by the warships of ",
+  "Laksamana agung istana": "Grand admiral of the palace",
+  "Laksamana pulang ke dermaga; pesisir dan rute laut dibiarkan apa adanya.": "The admiral returns to the wharves; the coast and sea routes are left as they are.",
+  "Laut kita tenang, tetapi kapal perang kita tipis untuk pesisir seluas itu": "Our sea is calm, but our warships are thin for so wide a coast",
+  "Patroli ": "The patrol of ",
+  "Patroli buru bajak laut": "Patrol and hunt the pirates",
+  "pelabuhan utama": "the main harbour",
+  "Perkuat dermaga pelabuhan utama": "Strengthen the main harbour wharves"
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -24149,7 +24368,15 @@ CivitasI18N.register('en', 'ui', {
   "jumlah tentara bayaran": "number of mercenaries",
   "pangan yang dibeli": "food to buy",
   "Sangat dingin": "Very cold",
-  "Sangat hangat": "Very warm"
+  "Sangat hangat": "Very warm",
+  " ulang tahun lain dalam enam bulan ini.": " other birthdays in these six months.",
+  " · dewasa tahun ini": " · comes of age this year",
+  " · genap ": " · turns ",
+  "bulan ini": "this month",
+  "dalam ": "in ",
+  "Kalender Keluarga Istana": "Palace Family Calendar",
+  "Tidak ada ulang tahun kerabat dalam enam bulan ke depan.": "No kin birthdays in the next six months.",
+  "Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.": "Dynasty kin birthdays in the next six months, the nearest first. Tap a name to open their sheet."
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -26325,7 +26552,35 @@ CivitasI18N.register('zh', 'engine', {
   "Kepala lumbung istana": "王宫粮仓总管",
   "Kepala lumbung pulang ke gudangnya; stok dan provinsi rawan dibiarkan apa adanya.": "粮仓总管回到粮仓；库存与脆弱省份维持原样。",
   "provinsi rawan": "脆弱省份",
-  "Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.": "将部分粮仓库存分发给粮食最脆弱的省份：其粮食安全上升，动荡下降。"
+  "Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.": "将部分粮仓库存分发给粮食最脆弱的省份：其粮食安全上升，动荡下降。",
+  " diluncurkan seharga ": "以",
+  " diperkuat atas usul ": "经",
+  " emas: satu kapal perang baru menjaga pesisir dan bajak laut terusir lebih cepat.": "金币下水：一艘新战船守卫海岸，海盗将被更快驱逐。",
+  " emas; kemakmurannya naik dan rute dagangnya membesar.": "金币；其繁荣上升，贸易路线扩大。",
+  " emas; Pedagang setia dan wibawa takhta di laut naik.": "金币；商人忠诚，王座在海上的威望上升。",
+  " kapal perang, dan ": "艘战船，以及",
+  " provinsi pesisir, ": "个沿海省份，",
+  " rute laut dagang (": "条海上贸易路线（其中",
+  " sedang terputus). ": "条正被切断）。",
+  ", laksamana agung istana, menghadap langsung di singgasana.": "，宫廷大元帅，亲自来到御座前觐见。",
+  ". Perintahkan patroli memburu bajak laut, perkuat dermaga pelabuhan utama kita, atau kawal konvoi pedagang — laut yang tidak dijaga akan dijaga orang lain, dengan harga mereka.": "。请下令巡逻剿灭海盗、加固我们主要港口的码头，或护送商队——无人守卫的海洋终将被他人守卫，而代价由他们开。",
+  "Ada rute laut kita yang terputus dan pedagang menunggu kabar": "我们的一些海上路线已被切断，商人们正等待消息",
+  "Audiensi Laksamana Agung ": "海军大元帅觐见：",
+  "Baginda, negeri kita punya ": "陛下，我们的王国有",
+  "Bajak laut sedang memburu kapal kita di pesisir": "海盗正在沿岸猎杀我们的船只",
+  "Dermaga ": "码头",
+  "Kapal perang mengawal rombongan dagang semusim: Pedagang sangat setia, wibawa takhta naik, rute laut lebih ramai.": "战船护送商队一季：商人十分忠诚，王座威望上升，海上路线更加繁忙。",
+  "Kas keluar menurut ukuran negeri: satu kapal perang baru diluncurkan, bajak laut di pesisir kita terusir lebih cepat, Pedagang lega.": "按王国规模支出金币：一艘新战船下水，海岸的海盗被更快驱逐，商人松了一口气。",
+  "Kas keluar untuk dermaga, gudang, dan menara suar: kemakmuran pelabuhan naik dan volume rute dagangnya membesar.": "金币用于码头、仓库与灯塔：港口繁荣上升，贸易路线运量扩大。",
+  "Kawal konvoi pedagang": "护送商队",
+  "Konvoi pedagang dikawal kapal perang ": "商队由战船护送，统帅为",
+  "Laksamana agung istana": "宫廷海军大元帅",
+  "Laksamana pulang ke dermaga; pesisir dan rute laut dibiarkan apa adanya.": "元帅返回码头；海岸与海上路线维持原样。",
+  "Laut kita tenang, tetapi kapal perang kita tipis untuk pesisir seluas itu": "我们的海面平静，但战船对于如此辽阔的海岸而言太少",
+  "Patroli ": "巡逻队",
+  "Patroli buru bajak laut": "巡逻剿灭海盗",
+  "pelabuhan utama": "主要港口",
+  "Perkuat dermaga pelabuhan utama": "加固主要港口码头"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -28397,7 +28652,15 @@ CivitasI18N.register('zh', 'ui', {
   "jumlah tentara bayaran": "雇佣兵数量栏",
   "pangan yang dibeli": "购买粮食栏",
   "Sangat dingin": "非常冷淡",
-  "Sangat hangat": "非常亲近"
+  "Sangat hangat": "非常亲近",
+  " ulang tahun lain dalam enam bulan ini.": "个生日在这六个月内。",
+  " · dewasa tahun ini": " · 今年成年",
+  " · genap ": " · 满",
+  "bulan ini": "本月",
+  "dalam ": "还有",
+  "Kalender Keluarga Istana": "宫廷家族日历",
+  "Tidak ada ulang tahun kerabat dalam enam bulan ke depan.": "未来六个月内没有亲属生日。",
+  "Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.": "未来六个月内王朝亲属的生日，最近的在最上方。点按名字打开其档案。"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -35385,7 +35648,7 @@ function decisionMonthsLeft(d) {
 }
 function decisionExpiryHTML(d) {
   var left = decisionMonthsLeft(d);
-  var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+  var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
   return '<p class="small decision-expiry"><span class="chip' +
     (left <= 1 ? ' red' : '') + '">' +
     'Sisa ' + left + ' bulan</span> ' +
@@ -37684,6 +37947,36 @@ function relationBookHTML(k) {
     : '<div class="empty">Belum ada hubungan tercatat. Jamuan, hadiah, dan audiensi akan mengisi buku ini.</div>') +
     '</div>';
 }
+/* Kalender Keluarga Istana: ulang tahun kerabat dinasti yang hidup
+ * dalam enam bulan ke depan dari birthMonth nyata, yang terdekat di
+ * atas; yang genap dewasa (16) ditandai. Ketuk nama ke lembarnya. */
+function familyCalendarHTML() {
+  var mem = members(S.player.dynastyId).filter(function (c) { return c.alive; });
+  var nowM = S.date.month;
+  var rows = mem.map(function (c) {
+    var bm = clamp(c.birthMonth || 1, 1, 12);
+    var inM = (bm - nowM + 12) % 12;
+    var turning = S.date.year - c.birthYear + (inM === 0 || bm < nowM ? 1 : 0);
+    if (bm === nowM) turning = S.date.year - c.birthYear;
+    return { c: c, bm: bm, inM: inM, turning: turning };
+  }).filter(function (r) { return r.inM <= 6; })
+    .sort(function (a, b) { return a.inM - b.inM || b.turning - a.turning; });
+  return '<div class="panel" id="family-calendar"><h2>Kalender Keluarga Istana</h2>' +
+    '<p class="small muted">Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.</p>' +
+    (rows.length ? rows.slice(0, 8).map(function (r) {
+      return '<div class="row-item clickable" tabindex="0" role="button" data-act="char" data-id="' +
+        esc(r.c.id) + '"><div class="grow"><b>' + esc(r.c.name) + '</b>' +
+        '<div class="small muted">' + esc(MONTHS[r.bm - 1]) + ' · genap ' +
+        num(r.turning) + ' tahun' +
+        (r.turning === 16 ? ' · dewasa tahun ini' : '') + '</div></div>' +
+        '<span class="chip">' + (r.inM === 0 ? 'bulan ini' :
+          'dalam ' + num(r.inM) + ' bln') + '</span></div>';
+    }).join('') +
+    (rows.length > 8 ? '<p class="small muted">Dan ' + num(rows.length - 8) +
+      ' ulang tahun lain dalam enam bulan ini.</p>' : '')
+    : '<div class="empty">Tidak ada ulang tahun kerabat dalam enam bulan ke depan.</div>') +
+    '</div>';
+}
 function viewOverview() {
   var k = myKingdom(), d = myDynasty(), st = statsOf(S), c = me();
   var heir = k ? safe(function () { return E.heirOf(S, k); }, null) : null;
@@ -37720,7 +38013,7 @@ function viewOverview() {
     '<button class="btn primary" data-act="tab" data-v="map">' + icon('map') + 'Peta Dunia</button>' +
     '<button class="btn light" data-act="tab" data-v="dynasty">Dinasti</button>' +
     '<button class="btn light" data-act="submit-score">Antrekan Skor</button></div></div>' +
-    titahBoardHTML(k) + deadlineBookHTML(k) + relationBookHTML(k) + annualHTML() + eventsHTML() +
+    titahBoardHTML(k) + deadlineBookHTML(k) + relationBookHTML(k) + familyCalendarHTML() + annualHTML() + eventsHTML() +
     '<div class="panel"><h2>Kabar dari Seluruh Dunia</h2>' + newsHTML(9, false) +
     '<div class="btn-row"><button class="btn light" data-act="tab" data-v="history">Buku Sejarah Lengkap</button></div></div>' +
   '</div><div class="stack">' +
