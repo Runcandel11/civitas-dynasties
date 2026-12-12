@@ -1824,6 +1824,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * istana, bukan label acak yang langsung menggelisahkan semua orang. */
     if (capital.faithShares) { k.faith = dominantShare(capital.faithShares).name || k.faith; }
     if (capital.cultureShares) { k.culture = dominantShare(capital.cultureShares).name || k.culture; }
+    /* Negeri yang lahir tanpa pesisir lahir tanpa angkatan laut. */
+    if (!provinces.some(function (p) { return p.coastal; }) && k.army)
+      k.army.navy = 0;
     provinces.forEach(function (x) { ensureProvinceIdentity(state, x); syncProvinceIdentity(state, x); });
     updateKingdomUnity(state, k);
     ruler.locationKingdomId = k.id;
@@ -5068,10 +5071,35 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       k.inflation = clamp(k.inflation + (debtPressure - k.inflation) * 0.05, 0, 0.8);
       var gov = govOf(k), laws = lawEffects(k);
       var academy = provs.reduce(function (s, p) { return s + (p.buildings.academy || 0); }, 0);
-      k.legitimacy = clamp(k.legitimacy + (60 - k.legitimacy) * 0.030 + gov.legitimacyMod +
-        laws.legitimacy + Math.min(0.12, academy * 0.03) +
-        Math.min(0.10, (k.monumentLevel || 0) * 0.02) -
-        (k.debt > 1500 ? 0.25 : 0) - k.warExhaustion * 0.004, 0, 100);
+      /* Legitimasi menuju TARGET keadaan, bukan tarikan ke 60 yang
+       * membuat ambang krisis (<35/<38/<40) mati: pemerintahan dan
+       * hukum, kesetiaan faksi rata-rata, keresahan, utang, dan
+       * kelelahan perang menentukan ke mana wibawa takhta meluruh.
+       * Negeri absolutist berutang berperang sungguh bisa jatuh ke
+       * 20-an dalam beberapa tahun; negeri teladan bisa ke 80-an. */
+      var facAvg = k.factions && k.factions.length
+        ? k.factions.reduce(function (s, f) { return s + f.loyalty; }, 0) /
+          k.factions.length : 58;
+      var unrestAvg = provs.length
+        ? provs.reduce(function (s, p) { return s + p.unrest; }, 0) /
+          provs.length : 20;
+      var legTarget = clamp(62 + gov.legitimacyMod * 22 +
+        laws.legitimacy * 18 + (facAvg - 58) * 0.28 -
+        Math.max(0, unrestAvg - 22) * 0.22 -
+        clamp((k.debt || 0) / 300, 0, 10) -
+        (k.warExhaustion || 0) * 0.10 +
+        Math.min(4, academy * 0.8) +
+        Math.min(3, (k.monumentLevel || 0) * 0.6) +
+        (k.regency ? -4 : 0), 18, 88);
+      k.legitimacy = clamp(k.legitimacy +
+        (legTarget - k.legitimacy) * 0.022, 0, 100);
+      /* Armada tanpa pesisir meluruh: kapal yang tidak bisa berlabuh
+       * dijual/dibongkar bertahap, bukan dipelihara selamanya. */
+      if (k.army && (k.army.navy || 0) > 0 &&
+          !provs.some(function (p) { return p.coastal; })) {
+        k.army.navy = Math.max(0, k.army.navy -
+          Math.max(1, Math.ceil(k.army.navy * 0.25)));
+      }
       /* Kelelahan perang hanya reda saat damai; saat berperang ia
        * menumpuk di tickWars, jadi ambang damai paksa 75 sungguh
        * tercapai pada perang panjang yang berdarah. */
@@ -5422,6 +5450,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         var mine = (by.army.navy || 0) * (hasTech(by, 'navigation') ? 1.3 : 1);
         var theirs = (target.army.navy || 0) * (hasTech(target, 'navigation') ? 1.3 : 1);
         if (mine < 6 || mine <= theirs * 1.18 + 2) return;
+        if (!kingdomProvinces(state, by.id).some(function (p) {
+          return p.coastal; })) return;
         var ports = kingdomProvinces(state, target.id).filter(function (p) { return p.coastal; });
         if (!ports.length) return;
         state.blockades.push({ warId: w.id, byKingdomId: by.id, targetKingdomId: target.id,
@@ -6610,6 +6640,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           k.army[u.id] -= count;
           return ok(count + ' ' + u.name + ' dibubarkan; biaya perawatan turun.');
         }
+        if (u.id === 'navy' && !kingdomProvinces(state, k.id).some(
+            function (x) { return x.coastal; }))
+          return no('Negerimu tidak punya provinsi pesisir; kapal perang tidak bisa diluncurkan dari daratan.');
         cost = Math.round(u.cost * count * (1 + k.inflation));
         var manpower = kingdomProvinces(state, k.id).reduce(function (s, x) { return s + x.population; }, 0) / 25;
         var total = UNITS.reduce(function (s, x) { return s + (k.army[x.id] || 0); }, 0);
@@ -8505,6 +8538,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextSpouseAudience !== 'number') th.nextSpouseAudience = now + 24;
     if (typeof th.nextGranaryAudience !== 'number') th.nextGranaryAudience = now + 20;
     if (typeof th.nextAdmiralAudience !== 'number') th.nextAdmiralAudience = now + 26;
+    if (typeof th.nextRegentAudience !== 'number') th.nextRegentAudience = now + 8;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -9440,6 +9474,46 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextAdmiralAudience = now + 54;
     return true;
   }
+  /* Audiensi Wali Takhta: hanya saat penguasa anak dan regensi aktif.
+   * Wali bernama menghadap soal umur penguasa, lama regensi, dan
+   * kesetiaan faksi nyata; pilihan meneguhkan wali, membatasi
+   * wewenangnya, atau mempercepat kedewasaan penguasa. */
+  function maybeRegentDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextRegentAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'regentAudience'; })) return false;
+    updateRegency(state, k, true);
+    var ruler = ch(state, k.rulerId);
+    if (!k.regency || !ruler || ageOf(state, ruler) >= 16) {
+      th.nextRegentAudience = now + 12; return false;
+    }
+    var regent = ch(state, k.regency.regentId);
+    if (!regent || !regent.alive) { th.nextRegentAudience = now + 6; return false; }
+    var years = Math.max(0, state.date.year - (k.regency.sinceYear || state.date.year));
+    var fac = (k.factions || []).map(function (f) {
+      return f.name + ' ' + Math.round(f.loyalty); }).join(', ');
+    var text = 'Baginda masih berusia ' + ageOf(state, ruler) +
+      ' tahun dan regensi saya sudah berjalan ' + years +
+      ' tahun. Kesetiaan faksi istana kini: ' + fac +
+      '. Teguhkan wewenang saya supaya pemerintahan tidak goyah, ' +
+      'batasi tangan saya supaya para bangsawan tidak curiga, atau ' +
+      'percepat pendidikan Baginda supaya takhta segera dipegang sendiri.';
+    var choices = [
+      { id: 'regentAffirm', label: 'Teguhkan wewenang wali', desc: 'Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.' },
+      { id: 'regentLimit', label: 'Batasi wewenang wali', desc: 'Bangsawan lega dan wali diingatkan tempatnya, tetapi wibawa takhta sedikit goyah.' },
+      { id: 'regentHasten', label: 'Percepat kedewasaan penguasa', desc: 'Pendidikan kilat untuk penguasa anak: kemampuannya naik, stresnya ikut naik.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Wali pulang ke mejanya; regensi berjalan apa adanya.' }];
+    var d = addDecision(state, { kind: 'regentAudience', key: 'regentAudience',
+      kingdomId: k.id, characterId: regent.id, icon: '👑',
+      choices: choices,
+      title: 'Audiensi Wali Takhta ' + regent.name,
+      text: '"' + text + '" — ' + regent.name +
+        ', wali takhta, menghadap langsung di singgasana.' });
+    if (!d) { th.nextRegentAudience = now + 3; return false; }
+    th.nextRegentAudience = now + 42;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -9461,6 +9535,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeVassalAudienceDecision(state, k, th)) return;
     if (maybeSpouseDecision(state, k, th)) return;
     if (maybeGranaryDecision(state, k, th)) return;
+    if (maybeRegentDecision(state, k, th)) return;
     if (maybeAdmiralDecision(state, k, th)) return;
     if (maybeAcademyDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
@@ -11801,7 +11876,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (age >= 6) {
         state.pendingDecisions = state.pendingDecisions.filter(function (x) { return x.id !== d.id; });
         var p = prov(state, d.provinceId);
-        var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+        var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'regentAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
         if (p && !gentle) p.unrest = clamp(p.unrest + 3, 0, 100);
         addHistory(state, 'keputusan', d.kind === 'diplomacy'
           ? 'Utusan soal "' + d.title + '" pulang tanpa jawaban; tidak ada yang berubah.'
@@ -13096,6 +13171,43 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         msg = 'Konvoi pedagang dikawal kapal perang ' + adName +
           ' seharga ' + convoyCost +
           ' emas; Pedagang setia dan wibawa takhta di laut naik.';
+      }
+    } else if (choiceId === 'regentAffirm' || choiceId === 'regentLimit' ||
+        choiceId === 'regentHasten') {
+      var rgCh = ch(state, d.characterId);
+      var rgName = rgCh ? rgCh.name : 'Wali takhta';
+      var rgRuler = ch(state, k.rulerId);
+      if (choiceId === 'regentAffirm') {
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 3, 0, 100);
+        });
+        if (rgRuler && rgCh) {
+          if (!rgRuler.relations) rgRuler.relations = {};
+          rgRuler.relations[rgCh.id] =
+            clamp((rgRuler.relations[rgCh.id] || 0) + 10, -100, 100);
+        }
+        msg = 'Wewenang ' + rgName + ' diteguhkan di hadapan istana; pemerintahan regensi terasa mantap dan wibawa takhta naik.';
+      } else if (choiceId === 'regentLimit') {
+        k.legitimacy = clamp(k.legitimacy - 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 6, 0, 100);
+        });
+        if (rgRuler && rgCh) {
+          if (!rgRuler.relations) rgRuler.relations = {};
+          rgRuler.relations[rgCh.id] =
+            clamp((rgRuler.relations[rgCh.id] || 0) - 8, -100, 100);
+        }
+        msg = 'Wewenang ' + rgName + ' dibatasi piagam istana; para bangsawan lega, wali menunduk dengan wajah kaku.';
+      } else {
+        if (rgRuler) {
+          ensureCharacterDepth(rgRuler);
+          rgRuler.stats.stewardship = clamp((rgRuler.stats.stewardship || 5) + 1, 1, 30);
+          rgRuler.stats.diplomacy = clamp((rgRuler.stats.diplomacy || 5) + 1, 1, 30);
+          rgRuler.stress = clamp((rgRuler.stress || 0) + 12, 0, 100);
+        }
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Pendidikan kilat dimulai atas usul ' + rgName + ': penguasa anak belajar lebih cepat, tetapi hari-harinya jauh lebih berat.';
       }
     } else if (choiceId === 'ignore' && d.kind === 'spouseAudience') {
       var iRuler = ch(state, k.rulerId), iSpouse = ch(state, d.characterId);
@@ -18082,7 +18194,26 @@ CivitasI18N.register('ms', 'engine', {
   "Patroli ": "Rondaan ",
   "Patroli buru bajak laut": "Rondaan buru lanun",
   "pelabuhan utama": "pelabuhan utama",
-  "Perkuat dermaga pelabuhan utama": "Perkukuh dermaga pelabuhan utama"
+  "Perkuat dermaga pelabuhan utama": "Perkukuh dermaga pelabuhan utama",
+  " dibatasi piagam istana; para bangsawan lega, wali menunduk dengan wajah kaku.": " dihadkan piagam istana; para bangsawan lega, wali menunduk dengan wajah kaku.",
+  " diteguhkan di hadapan istana; pemerintahan regensi terasa mantap dan wibawa takhta naik.": " diteguhkan di hadapan istana; pemerintahan regensi terasa mantap dan wibawa takhta meningkat.",
+  " tahun dan regensi saya sudah berjalan ": " tahun dan regensi saya sudah berjalan ",
+  " tahun. Kesetiaan faksi istana kini: ": " tahun. Kesetiaan puak istana kini: ",
+  ", wali takhta, menghadap langsung di singgasana.": ", wali takhta, menghadap terus di singgahsana.",
+  ". Teguhkan wewenang saya supaya pemerintahan tidak goyah, batasi tangan saya supaya para bangsawan tidak curiga, atau percepat pendidikan Baginda supaya takhta segera dipegang sendiri.": ". Teguhkan wewenang saya supaya pemerintahan tidak goyah, hadkan tangan saya supaya para bangsawan tidak curiga, atau percepatkan pendidikan Tuanku supaya takhta segera dipegang sendiri.",
+  ": penguasa anak belajar lebih cepat, tetapi hari-harinya jauh lebih berat.": ": penguasa anak belajar lebih cepat, tetapi hari-harinya jauh lebih berat.",
+  "Audiensi Wali Takhta ": "Audiensi Wali Takhta ",
+  "Baginda masih berusia ": "Tuanku masih berusia ",
+  "Bangsawan lega dan wali diingatkan tempatnya, tetapi wibawa takhta sedikit goyah.": "Bangsawan lega dan wali diingatkan tempatnya, tetapi wibawa takhta sedikit goyah.",
+  "Batasi wewenang wali": "Hadkan wewenang wali",
+  "Negerimu tidak punya provinsi pesisir; kapal perang tidak bisa diluncurkan dari daratan.": "Negeri anda tidak mempunyai wilayah pesisir; kapal perang tidak boleh dilancarkan dari daratan.",
+  "Pendidikan kilat dimulai atas usul ": "Pendidikan kilat dimulakan atas usul ",
+  "Pendidikan kilat untuk penguasa anak: kemampuannya naik, stresnya ikut naik.": "Pendidikan kilat untuk penguasa anak: keupayaannya meningkat, tekanannya turut meningkat.",
+  "Percepat kedewasaan penguasa": "Percepatkan kedewasaan penguasa",
+  "Teguhkan wewenang wali": "Teguhkan wewenang wali",
+  "Wali pulang ke mejanya; regensi berjalan apa adanya.": "Wali pulang ke mejanya; regensi berjalan seperti sedia ada.",
+  "Wewenang ": "Wewenang ",
+  "Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.": "Wibawa takhta dan kesetiaan Bangsawan meningkat; wali makin berakar di istana."
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -18768,7 +18899,6 @@ CivitasI18N.register('ms', 'ui', {
   "Gaji pasukan jangan ditunggak, Baginda. Prajurit yang lapar di ibu kota lebih berbahaya daripada musuh di perbatasan.": "Gaji tentera jangan ditunggak, Baginda. Askar yang lapar di ibu kota lebih berbahaya daripada musuh di sempadan.",
   "Game belum bisa dibuka pada salinan ini. Save dan pengaturan di perangkat tidak disentuh.": "Permainan belum boleh dibuka pada salinan ini. Simpanan dan tetapan pada peranti tidak disentuh.",
   "Game tetap penuh tanpa bayar: anti-buntu, suksesi, dan kebangkitan dinasti tidak bergantung toko. Bundle sekali pakai diterapkan ke dinasti yang sedang dibuka; gelar dan Premium hidup di save-save akunmu. Tamu dan pemain offline tetap bisa melihat katalog ini.": "Permainan kekal lengkap tanpa bayaran: anti-buntu, pewarisan takhta, dan kebangkitan dinasti tidak bergantung pada kedai. Pakej sekali guna digunakan pada dinasti yang sedang dibuka; gelaran dan Premium hidup dalam simpanan-simpanan akaun anda. Tetamu dan pemain luar talian masih boleh melihat katalog ini.",
-  "Ganti Fokus · 70 emas": "Ganti Fokus · 70 emas",
   "Garis Darah Dinasti": "Garis Darah Dinasti",
   "gchoc (Graciano Choc - Bz.gamedev)": "gchoc (Graciano Choc - Bz.gamedev)",
   "Gelar": "Gelaran",
@@ -19205,7 +19335,6 @@ CivitasI18N.register('ms', 'ui', {
   "Membuka buku catatan istana…": "Membuka buku catatan istana…",
   "Membuka daftar pemain…": "Membuka senarai pemain…",
   "Membuka kecepatan 16× selama 25 tahun permainan.": "Membuka kelajuan 16× selama 25 tahun permainan.",
-  "Memilih fokus yang sama ditolak istana; fokus baru memulai tiga tahun lagi dan dibayar lagi.": "Memilih fokus yang sama ditolak istana; fokus baharu memulakan tempoh tiga tahun yang lain dan dibayar sekali lagi.",
   "Mencatat namamu di buku istana…": "Mencatat nama anda dalam buku istana…",
   "mendaftar": "mendaftar",
   "Mendirikan Dinasti": "Menubuhkan Dinasti",
@@ -20124,7 +20253,27 @@ CivitasI18N.register('ms', 'ui', {
   "dalam ": "dalam ",
   "Kalender Keluarga Istana": "Kalendar Keluarga Istana",
   "Tidak ada ulang tahun kerabat dalam enam bulan ke depan.": "Tiada hari jadi kerabat dalam enam bulan akan datang.",
-  "Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.": "Hari jadi kerabat dinasti dalam enam bulan akan datang, yang terdekat di atas. Ketuk nama untuk membuka lembarannya."
+  "Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.": "Hari jadi kerabat dinasti dalam enam bulan akan datang, yang terdekat di atas. Ketuk nama untuk membuka lembarannya.",
+  " jeda lain yang lebih lama.": " jeda lain yang lebih lama.",
+  " lagi": " lagi",
+  ". Fokus tidak bisa diganti di tengah jalan; selesaikan dulu masa belajarnya.": ". Fokus tidak boleh ditukar di tengah jalan; selesaikan dahulu tempoh belajarnya.",
+  "Adopsi pewaris berikutnya": "Pengambilan anak angkat pewaris berikutnya",
+  "Ancaman ke ": "Ancaman ke ",
+  "Buku Jeda & Janji Istana": "Buku Jeda & Janji Istana",
+  "Dipenjara — bebaskan dulu sebelum pendidikan bisa dimulai.": "Dipenjara — bebaskan dahulu sebelum pendidikan boleh dimulakan.",
+  "Hadiah diplomasi berikutnya": "Hadiah diplomasi berikutnya",
+  "Hadiah ke ": "Hadiah ke ",
+  "Jamu faksi ": "Jamu puak ",
+  "Jeda aksi yang sedang berjalan dan kapan istana bisa bertindak lagi, yang paling dekat bebas di atas.": "Jeda tindakan yang sedang berjalan dan bila istana boleh bertindak lagi, yang paling dekat bebas di atas.",
+  "Koalisi berikutnya": "Perikatan berikutnya",
+  "Penindasan keresahan berikutnya": "Penindasan keresahan berikutnya",
+  "Perang ofensif baru": "Perang ofensif baharu",
+  "Pesta kerajaan berikutnya": "Pesta kerajaan berikutnya",
+  "Sedang belajar: ": "Sedang belajar: ",
+  "Tawaran aliansi ke ": "Tawaran perikatan ke ",
+  "Tidak ada jeda berjalan. Istana bebas bertindak.": "Tiada jeda berjalan. Istana bebas bertindak.",
+  "Tuntutan upeti berikutnya": "Tuntutan ufti berikutnya",
+  "Ubah bidang ": "Ubah bidang "
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -22270,7 +22419,26 @@ CivitasI18N.register('en', 'engine', {
   "Patroli ": "The patrol of ",
   "Patroli buru bajak laut": "Patrol and hunt the pirates",
   "pelabuhan utama": "the main harbour",
-  "Perkuat dermaga pelabuhan utama": "Strengthen the main harbour wharves"
+  "Perkuat dermaga pelabuhan utama": "Strengthen the main harbour wharves",
+  " dibatasi piagam istana; para bangsawan lega, wali menunduk dengan wajah kaku.": " was limited by palace charter; the nobles are relieved, the regent bows with a stiff face.",
+  " diteguhkan di hadapan istana; pemerintahan regensi terasa mantap dan wibawa takhta naik.": " was affirmed before the court; the regency feels steady and the throne's authority rises.",
+  " tahun dan regensi saya sudah berjalan ": " years old and my regency has run for ",
+  " tahun. Kesetiaan faksi istana kini: ": " years. Court faction loyalty now stands at: ",
+  ", wali takhta, menghadap langsung di singgasana.": ", regent of the throne, stands before the throne in person.",
+  ". Teguhkan wewenang saya supaya pemerintahan tidak goyah, batasi tangan saya supaya para bangsawan tidak curiga, atau percepat pendidikan Baginda supaya takhta segera dipegang sendiri.": ". Affirm my authority so the government does not waver, limit my hand so the nobles do not grow suspicious, or hasten Your Majesty's education so the throne is soon held in person.",
+  ": penguasa anak belajar lebih cepat, tetapi hari-harinya jauh lebih berat.": ": the child ruler learns faster, but their days grow far heavier.",
+  "Audiensi Wali Takhta ": "Audience with Regent ",
+  "Baginda masih berusia ": "Your Majesty is still ",
+  "Bangsawan lega dan wali diingatkan tempatnya, tetapi wibawa takhta sedikit goyah.": "The nobles are relieved and the regent is reminded of their place, but the throne's authority wavers a little.",
+  "Batasi wewenang wali": "Limit the regent's authority",
+  "Negerimu tidak punya provinsi pesisir; kapal perang tidak bisa diluncurkan dari daratan.": "Your realm has no coastal province; warships cannot be launched from inland.",
+  "Pendidikan kilat dimulai atas usul ": "Accelerated education begins on the advice of ",
+  "Pendidikan kilat untuk penguasa anak: kemampuannya naik, stresnya ikut naik.": "Accelerated education for the child ruler: their ability rises, and so does their stress.",
+  "Percepat kedewasaan penguasa": "Hasten the ruler's maturity",
+  "Teguhkan wewenang wali": "Affirm the regent's authority",
+  "Wali pulang ke mejanya; regensi berjalan apa adanya.": "The regent returns to their desk; the regency carries on as it is.",
+  "Wewenang ": "The authority of ",
+  "Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.": "The throne's authority and Noble loyalty rise; the regent roots deeper in the court."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -23324,9 +23492,7 @@ CivitasI18N.register('en', 'ui', {
   " pada tahun ": " in ",
   "Fokus pendidikan ": "Education focus for ",
   " · sifat ": " · trait ",
-  "Ganti Fokus · 70 emas": "Change Focus · 70 gold",
   "Didik 3 Tahun · 70 emas": "Educate 3 Years · 70 gold",
-  "Memilih fokus yang sama ditolak istana; fokus baru memulai tiga tahun lagi dan dibayar lagi.": "The court refuses the same focus again; a new focus begins three more years and is paid for again.",
   "Pendidikan Anak Dinasti": "Education of the Dynasty's Children",
   "Anak dinasti usia 6–15 tahun belajar tiga tahun di bawah guru terbaik yang bisa ditemukan istana, seharga 70 emas": "Dynasty children aged 6–15 study for three years under the finest tutor the court can find, for 70 gold",
   " dari kas kerajaan": " from the royal treasury",
@@ -24376,7 +24542,27 @@ CivitasI18N.register('en', 'ui', {
   "dalam ": "in ",
   "Kalender Keluarga Istana": "Palace Family Calendar",
   "Tidak ada ulang tahun kerabat dalam enam bulan ke depan.": "No kin birthdays in the next six months.",
-  "Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.": "Dynasty kin birthdays in the next six months, the nearest first. Tap a name to open their sheet."
+  "Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.": "Dynasty kin birthdays in the next six months, the nearest first. Tap a name to open their sheet.",
+  " jeda lain yang lebih lama.": " other, longer cooldowns.",
+  " lagi": " again",
+  ". Fokus tidak bisa diganti di tengah jalan; selesaikan dulu masa belajarnya.": ". The focus cannot be changed midway; let the study period finish first.",
+  "Adopsi pewaris berikutnya": "Next heir adoption",
+  "Ancaman ke ": "Threaten ",
+  "Buku Jeda & Janji Istana": "Book of Palace Cooldowns & Promises",
+  "Dipenjara — bebaskan dulu sebelum pendidikan bisa dimulai.": "Imprisoned — free them before education can begin.",
+  "Hadiah diplomasi berikutnya": "Next diplomatic gift",
+  "Hadiah ke ": "Gift to ",
+  "Jamu faksi ": "Feast the ",
+  "Jeda aksi yang sedang berjalan dan kapan istana bisa bertindak lagi, yang paling dekat bebas di atas.": "Action cooldowns currently running and when the palace can act again, the soonest free first.",
+  "Koalisi berikutnya": "Next coalition",
+  "Penindasan keresahan berikutnya": "Next unrest suppression",
+  "Perang ofensif baru": "New offensive war",
+  "Pesta kerajaan berikutnya": "Next royal feast",
+  "Sedang belajar: ": "Currently studying: ",
+  "Tawaran aliansi ke ": "Alliance offer to ",
+  "Tidak ada jeda berjalan. Istana bebas bertindak.": "No cooldowns running. The palace is free to act.",
+  "Tuntutan upeti berikutnya": "Next tribute demand",
+  "Ubah bidang ": "Change field "
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -26580,7 +26766,26 @@ CivitasI18N.register('zh', 'engine', {
   "Patroli ": "巡逻队",
   "Patroli buru bajak laut": "巡逻剿灭海盗",
   "pelabuhan utama": "主要港口",
-  "Perkuat dermaga pelabuhan utama": "加固主要港口码头"
+  "Perkuat dermaga pelabuhan utama": "加固主要港口码头",
+  " dibatasi piagam istana; para bangsawan lega, wali menunduk dengan wajah kaku.": "的权力被宫廷宪章限制；贵族们松了一口气，摄政面色僵硬地低头。",
+  " diteguhkan di hadapan istana; pemerintahan regensi terasa mantap dan wibawa takhta naik.": "的权力在宫廷面前得到确认；摄政统治稳固，王座威望上升。",
+  " tahun dan regensi saya sudah berjalan ": "岁，我的摄政已持续",
+  " tahun. Kesetiaan faksi istana kini: ": "年。宫廷派系忠诚度目前为：",
+  ", wali takhta, menghadap langsung di singgasana.": "，王座摄政，亲自来到御座前觐见。",
+  ". Teguhkan wewenang saya supaya pemerintahan tidak goyah, batasi tangan saya supaya para bangsawan tidak curiga, atau percepat pendidikan Baginda supaya takhta segera dipegang sendiri.": "。请确认我的权力以免政局动摇，限制我的职权以免贵族猜疑，或加快陛下的教育以便早日亲政。",
+  ": penguasa anak belajar lebih cepat, tetapi hari-harinya jauh lebih berat.": "：年幼的君主学得更快，但日子也沉重得多。",
+  "Audiensi Wali Takhta ": "摄政觐见：",
+  "Baginda masih berusia ": "陛下年仅",
+  "Bangsawan lega dan wali diingatkan tempatnya, tetapi wibawa takhta sedikit goyah.": "贵族们松了一口气，摄政被提醒自己的位置，但王座威望略有动摇。",
+  "Batasi wewenang wali": "限制摄政权力",
+  "Negerimu tidak punya provinsi pesisir; kapal perang tidak bisa diluncurkan dari daratan.": "你的王国没有沿海省份；战船无法从内陆下水。",
+  "Pendidikan kilat dimulai atas usul ": "速成教育开始实施，建议者为",
+  "Pendidikan kilat untuk penguasa anak: kemampuannya naik, stresnya ikut naik.": "为年幼君主加速教育：能力提升，压力也随之上升。",
+  "Percepat kedewasaan penguasa": "加快君主成熟",
+  "Teguhkan wewenang wali": "确认摄政权力",
+  "Wali pulang ke mejanya; regensi berjalan apa adanya.": "摄政回到案前；摄政统治照旧进行。",
+  "Wewenang ": "摄政",
+  "Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.": "王座威望与贵族忠诚上升；摄政在宫廷中根基更深。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -27253,7 +27458,6 @@ CivitasI18N.register('zh', 'ui', {
   "G. Vanessa": "G. Vanessa",
   "Gagal menyimpan: ": "保存失败：",
   "Game tetap penuh tanpa bayar: anti-buntu, suksesi, dan kebangkitan dinasti tidak bergantung toko. Bundle sekali pakai diterapkan ke dinasti yang sedang dibuka; gelar dan Premium hidup di save-save akunmu. Tamu dan pemain offline tetap bisa melihat katalog ini.": "不付费也能完整游玩：防死路、王位交接和王朝复兴不依赖商店。一次性礼包应用于当前打开的王朝；称号和 Premium 存在于你账号的存档中。访客和离线玩家仍可查看此目录。",
-  "Ganti Fokus · 70 emas": "更换专长 · 70黄金",
   "Garis Darah Dinasti": "王朝血脉",
   "gchoc (Graciano Choc - Bz.gamedev)": "gchoc (Graciano Choc - Bz.gamedev)",
   "Gelar": "称号",
@@ -27648,7 +27852,6 @@ CivitasI18N.register('zh', 'ui', {
   "Membuka arsip istana…": "正在打开王宫档案…",
   "Membuka buku catatan istana…": "正在打开王宫记录册…",
   "Membuka kecepatan 16× selama 25 tahun permainan.": "解锁16× 速度，持续25个游戏年。",
-  "Memilih fokus yang sama ditolak istana; fokus baru memulai tiga tahun lagi dan dibayar lagi.": "王宫会拒绝选择相同专长；新专长会重新开始三年，并再次付费。",
   "Mencatat namamu di buku istana…": "正在将你的名字记入王宫之书…",
   "mendaftar": "注册",
   "Mendirikan Dinasti": "建立王朝",
@@ -28660,7 +28863,27 @@ CivitasI18N.register('zh', 'ui', {
   "dalam ": "还有",
   "Kalender Keluarga Istana": "宫廷家族日历",
   "Tidak ada ulang tahun kerabat dalam enam bulan ke depan.": "未来六个月内没有亲属生日。",
-  "Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.": "未来六个月内王朝亲属的生日，最近的在最上方。点按名字打开其档案。"
+  "Ulang tahun kerabat dinasti dalam enam bulan ke depan, yang terdekat di atas. Ketuk nama untuk membuka lembarnya.": "未来六个月内王朝亲属的生日，最近的在最上方。点按名字打开其档案。",
+  " jeda lain yang lebih lama.": "项更长的冷却。",
+  " lagi": "再次",
+  ". Fokus tidak bisa diganti di tengah jalan; selesaikan dulu masa belajarnya.": "。中途不能更换方向；先完成学习期。",
+  "Adopsi pewaris berikutnya": "下一次收养继承人",
+  "Ancaman ke ": "威胁",
+  "Buku Jeda & Janji Istana": "宫廷冷却与承诺簿",
+  "Dipenjara — bebaskan dulu sebelum pendidikan bisa dimulai.": "已被囚禁——先释放才能开始教育。",
+  "Hadiah diplomasi berikutnya": "下一次外交赠礼",
+  "Hadiah ke ": "赠礼给",
+  "Jamu faksi ": "宴请派系",
+  "Jeda aksi yang sedang berjalan dan kapan istana bisa bertindak lagi, yang paling dekat bebas di atas.": "正在进行的行动冷却，以及宫廷何时能再次行动，最快解除的在最上方。",
+  "Koalisi berikutnya": "下一次联盟",
+  "Penindasan keresahan berikutnya": "下一次镇压动荡",
+  "Perang ofensif baru": "新的进攻战争",
+  "Pesta kerajaan berikutnya": "下一次王室宴会",
+  "Sedang belajar: ": "正在学习：",
+  "Tawaran aliansi ke ": "向其提出同盟：",
+  "Tidak ada jeda berjalan. Istana bebas bertindak.": "没有正在进行的冷却。宫廷可以自由行动。",
+  "Tuntutan upeti berikutnya": "下一次索取贡金",
+  "Ubah bidang ": "更改领域"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -35648,7 +35871,7 @@ function decisionMonthsLeft(d) {
 }
 function decisionExpiryHTML(d) {
   var left = decisionMonthsLeft(d);
-  var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+  var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'regentAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
   return '<p class="small decision-expiry"><span class="chip' +
     (left <= 1 ? ' red' : '') + '">' +
     'Sisa ' + left + ' bulan</span> ' +
@@ -37189,6 +37412,14 @@ function educationControlHTML(c, prefix) {
   var ed = c.education, studying = !!(ed && Number(ed.yearsLeft) > 0);
   var sel = prefix + 'edu-focus-' + c.id;
   var current = (ed && ed.focus) || 'stewardship';
+  if (studying) {
+    return '<p class="small muted">Sedang belajar: ' +
+      esc(educationStateText(c)) +
+      '. Fokus tidak bisa diganti di tengah jalan; selesaikan dulu masa belajarnya.</p>';
+  }
+  if (c.imprisoned) {
+    return '<p class="small muted">Dipenjara — bebaskan dulu sebelum pendidikan bisa dimulai.</p>';
+  }
   return '<label class="f" for="' + esc(sel) + '">Fokus pendidikan ' + esc(c.name) + '</label>' +
     '<div class="inline-ctl edu-ctl"><select id="' + esc(sel) + '">' +
     educationFocuses().map(function (f) {
@@ -37198,9 +37429,7 @@ function educationControlHTML(c, prefix) {
     }).join('') + '</select>' +
     '<button class="btn primary" data-act="educate-heir" data-id="' + esc(c.id) +
     '" data-sel="' + esc(sel) + '">' +
-    (studying ? 'Ganti Fokus · 70 emas' : 'Didik 3 Tahun · 70 emas') + '</button></div>' +
-    (studying ? '<p class="small muted">Memilih fokus yang sama ditolak istana; ' +
-      'fokus baru memulai tiga tahun lagi dan dibayar lagi.</p>' : '');
+    'Didik 3 Tahun · 70 emas</button></div>';
 }
 function educationHTML() {
   var kin = members(S.player.dynastyId).filter(function (c) { return c.alive; });
@@ -37977,6 +38206,56 @@ function familyCalendarHTML() {
     : '<div class="empty">Tidak ada ulang tahun kerabat dalam enam bulan ke depan.</div>') +
     '</div>';
 }
+/* Buku Jeda & Janji Istana: semua jeda aksi yang sedang berjalan dan
+ * kapan bisa bertindak lagi, dari envoyAt/actionAt nyata — syarat yang
+ * dulu hanya terbaca dari toast penolakan. Paling dekat bebas di atas. */
+function cooldownBookHTML(k) {
+  if (!k) return '';
+  var now = S.date.year * 12 + S.date.month, rows = [];
+  var env = objOf(k.envoyAt);
+  var known = { feast: ['Pesta kerajaan berikutnya', 6],
+    declareWar: ['Perang ofensif baru', 6], coalition: ['Koalisi berikutnya', 12],
+    giftAny: ['Hadiah diplomasi berikutnya', 3],
+    tributeAny: ['Tuntutan upeti berikutnya', 3],
+    suppressAny: ['Penindasan keresahan berikutnya', 1],
+    demandTribute: ['Tuntutan upeti berikutnya', 12] };
+  Object.keys(env).forEach(function (key) {
+    var last = Number(env[key]);
+    if (!isFinite(last)) return;
+    var label = null, cd = 0;
+    if (known[key]) { label = known[key][0]; cd = known[key][1]; }
+    else if (key.indexOf('court:') === 0) {
+      label = 'Jamu faksi ' + key.slice(6) + ' lagi'; cd = 6;
+    } else if (key.indexOf('law:') === 0) {
+      label = 'Ubah bidang ' + key.slice(4) + ' lagi'; cd = 12;
+    } else if (key.indexOf('gift:') === 0) {
+      label = 'Hadiah ke ' + kingdomName(key.slice(5)) + ' lagi'; cd = 12;
+    } else if (key.indexOf('threaten:') === 0) {
+      label = 'Ancaman ke ' + kingdomName(key.slice(9)) + ' lagi'; cd = 12;
+    } else if (key.indexOf('alliance:') === 0) {
+      label = 'Tawaran aliansi ke ' + kingdomName(key.slice(9)) + ' lagi'; cd = 6;
+    }
+    if (!label) return;
+    var left = cd - (now - last);
+    if (left > 0) rows.push({ left: left, label: label });
+  });
+  var act = objOf(S.player && S.player.actionAt);
+  if (act.adoptHeir != null) {
+    var aLeft = 12 - (now - Number(act.adoptHeir));
+    if (aLeft > 0) rows.push({ left: aLeft, label: 'Adopsi pewaris berikutnya' });
+  }
+  rows.sort(function (a, b) { return a.left - b.left; });
+  return '<div class="panel" id="cooldown-book"><h2>Buku Jeda &amp; Janji Istana</h2>' +
+    '<p class="small muted">Jeda aksi yang sedang berjalan dan kapan istana bisa bertindak lagi, yang paling dekat bebas di atas.</p>' +
+    (rows.length ? rows.slice(0, 8).map(function (r) {
+      return '<div class="entry"><span class="when"><b>' + num(r.left) +
+        ' bln</b></span><div>' + esc(r.label) + '</div></div>';
+    }).join('') +
+    (rows.length > 8 ? '<p class="small muted">Dan ' + num(rows.length - 8) +
+      ' jeda lain yang lebih lama.</p>' : '')
+    : '<div class="empty">Tidak ada jeda berjalan. Istana bebas bertindak.</div>') +
+    '</div>';
+}
 function viewOverview() {
   var k = myKingdom(), d = myDynasty(), st = statsOf(S), c = me();
   var heir = k ? safe(function () { return E.heirOf(S, k); }, null) : null;
@@ -38013,7 +38292,7 @@ function viewOverview() {
     '<button class="btn primary" data-act="tab" data-v="map">' + icon('map') + 'Peta Dunia</button>' +
     '<button class="btn light" data-act="tab" data-v="dynasty">Dinasti</button>' +
     '<button class="btn light" data-act="submit-score">Antrekan Skor</button></div></div>' +
-    titahBoardHTML(k) + deadlineBookHTML(k) + relationBookHTML(k) + familyCalendarHTML() + annualHTML() + eventsHTML() +
+    titahBoardHTML(k) + deadlineBookHTML(k) + cooldownBookHTML(k) + relationBookHTML(k) + familyCalendarHTML() + annualHTML() + eventsHTML() +
     '<div class="panel"><h2>Kabar dari Seluruh Dunia</h2>' + newsHTML(9, false) +
     '<div class="btn-row"><button class="btn light" data-act="tab" data-v="history">Buku Sejarah Lengkap</button></div></div>' +
   '</div><div class="stack">' +
@@ -38113,8 +38392,8 @@ function viewKingdom() {
     '<dt>Watak istana</dt><dd>' + esc((k.personality || {}).label || '—') + '</dd>' +
     (k.vassalOf ? '<dt>Vasal dari</dt><dd>' + esc(kingdomName(k.vassalOf)) + '</dd>' : '') +
     sprintKingdomRows(k) +
-    '<dt>Aliansi</dt><dd>' + ((k.alliances || []).map(kingdomName).join(', ') || 'belum ada') + '</dd>' +
-    '<dt>Vasalmu</dt><dd>' + (vassals.map(function (x) { return x.name; }).join(', ') || 'belum ada') + '</dd></dl>' +
+    '<dt>Aliansi</dt><dd>' + esc((k.alliances || []).map(kingdomName).join(', ') || 'belum ada') + '</dd>' +
+    '<dt>Vasalmu</dt><dd>' + esc(vassals.map(function (x) { return x.name; }).join(', ') || 'belum ada') + '</dd></dl>' +
     unityHTML(k) +
     '<div class="btn-row"><button class="btn primary" data-act="engine" data-type="feast">Gelar Pesta Kerajaan</button>' +
     '<button class="btn light" data-act="tab" data-v="politics">Politik &amp; Hukum</button></div></div>' +
