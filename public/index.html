@@ -4821,11 +4821,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
        * pesta, hadiah, dan pejabat yang ikut mencicipi. Menimbun tetap
        * mungkin dan kini terlihat sebagai baris istana, tetapi tidak
        * pernah gratis tanpa batas. Tier kedua di atas 8.000 diperkuat
-       * (3,5% -> 5%/bulan, audit kas akhir: median timbunan 12-14 ribu
+       * (3,5% -> 7%/bulan sesudah moral dinamis menaikkan terkaya ke 34,9 ribu; audit kas akhir: median timbunan 12-14 ribu
        * di 6 seed x 120 tahun, terkaya 33,5 ribu) supaya emas akhir
        * permainan berputar ke belanja, bukan menumpuk selamanya. */
       Math.max(0, k.gold - 2000) * 0.008 +
-      Math.max(0, k.gold - 8000) * 0.05;
+      Math.max(0, k.gold - 8000) * 0.07;
     if (hasTech(k, 'bureaucracy')) { local *= 0.85; maintenance *= 0.85; court *= 0.85; }
     if (isPlayerKingdom(state, k) && hasBundle(state, 'title_treasurer')) { tax *= 1.15; customs *= 1.15; trade *= 1.15; }
     var pol = k.policies || {};
@@ -5072,11 +5072,41 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         laws.legitimacy + Math.min(0.12, academy * 0.03) +
         Math.min(0.10, (k.monumentLevel || 0) * 0.02) -
         (k.debt > 1500 ? 0.25 : 0) - k.warExhaustion * 0.004, 0, 100);
-      k.warExhaustion = Math.max(0, k.warExhaustion - 0.6);
-      k.morale = clamp(k.morale + (68 - k.morale) * 0.03, 20, 100);
+      /* Kelelahan perang hanya reda saat damai; saat berperang ia
+       * menumpuk di tickWars, jadi ambang damai paksa 75 sungguh
+       * tercapai pada perang panjang yang berdarah. */
+      if (!kingdomAtWar(state, k.id)) {
+        k.warExhaustion = Math.max(0, k.warExhaustion - 0.6);
+      }
+      /* Moral meluruh ke target keadaan negeri, bukan konstanta 68:
+       * pasukan terlatih yang digaji dan damai bermoral tinggi,
+       * pasukan lelah perang berutang bermoral rendah. */
+      var moraleTarget = clamp(62 + (k.quality || 50) * 0.12 -
+        (k.warExhaustion || 0) * 0.25 + (k.gold < 0 ? -10 : 0) +
+        (kingdomAtWar(state, k.id) ? -4 : 3), 30, 92);
+      k.morale = clamp(k.morale + (moraleTarget - k.morale) * 0.03, 20, 100);
+      /* Loyalitas tiap faksi meluruh ke target kebijakannya sendiri:
+       * Bangsawan membaca hak pajak/pungutan/dewan, Pendeta kesatuan
+       * iman, Pedagang bea/piagam/embargo. */
       k.factions.forEach(function (f, i) {
         var drift = i === 0 ? laws.nobleLoyalty : 0;
-        f.loyalty = clamp(f.loyalty + (58 - f.loyalty) * 0.02 + drift -
+        var target = 58;
+        if (f.name === 'Bangsawan') {
+          target += (k.laws && k.laws.taxPrivilege === 'tinggi' ? 8 :
+            (k.laws && k.laws.taxPrivilege === 'rendah' ? -8 : 0)) +
+            (k.laws && k.laws.levy === 'berat' ? -6 :
+            (k.laws && k.laws.levy === 'ringan' ? 4 : 0)) +
+            (k.laws && k.laws.council === 'kuat' ? 5 :
+            (k.laws && k.laws.council === 'lemah' ? -5 : 0));
+        } else if (f.name === 'Pendeta') {
+          target += clamp(((k.faithUnity || 70) - 70) * 0.25, -10, 8);
+        } else if (f.name === 'Pedagang') {
+          target += clamp((0.16 - (k.customsRate || 0.1)) * 60, -9, 7) +
+            ((k.guildCharterUntil && absMonth(state) < k.guildCharterUntil) ? 6 : 0) -
+            Math.min(8, (k.embargoes || []).length * 3);
+        }
+        target = clamp(target, 32, 86);
+        f.loyalty = clamp(f.loyalty + (target - f.loyalty) * 0.02 + drift -
           (k.taxRate > 0.35 ? 0.3 : 0), 0, 100);
       });
       var avgUnrest = provs.reduce(function (s, p) { return s + p.unrest; }, 0) / provs.length;
@@ -5573,8 +5603,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         endWar(state, w, 'satu pihak kehilangan seluruh wilayah'); return;
       }
       var months = (state.date.year - w.startYear) * 12 + (state.date.month - (w.startMonth || 1));
-      a.warExhaustion = clamp(a.warExhaustion + 1.1, 0, 100);
-      d.warExhaustion = clamp(d.warExhaustion + 1.1, 0, 100);
+      a.warExhaustion = clamp(a.warExhaustion + 1.6, 0, 100);
+      d.warExhaustion = clamp(d.warExhaustion + 1.6, 0, 100);
       var aTroops = 0, dTroops = 0;
       UNITS.forEach(function (u) { aTroops += a.army[u.id] || 0; dTroops += d.army[u.id] || 0; });
       a.gold = round1(a.gold - 3 - aTroops / 450); d.gold = round1(d.gold - 2 - dTroops / 650);
@@ -8473,6 +8503,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextAcademy !== 'number') th.nextAcademy = now + 32;
     if (typeof th.nextVassalAudience !== 'number') th.nextVassalAudience = now + 36;
     if (typeof th.nextSpouseAudience !== 'number') th.nextSpouseAudience = now + 24;
+    if (typeof th.nextGranaryAudience !== 'number') th.nextGranaryAudience = now + 20;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -9303,6 +9334,53 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextSpouseAudience = now + 54;
     return true;
   }
+  /* Audiensi Kepala Lumbung: penjaga lumbung istana bernama menghadap
+   * soal stok pangan nyata melawan kebutuhan negeri dan provinsi
+   * paling rawan pangan. Pilihan berakibat mesin: beli cadangan,
+   * buka lumbung untuk provinsi rawan, audit gudang. */
+  function maybeGranaryDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextGranaryAudience ||
+        state.pendingDecisions.some(function (d) { return d.kind === 'granaryAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    if (!provs.length) { th.nextGranaryAudience = now + 12; return false; }
+    var pop = provs.reduce(function (a, p) { return a + p.population; }, 0);
+    var need = Math.max(20, Math.round(pop / 2000));
+    var stock = Math.round(k.granary || 0);
+    var worst = provs.slice().sort(function (a, b) {
+      return (a.foodSecurity || 50) - (b.foodSecurity || 50); })[0];
+    var worstFood = Math.round(worst.foodSecurity || 50);
+    if (!(stock < need * 1.4 || worstFood < 55)) {
+      th.nextGranaryAudience = now + 12; return false;
+    }
+    var keeper = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.id !== k.rulerId &&
+        c.locationKingdomId === k.id && ageOf(state, c) >= 18;
+    }).sort(function (a, b) {
+      return (b.stats.stewardship || 0) - (a.stats.stewardship || 0); })[0];
+    var keeperName = keeper ? keeper.name : 'Kepala lumbung istana';
+    var text = 'Baginda, lumbung istana menyimpan ' + stock +
+      ' pangan, sedangkan kebutuhan negeri sebulan kira-kira ' + need +
+      '. Provinsi paling rawan kita ' + worst.name +
+      ' dengan keamanan pangan ' + worstFood +
+      ' dari 100. Beli cadangan selagi pasar tenang, buka lumbung ' +
+      'untuk provinsi rawan itu, atau audit gudangku di depan istana — ' +
+      'perut rakyat tidak menunggu titah yang terlambat.';
+    var choices = [
+      { id: 'granaryStock', label: 'Beli cadangan pangan istana', desc: 'Kas keluar menurut ukuran negeri dan lumbung istana terisi cadangan nyata untuk musim paceklik.' },
+      { id: 'granaryOpen', label: 'Buka lumbung untuk provinsi rawan', desc: 'Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.' },
+      { id: 'granaryAudit', label: 'Audit gudang di depan istana', desc: 'Juru tulis memeriksa takaran dan catatan gudang: kebocoran kecil ditemukan, legitimasi dan prestise istana naik.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala lumbung pulang ke gudangnya; stok dan provinsi rawan dibiarkan apa adanya.' }];
+    var d = addDecision(state, { kind: 'granaryAudience', key: 'granaryAudience',
+      kingdomId: k.id, characterId: keeper ? keeper.id : k.rulerId,
+      icon: '🌾', provinceId: worst.id, choices: choices,
+      title: 'Audiensi Kepala Lumbung ' + keeperName,
+      text: '"' + text + '" — ' + keeperName +
+        ', kepala lumbung istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextGranaryAudience = now + 3; return false; }
+    th.nextGranaryAudience = now + 48;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -9323,6 +9401,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybePetitionDecision(state, k, th)) return;
     if (maybeVassalAudienceDecision(state, k, th)) return;
     if (maybeSpouseDecision(state, k, th)) return;
+    if (maybeGranaryDecision(state, k, th)) return;
     if (maybeAcademyDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
@@ -11618,7 +11697,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (age >= 6) {
         state.pendingDecisions = state.pendingDecisions.filter(function (x) { return x.id !== d.id; });
         var p = prov(state, d.provinceId);
-        var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+        var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
         if (p && !gentle) p.unrest = clamp(p.unrest + 3, 0, 100);
         addHistory(state, 'keputusan', d.kind === 'diplomacy'
           ? 'Utusan soal "' + d.title + '" pulang tanpa jawaban; tidak ada yang berubah.'
@@ -12832,6 +12911,36 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         k.prestige = (k.prestige || 0) + 6;
         msg = 'Cendekiawan negeri jauh diundang mengajar di akademi ' + aName +
           ' seharga ' + inviteCost + ' emas; poin teknologi dan prestise istana naik.';
+      }
+    } else if (choiceId === 'granaryStock' || choiceId === 'granaryOpen' ||
+        choiceId === 'granaryAudit') {
+      var gCh = ch(state, d.characterId);
+      var gName = gCh ? gCh.name : 'Kepala lumbung istana';
+      if (choiceId === 'granaryStock') {
+        var stockCost = clamp(Math.round(70 +
+          kingdomProvinces(state, k.id).length * 12), 70, 320);
+        payOrCredit(state, k, stockCost);
+        var added = Math.round(stockCost * 0.9);
+        k.granary = round1((k.granary || 0) + added);
+        msg = 'Cadangan pangan dibeli atas usul ' + gName + ' seharga ' +
+          stockCost + ' emas; lumbung istana bertambah ' + added + ' pangan.';
+      } else if (choiceId === 'granaryOpen') {
+        var give = Math.min(Math.round(k.granary || 0), 60);
+        k.granary = round1(Math.max(0, (k.granary || 0) - give));
+        if (p) {
+          p.foodSecurity = clamp((p.foodSecurity || 50) + 8 + give * 0.15, 0, 100);
+          p.unrest = clamp(p.unrest - 6, 0, 100);
+        }
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = gName + ' membuka lumbung istana: ' + give +
+          ' pangan dibagikan ke ' + (p ? p.name : 'provinsi rawan') +
+          '; keamanan pangannya naik dan keresahannya turun.';
+      } else {
+        k.granary = round1((k.granary || 0) + 15);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.prestige = (k.prestige || 0) + 3;
+        msg = 'Audit gudang ' + gName +
+          ' menemukan kebocoran takaran kecil; 15 pangan kembali ke lumbung dan wibawa istana naik.';
       }
     } else if (choiceId === 'ignore' && d.kind === 'spouseAudience') {
       var iRuler = ch(state, k.rulerId), iSpouse = ch(state, d.characterId);
@@ -17768,6 +17877,29 @@ CivitasI18N.register('ms', 'engine', {
   "Pasangan penguasa pulang ke kamarnya tanpa titah; hubungan kalian mendingin sedikit.": "Pasangan penguasa pulang ke kamarnya tanpa titah; hubungan kalian mendingin sedikit.",
   "Pasangan penguasa pulang ke kamarnya; hubungan kalian mendingin sedikit.": "Pasangan penguasa pulang ke kamarnya; hubungan kalian mendingin sedikit.",
   "tidak ada": "tiada",
+  " dari 100. Beli cadangan selagi pasar tenang, buka lumbung untuk provinsi rawan itu, atau audit gudangku di depan istana — perut rakyat tidak menunggu titah yang terlambat.": " daripada 100. Beli simpanan selagi pasaran tenang, buka jelapang untuk wilayah rawan itu, atau audit gudangku di hadapan istana — perut rakyat tidak menunggu titah yang terlambat.",
+  " dengan keamanan pangan ": " dengan keselamatan makanan ",
+  " emas; lumbung istana bertambah ": " emas; jelapang istana bertambah ",
+  " membuka lumbung istana: ": " membuka jelapang istana: ",
+  " menemukan kebocoran takaran kecil; 15 pangan kembali ke lumbung dan wibawa istana naik.": " menemui kebocoran sukatan kecil; 15 makanan kembali ke jelapang dan kewibawaan istana meningkat.",
+  " pangan dibagikan ke ": " makanan diagihkan ke ",
+  " pangan, sedangkan kebutuhan negeri sebulan kira-kira ": " makanan, sedangkan keperluan negeri sebulan kira-kira ",
+  ", kepala lumbung istana, menghadap langsung di singgasana.": ", ketua jelapang istana, menghadap langsung di singgahsana.",
+  ". Provinsi paling rawan kita ": ". Wilayah paling rawan kita ",
+  "; keamanan pangannya naik dan keresahannya turun.": "; keselamatan makanannya meningkat dan keresahannya menurun.",
+  "Audiensi Kepala Lumbung ": "Audiensi Ketua Jelapang ",
+  "Audit gudang ": "Audit gudang ",
+  "Audit gudang di depan istana": "Audit gudang di hadapan istana",
+  "Baginda, lumbung istana menyimpan ": "Baginda, jelapang istana menyimpan ",
+  "Beli cadangan pangan istana": "Beli simpanan makanan istana",
+  "Buka lumbung untuk provinsi rawan": "Buka jelapang untuk wilayah rawan",
+  "Cadangan pangan dibeli atas usul ": "Simpanan makanan dibeli atas cadangan ",
+  "Juru tulis memeriksa takaran dan catatan gudang: kebocoran kecil ditemukan, legitimasi dan prestise istana naik.": "Juru tulis memeriksa sukatan dan catatan gudang: kebocoran kecil ditemui, keabsahan dan prestij istana meningkat.",
+  "Kas keluar menurut ukuran negeri dan lumbung istana terisi cadangan nyata untuk musim paceklik.": "Perbendaharaan keluar mengikut saiz negeri dan jelapang istana terisi simpanan nyata untuk musim kemarau.",
+  "Kepala lumbung istana": "Ketua jelapang istana",
+  "Kepala lumbung pulang ke gudangnya; stok dan provinsi rawan dibiarkan apa adanya.": "Ketua jelapang pulang ke gudangnya; stok dan wilayah rawan dibiarkan apa adanya.",
+  "provinsi rawan": "wilayah rawan",
+  "Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.": "Sebahagian stok jelapang diagihkan ke wilayah paling rawan makanan: keselamatan makanannya meningkat dan keresahannya menurun."
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -19787,6 +19919,21 @@ CivitasI18N.register('ms', 'ui', {
   "Tanah merdeka ini tidak berbatasan dengan wilayahmu, jadi belum bisa dianeksasi. Perluas perbatasanmu sampai menyentuhnya, atau dirikan negeri dari panel jalan keluar bila dinastimu tanpa takhta.": "Tanah merdeka ini tidak bersempadan dengan wilayah tuanku, jadi belum boleh diilhakkan. Luaskan sempadan tuanku sehingga menyentuhnya, atau dirikan negeri dari panel jalan keluar jika dinasti tuanku tanpa takhta.",
   "Tidak ada perang, gencatan, upeti, atau casus belli yang tercatat atas negerimu. Buku ini kosong dan jujur.": "Tiada perang, gencatan, ufti, atau casus belli yang tercatat atas negeri tuanku. Buku ini kosong dan jujur.",
   "Urusan Damai & Perang di Diplomasi": "Urusan Damai & Perang di Diplomasi",
+  " dengan angka lebih dari 0 — kolom kosong tidak menjalankan apa pun.": " dengan angka lebih daripada 0 — ruangan kosong tidak menjalankan apa-apa.",
+  " hubungan tercatat lain di lembar penguasa.": " hubungan tercatat lain dalam lembaran penguasa.",
+  "Belum ada hubungan tercatat. Jamuan, hadiah, dan audiensi akan mengisi buku ini.": "Belum ada hubungan tercatat. Jamuan, hadiah, dan audiensi akan mengisi buku ini.",
+  "Biasa saja": "Biasa sahaja",
+  "Buku Hubungan Istana": "Buku Hubungan Istana",
+  "Dan ": "Dan ",
+  "Hangat": "Mesra",
+  "Hubungan penguasamu yang tercatat, yang paling kuat di atas. Ketuk nama untuk membuka lembarnya.": "Hubungan penguasamu yang tercatat, yang paling kuat di atas. Ketik nama untuk membuka lembarannya.",
+  "Isi dulu kolom ": "Isi dahulu ruangan ",
+  "jumlah pasukan": "jumlah pasukan",
+  "jumlah pinjaman atau pembayaran utang": "jumlah pinjaman atau pembayaran hutang",
+  "jumlah tentara bayaran": "jumlah tentera upahan",
+  "pangan yang dibeli": "makanan yang dibeli",
+  "Sangat dingin": "Sangat dingin",
+  "Sangat hangat": "Sangat mesra"
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -21882,6 +22029,29 @@ CivitasI18N.register('en', 'engine', {
   "Pasangan penguasa pulang ke kamarnya tanpa titah; hubungan kalian mendingin sedikit.": "The ruler's spouse returned to their chamber without a decree; your relationship cooled a little.",
   "Pasangan penguasa pulang ke kamarnya; hubungan kalian mendingin sedikit.": "The ruler's spouse returns to their chamber; your relationship cools a little.",
   "tidak ada": "none",
+  " dari 100. Beli cadangan selagi pasar tenang, buka lumbung untuk provinsi rawan itu, atau audit gudangku di depan istana — perut rakyat tidak menunggu titah yang terlambat.": " of 100. Buy reserves while the market is calm, open the granary for that vulnerable province, or audit my storehouse before the court — the people's stomachs do not wait for a late decree.",
+  " dengan keamanan pangan ": " with food security ",
+  " emas; lumbung istana bertambah ": " gold; the palace granary gained ",
+  " membuka lumbung istana: ": " opened the palace granary: ",
+  " menemukan kebocoran takaran kecil; 15 pangan kembali ke lumbung dan wibawa istana naik.": " found a small measure leak; 15 food returned to the granary and the court's authority rose.",
+  " pangan dibagikan ke ": " food was distributed to ",
+  " pangan, sedangkan kebutuhan negeri sebulan kira-kira ": " food, while the realm needs about ",
+  ", kepala lumbung istana, menghadap langsung di singgasana.": ", keeper of the palace granary, stands before the throne in person.",
+  ". Provinsi paling rawan kita ": ". Our most vulnerable province is ",
+  "; keamanan pangannya naik dan keresahannya turun.": "; its food security rose and its unrest fell.",
+  "Audiensi Kepala Lumbung ": "Audience with Granary Keeper ",
+  "Audit gudang ": "The audit of ",
+  "Audit gudang di depan istana": "Audit the storehouse before the court",
+  "Baginda, lumbung istana menyimpan ": "Your Majesty, the palace granary holds ",
+  "Beli cadangan pangan istana": "Buy palace food reserves",
+  "Buka lumbung untuk provinsi rawan": "Open the granary for the vulnerable province",
+  "Cadangan pangan dibeli atas usul ": "Food reserves were bought on the advice of ",
+  "Juru tulis memeriksa takaran dan catatan gudang: kebocoran kecil ditemukan, legitimasi dan prestise istana naik.": "Scribes inspect the measures and storehouse records: a small leak is found, and the court's legitimacy and prestige rise.",
+  "Kas keluar menurut ukuran negeri dan lumbung istana terisi cadangan nyata untuk musim paceklik.": "Gold is spent according to the realm's size and the palace granary is filled with real reserves for the lean season.",
+  "Kepala lumbung istana": "Keeper of the palace granary",
+  "Kepala lumbung pulang ke gudangnya; stok dan provinsi rawan dibiarkan apa adanya.": "The granary keeper returns to the storehouse; stocks and the vulnerable province are left as they are.",
+  "provinsi rawan": "the vulnerable province",
+  "Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.": "Part of the granary stock is distributed to the most food-vulnerable province: its food security rises and its unrest falls."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -23965,6 +24135,21 @@ CivitasI18N.register('en', 'ui', {
   "Tanah merdeka ini tidak berbatasan dengan wilayahmu, jadi belum bisa dianeksasi. Perluas perbatasanmu sampai menyentuhnya, atau dirikan negeri dari panel jalan keluar bila dinastimu tanpa takhta.": "This free land does not border your territory, so it cannot be annexed yet. Extend your border until it touches it, or found a realm from the way-out panel if your dynasty has no throne.",
   "Tidak ada perang, gencatan, upeti, atau casus belli yang tercatat atas negerimu. Buku ini kosong dan jujur.": "No war, truce, tribute, or casus belli is recorded against your realm. This book is empty and honest.",
   "Urusan Damai & Perang di Diplomasi": "Peace & War Matters in Diplomacy",
+  " dengan angka lebih dari 0 — kolom kosong tidak menjalankan apa pun.": " with a number greater than 0 — an empty field does nothing.",
+  " hubungan tercatat lain di lembar penguasa.": " other recorded relationships on the ruler's sheet.",
+  "Belum ada hubungan tercatat. Jamuan, hadiah, dan audiensi akan mengisi buku ini.": "No relationships recorded yet. Feasts, gifts, and audiences will fill this book.",
+  "Biasa saja": "Neutral",
+  "Buku Hubungan Istana": "Book of Court Relationships",
+  "Dan ": "And ",
+  "Hangat": "Warm",
+  "Hubungan penguasamu yang tercatat, yang paling kuat di atas. Ketuk nama untuk membuka lembarnya.": "Your ruler's recorded relationships, the strongest first. Tap a name to open their sheet.",
+  "Isi dulu kolom ": "First fill in the ",
+  "jumlah pasukan": "number of troops",
+  "jumlah pinjaman atau pembayaran utang": "loan or debt repayment amount",
+  "jumlah tentara bayaran": "number of mercenaries",
+  "pangan yang dibeli": "food to buy",
+  "Sangat dingin": "Very cold",
+  "Sangat hangat": "Very warm"
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -26118,6 +26303,29 @@ CivitasI18N.register('zh', 'engine', {
   "Pasangan penguasa pulang ke kamarnya tanpa titah; hubungan kalian mendingin sedikit.": "君主的配偶无诏返回寝宫；你们的关系略有转冷。",
   "Pasangan penguasa pulang ke kamarnya; hubungan kalian mendingin sedikit.": "君主的配偶返回寝宫；你们的关系略有转冷。",
   "tidak ada": "无",
+  " dari 100. Beli cadangan selagi pasar tenang, buka lumbung untuk provinsi rawan itu, atau audit gudangku di depan istana — perut rakyat tidak menunggu titah yang terlambat.": "/100。趁市场平稳购入储备，为那个脆弱省份开仓，或当廷审计我的粮仓——百姓的肚子等不起迟到的敕令。",
+  " dengan keamanan pangan ": "，粮食安全为",
+  " emas; lumbung istana bertambah ": "金币；王宫粮仓增加了",
+  " membuka lumbung istana: ": "打开了王宫粮仓：",
+  " menemukan kebocoran takaran kecil; 15 pangan kembali ke lumbung dan wibawa istana naik.": "发现了小小的量器泄漏；15份粮食回到粮仓，宫廷威望上升。",
+  " pangan dibagikan ke ": "份粮食分发给了",
+  " pangan, sedangkan kebutuhan negeri sebulan kira-kira ": "份粮食，而王国每月大约需要",
+  ", kepala lumbung istana, menghadap langsung di singgasana.": "，王宫粮仓总管，亲自来到王座前觐见。",
+  ". Provinsi paling rawan kita ": "。我们最脆弱的省份是",
+  "; keamanan pangannya naik dan keresahannya turun.": "；其粮食安全上升，动荡下降。",
+  "Audiensi Kepala Lumbung ": "粮仓总管觐见：",
+  "Audit gudang ": "审计",
+  "Audit gudang di depan istana": "当廷审计粮仓",
+  "Baginda, lumbung istana menyimpan ": "陛下，王宫粮仓存有",
+  "Beli cadangan pangan istana": "购入王宫粮食储备",
+  "Buka lumbung untuk provinsi rawan": "为脆弱省份开仓",
+  "Cadangan pangan dibeli atas usul ": "依建议购入了粮食储备，建议者是",
+  "Juru tulis memeriksa takaran dan catatan gudang: kebocoran kecil ditemukan, legitimasi dan prestise istana naik.": "书记官检查量器与粮仓记录：发现小泄漏，宫廷的合法性与威望上升。",
+  "Kas keluar menurut ukuran negeri dan lumbung istana terisi cadangan nyata untuk musim paceklik.": "按王国规模支出金币，王宫粮仓装满真正的储备以备荒季。",
+  "Kepala lumbung istana": "王宫粮仓总管",
+  "Kepala lumbung pulang ke gudangnya; stok dan provinsi rawan dibiarkan apa adanya.": "粮仓总管回到粮仓；库存与脆弱省份维持原样。",
+  "provinsi rawan": "脆弱省份",
+  "Sebagian stok lumbung dibagikan ke provinsi paling rawan pangan: keamanan pangannya naik dan keresahannya turun.": "将部分粮仓库存分发给粮食最脆弱的省份：其粮食安全上升，动荡下降。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -28175,6 +28383,21 @@ CivitasI18N.register('zh', 'ui', {
   "Tanah merdeka ini tidak berbatasan dengan wilayahmu, jadi belum bisa dianeksasi. Perluas perbatasanmu sampai menyentuhnya, atau dirikan negeri dari panel jalan keluar bila dinastimu tanpa takhta.": "这块自由土地不与您的领土接壤，尚不能兼并。扩展边境直至与其相接，或若您的王朝无王座，可从出路面板建立国家。",
   "Tidak ada perang, gencatan, upeti, atau casus belli yang tercatat atas negerimu. Buku ini kosong dan jujur.": "没有记录在案的战争、停战、贡金或宣战理由。这本书空空如也，且诚实。",
   "Urusan Damai & Perang di Diplomasi": "在外交中处理和平与战争",
+  " dengan angka lebih dari 0 — kolom kosong tidak menjalankan apa pun.": "，填入大于0的数字——空栏不会执行任何操作。",
+  " hubungan tercatat lain di lembar penguasa.": "段其他已记录关系在君主档案中。",
+  "Belum ada hubungan tercatat. Jamuan, hadiah, dan audiensi akan mengisi buku ini.": "尚无已记录的关系。宴会、礼物与觐见将填满这本书。",
+  "Biasa saja": "平淡",
+  "Buku Hubungan Istana": "宫廷关系簿",
+  "Dan ": "另有",
+  "Hangat": "亲近",
+  "Hubungan penguasamu yang tercatat, yang paling kuat di atas. Ketuk nama untuk membuka lembarnya.": "你君主已记录的关系，最强的在上方。点按名字打开其档案。",
+  "Isi dulu kolom ": "请先填写",
+  "jumlah pasukan": "军队数量栏",
+  "jumlah pinjaman atau pembayaran utang": "贷款或还债金额栏",
+  "jumlah tentara bayaran": "雇佣兵数量栏",
+  "pangan yang dibeli": "购买粮食栏",
+  "Sangat dingin": "非常冷淡",
+  "Sangat hangat": "非常亲近"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -28185,7 +28408,7 @@ CivitasI18N.registerPatterns('zh', [
   [" tahun (sampai tahun {0})", "年（至{0}年）"],
   [" tahun (s.d. {0})", "年（至{0}）"],
   ["Dari tahun {0} sampai ", "自{0}年至 "],
-  ["Grafik kas, penduduk, dan pangan dari {0} sampai ", "国库、人口和粮食图表，自{0}年至 "]
+  ["Grafik kas, penduduk, dan pangan dari {0} sampai ", "国库、人口和粮食图表，自{0}年至 "],
 ]);
 
 /* Pesan galat server leaderboard (leaderboard-server/server.js) tidak ada
@@ -35162,7 +35385,7 @@ function decisionMonthsLeft(d) {
 }
 function decisionExpiryHTML(d) {
   var left = decisionMonthsLeft(d);
-  var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+  var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
   return '<p class="small decision-expiry"><span class="chip' +
     (left <= 1 ? ' red' : '') + '">' +
     'Sisa ' + left + ' bulan</span> ' +
@@ -37435,6 +37658,32 @@ function deadlineBookHTML(k) {
     }).join('') : '<div class="empty">Tidak ada tenggat berjalan. Istana bebas janji berjangka.</div>') +
     '</div>';
 }
+/* Buku Hubungan Istana: hubungan penguasa yang tercatat, terkuat di
+ * atas, dari state nyata — ketuk nama membuka lembar karakternya. */
+function relationBookHTML(k) {
+  if (!k) return '';
+  var ruler = byId(S.characters, k.rulerId);
+  var rel = ruler ? objOf(ruler.relations) : {};
+  var rows = Object.keys(rel).map(function (id) {
+    return { c: byId(S.characters, id), v: Number(rel[id]) || 0 };
+  }).filter(function (r) { return r.c && r.c.alive !== false; })
+    .sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); });
+  return '<div class="panel" id="relation-book"><h2>Buku Hubungan Istana</h2>' +
+    '<p class="small muted">Hubungan penguasamu yang tercatat, yang paling kuat di atas. Ketuk nama untuk membuka lembarnya.</p>' +
+    (rows.length ? rows.slice(0, 8).map(function (r) {
+      return '<div class="row-item clickable" tabindex="0" role="button" data-act="char" data-id="' +
+        esc(r.c.id) + '"><div class="grow"><b>' + esc(r.c.name) + '</b>' +
+        '<div class="small muted">' + (r.v >= 40 ? 'Sangat hangat' :
+          r.v >= 10 ? 'Hangat' : r.v <= -40 ? 'Sangat dingin' :
+          r.v <= -10 ? 'Dingin' : 'Biasa saja') + '</div></div>' +
+        '<span class="chip' + (r.v < 0 ? ' red' : '') + '">' +
+        (r.v > 0 ? '+' : '') + num(r.v) + '</span></div>';
+    }).join('') +
+    (rows.length > 8 ? '<p class="small muted">Dan ' + num(rows.length - 8) +
+      ' hubungan tercatat lain di lembar penguasa.</p>' : '')
+    : '<div class="empty">Belum ada hubungan tercatat. Jamuan, hadiah, dan audiensi akan mengisi buku ini.</div>') +
+    '</div>';
+}
 function viewOverview() {
   var k = myKingdom(), d = myDynasty(), st = statsOf(S), c = me();
   var heir = k ? safe(function () { return E.heirOf(S, k); }, null) : null;
@@ -37471,7 +37720,7 @@ function viewOverview() {
     '<button class="btn primary" data-act="tab" data-v="map">' + icon('map') + 'Peta Dunia</button>' +
     '<button class="btn light" data-act="tab" data-v="dynasty">Dinasti</button>' +
     '<button class="btn light" data-act="submit-score">Antrekan Skor</button></div></div>' +
-    titahBoardHTML(k) + deadlineBookHTML(k) + annualHTML() + eventsHTML() +
+    titahBoardHTML(k) + deadlineBookHTML(k) + relationBookHTML(k) + annualHTML() + eventsHTML() +
     '<div class="panel"><h2>Kabar dari Seluruh Dunia</h2>' + newsHTML(9, false) +
     '<div class="btn-row"><button class="btn light" data-act="tab" data-v="history">Buku Sejarah Lengkap</button></div></div>' +
   '</div><div class="stack">' +
@@ -39208,6 +39457,19 @@ document.addEventListener('keydown', function (ev) {
   ev.preventDefault();
   el.click();
 });
+/* Kolom angka kosong/0 bukan pembelian bawaan: tolak dengan toast
+ * berlabel kolom dan kembalikan fokus, tanpa aksi mesin. */
+function readAmount(id, label) {
+  var el = document.getElementById(id);
+  var raw = el ? String(el.value).trim() : '';
+  var n = Number(raw);
+  if (!raw || !isFinite(n) || n <= 0) {
+    toast('Isi dulu kolom ' + label + ' dengan angka lebih dari 0 — kolom kosong tidak menjalankan apa pun.', true);
+    if (el) el.focus();
+    return null;
+  }
+  return n;
+}
 document.addEventListener('click', function (ev) {
   var el = ev.target.closest('[data-act]');
   if (!el) return;
@@ -39478,11 +39740,15 @@ document.addEventListener('click', function (ev) {
       else { toast((r1 && r1.msg) || 'Pajak tidak bisa diubah.', true); renderGame(); }
       break;
     }
-    case 'borrow': doAction({ type: 'borrow', amount: Number(($('#loan') || {}).value) || 0 }); break;
-    case 'repay': doAction({ type: 'repay', amount: Number(($('#loan') || {}).value) || 0 }); break;
+    case 'borrow': case 'repay': {
+      var loanAmt = readAmount('loan', 'jumlah pinjaman atau pembayaran utang');
+      if (loanAmt != null) doAction({ type: act, amount: loanAmt });
+      break;
+    }
     case 'recruit': case 'disband': {
       var u = el.getAttribute('data-u');
-      doAction({ type: act, unit: u, count: Number(($('#unit-' + u) || {}).value) || 0 });
+      var unitCount = readAmount('unit-' + u, 'jumlah pasukan');
+      if (unitCount != null) doAction({ type: act, unit: u, count: unitCount });
       break;
     }
     case 'set-government': doAction({ type: 'setGovernment', government: ($('#pol-gov') || {}).value }); break;
@@ -39558,8 +39824,11 @@ document.addEventListener('click', function (ev) {
       doAction({ type: 'setFiscal', land: Number(($('#fiscal-land') || {}).value),
         trade: Number(($('#fiscal-trade') || {}).value),
         relief: Number(($('#fiscal-relief') || {}).value) }); break;
-    case 'buy-grain':
-      doAction({ type: 'buyGrain', amount: Number(($('#buy-grain-amount') || {}).value) || 0 }); break;
+    case 'buy-grain': {
+      var grainAmt = readAmount('buy-grain-amount', 'pangan yang dibeli');
+      if (grainAmt != null) doAction({ type: 'buyGrain', amount: grainAmt });
+      break;
+    }
     case 'research': {
       var t2 = byId(constList(E && E.TECHNOLOGIES), id);
       doAction({ type: 'research', techId: t2 ? t2.id : id }); break;
@@ -39577,8 +39846,11 @@ document.addEventListener('click', function (ev) {
     case 'admin-panel': closeDialog(); stopClock(); renderAdmin(); break;
     case 'admin-grant': adminBundleAction('grant', el); break;
     case 'admin-revoke': adminBundleAction('revoke', el); break;
-    case 'hire-mercenaries':
-      doAction({ type: 'hireMercenaries', count: Number(($('#merc-count') || {}).value) || 0 }); break;
+    case 'hire-mercenaries': {
+      var mercCount = readAmount('merc-count', 'jumlah tentara bayaran');
+      if (mercCount != null) doAction({ type: 'hireMercenaries', count: mercCount });
+      break;
+    }
     case 'intel-filter':
       intelFilter = ['all', 'mine', 'world'].indexOf(v) >= 0 ? v : 'all'; renderTab(); break;
     case 'marry-candidate': {
