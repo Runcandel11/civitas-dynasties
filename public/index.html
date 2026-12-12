@@ -1491,7 +1491,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'spyCaught', name: 'Mata-Mata Asing Tertangkap', icon: '🕵', desc: 'Pengawal istana menangkap mata-mata asing dengan peta benteng dan daftar gudang di sakunya.' },
     { id: 'heirRomance', name: 'Cinta Pewaris Takhta', icon: '💌', desc: 'Pewaris takhta jatuh cinta pada tokoh istana yang bukan pilihan para penasihat; seluruh istana membicarakannya.' },
     { id: 'creditorSeizure', name: 'Kreditur Menyita Bea Cukai', icon: '🧾', desc: 'Para kreditur istana menuntut pembayaran; mereka mengancam menyita bea cukai dan pendapatan rute dagang.' },
-    { id: 'newTradeRoute', name: 'Jalur Dagang Baru Terbuka', icon: '🧭', desc: 'Pedagang menemukan jalur darat dan laut baru; gerbang kota ramai dan istana bisa memiagamkannya.' }
+    { id: 'newTradeRoute', name: 'Jalur Dagang Baru Terbuka', icon: '🧭', desc: 'Pedagang menemukan jalur darat dan laut baru; gerbang kota ramai dan istana bisa memiagamkannya.' },
+    { id: 'abdicationPressure', name: 'Tekanan Turun Takhta', icon: '👑', desc: 'Para bangsawan dan pendeta menuntut penguasa turun takhta demi pewaris; istana terbelah.' },
+    { id: 'falseWill', name: 'Wasiat Palsu Beredar', icon: '🖋', desc: 'Salinan wasiat penguasa lama beredar menunjuk pewaris lain; segelnya tampak asli.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2331,16 +2333,40 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       (1 + cityTierOf(p) * 0.05) *
       (1 - clamp(p.scarcity, 0, 80) / 160) * (1 - clamp(p.unrest, 0, 100) / 350);
   }
+  /* Dewan kuat bukan lagi dominan mutlak: ia menenangkan negeri dan
+   * mengangkat wibawa, tetapi memotong pajak yang terkumpul (dewan
+   * ikut menentukan pungutan); dewan lemah sebaliknya — pajak lebih
+   * deras, keresahan lebih tinggi. */
   function lawEffects(k) {
     var l = k.laws || {};
     return {
-      tax: l.taxPrivilege === 'tinggi' ? 0.85 : (l.taxPrivilege === 'rendah' ? 1.12 : 1.0),
+      tax: (l.taxPrivilege === 'tinggi' ? 0.85 : (l.taxPrivilege === 'rendah' ? 1.12 : 1.0)) *
+        (l.council === 'kuat' ? 0.94 : l.council === 'lemah' ? 1.05 : 1.0),
       levy: l.levy === 'berat' ? 1.2 : (l.levy === 'ringan' ? 0.85 : 1.0),
       unrest: (l.levy === 'berat' ? 1.2 : l.levy === 'ringan' ? 0.85 : 1.0) *
         (l.council === 'kuat' ? 0.8 : l.council === 'lemah' ? 1.15 : 1.0),
       legitimacy: l.council === 'kuat' ? 0.2 : (l.council === 'lemah' ? -0.1 : 0),
       nobleLoyalty: l.taxPrivilege === 'tinggi' ? 0.4 : (l.taxPrivilege === 'rendah' ? -0.4 : 0)
     };
+  }
+  /* Jeda ubah hukum/kebijakan/pemerintahan/suksesi 12 bulan per bidang:
+   * dulu flip levy+wajib militer+feodal memberi +77% kekuatan pasukan
+   * seketika lalu dibalik sebelum tick tanpa biaya bulanan, dan cek
+   * ancaman/upeti ikut tertipu angka sesaat itu. */
+  function lawFlipWait(state, k, field) {
+    if (!k.envoyAt) k.envoyAt = {};
+    var last = k.envoyAt['law:' + field];
+    if (last == null) return 0;
+    return Math.max(0, 12 - (absMonth(state) - last));
+  }
+  function markLawFlip(state, k, field) {
+    if (!k.envoyAt) k.envoyAt = {};
+    k.envoyAt['law:' + field] = absMonth(state);
+  }
+  function lawFlipNo(wait) {
+    return 'Bidang itu baru diubah; istana butuh ' + wait +
+      ' bulan lagi sebelum mengubahnya kembali. Hukum yang berganti ' +
+      'tiap bulan tidak dipatuhi siapa pun.';
   }
   /* Volume dagang menyusut kuadratik terhadap bea cukai: pedagang
    * menghindari pelabuhan mahal, penyelundupan naik. Total dagang+bea
@@ -2420,7 +2446,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     heirIllness: 0.45, nobleHostage: 0.55, riverDam: 0.7,
     governorInheritance: 0.65, cleanWater: 0.8,
     mercenaryDesertion: 0.6, faithSchism: 0.55, spyCaught: 0.5,
-    creditorSeizure: 0.65 };
+    creditorSeizure: 0.65, abdicationPressure: 0.55, falseWill: 0.5 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -2510,6 +2536,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         desc: 'Kas istana membayar seperempat utang di muka: kreditur tenang, reputasi naik, dan plafon kredit pulih lebih cepat.' },
       creditorPledge: { label: 'Gadaikan bea cukai 24 bulan',
         desc: 'Pendapatan bea cukai dialihkan ke kreditur selama 24 bulan dan sebagian utang terhapus; faksi Pedagang geram, kas tidak keluar sekarang.' },
+      abdicateHeir: { label: 'Turun takhta demi pewaris',
+        desc: 'Penguasa menyerahkan mahkota kepada pewaris sah sekarang juga: suksesi berjalan sungguhan dan kamu melanjutkan sebagai pewaris.' },
+      abdicateRefuse: { label: 'Tolak dan tegaskan takhta',
+        desc: 'Tuntutan ditolak di depan istana: wibawa naik, tetapi faksi yang menuntut menyimpan dendam.' },
+      abdicateCouncil: { label: 'Serahkan pada musyawarah dewan',
+        desc: 'Dewan istana bermusyawarah berbulan-bulan dan membagi kehormatan: tekanan mereda perlahan, dibayar dari kas.' },
+      willInvestigate: { label: 'Selidiki segel dan saksi wasiat',
+        desc: 'Juru tulis istana memeriksa segel, tinta, dan saksi: kepalsuan terbongkar dan wibawa takhta pulih.' },
+      willBurn: { label: 'Bakar semua salinan wasiat',
+        desc: 'Salinan wasiat dibakar di alun-alun: kabar berhenti, tetapi rakyat bertanya apa yang disembunyikan istana.' },
+      willRecognize: { label: 'Akui pewaris dalam wasiat',
+        desc: 'Pewaris yang ditunjuk wasiat diberi gelar dan prestise: Bangsawan puas, wibawa takhta terluka.' },
       creditorExpel: { label: 'Usir para kreditur',
         desc: 'Utusan kreditur diusir dari istana: kas selamat hari ini, tetapi plafon kredit separuh 10 tahun, inflasi naik, dan reputasi jatuh.' },
       ignore: { label: 'Abaikan',
@@ -3071,6 +3109,25 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           cost: 15 + labor * 0.15 * sev }),
         plan('creditorExpel', { relief: 1, ends: true,
           cost: 20 + labor * 0.2 * sev }),
+        ignore];
+    } else if (e.type === 'abdicationPressure') {
+      var heirNow = heirOf(state, k);
+      plans = [plan('abdicateHeir', { relief: 1, ends: true,
+          cost: 20 + labor * 0.2 * sev,
+          available: !!heirNow,
+          reason: 'Tidak ada pewaris sah untuk menerima mahkota.' }),
+        plan('abdicateRefuse', { relief: 0.85, ends: true,
+          cost: 15 + labor * 0.2 * sev }),
+        plan('abdicateCouncil', { relief: 0.55,
+          cost: 30 + labor * 0.45 * sev }),
+        ignore];
+    } else if (e.type === 'falseWill') {
+      plans = [plan('willInvestigate', { relief: 1, ends: true,
+          cost: 25 + labor * 0.35 * sev }),
+        plan('willBurn', { relief: 0.85, ends: true,
+          cost: 12 + labor * 0.15 * sev }),
+        plan('willRecognize', { relief: 1, ends: true,
+          cost: 20 + labor * 0.25 * sev }),
         ignore];
     } else if (e.type === 'spyCaught') {
       plans = [plan('spyInterrogate', { relief: 1, ends: true,
@@ -3644,6 +3701,72 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = 'Para kreditur diusir dari istana ' + names +
         '; kas selamat hari ini, tetapi tidak ada yang mau meminjamkan ' +
         'emas kepada takhta selama bertahun-tahun.';
+    } else if (pl.id === 'abdicateHeir') {
+      var oldRuler = ch(state, k.rulerId);
+      var heirAb = heirOf(state, k);
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      if (oldRuler && heirAb) {
+        oldRuler.title = 'Mantan Penguasa';
+        oldRuler.prestige = (oldRuler.prestige || 0) + 30;
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+        handleSuccession(state, k, oldRuler);
+        msg = fullName(state, oldRuler) + ' turun takhta di ' + names +
+          ' demi pewaris sah; mahkota berpindah tanpa pertumpahan darah ' +
+          'dan istana bernapas lega.';
+      } else {
+        msg = 'Tidak ada pewaris sah; tuntutan turun takhta kehilangan ' +
+          'tujuannya dan istana kembali tenang.';
+      }
+    } else if (pl.id === 'abdicateRefuse') {
+      k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Bangsawan' || f.name === 'Pendeta') {
+          f.loyalty = clamp(f.loyalty - 9, 0, 100);
+        }
+      });
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest + 3, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Tuntutan turun takhta ditolak di depan seluruh istana ' +
+        names + '; mahkota tetap di kepala yang sama, tetapi para ' +
+        'penuntut pulang dengan dendam.';
+    } else if (pl.id === 'abdicateCouncil') {
+      k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+      k.factions.forEach(function (f) {
+        f.loyalty = clamp(f.loyalty + 4, 0, 100);
+      });
+      msg = 'Musyawarah dewan di ' + names + ' membagi kehormatan dan ' +
+        'jabatan; tekanan turun takhta mereda tanpa mahkota berpindah.';
+    } else if (pl.id === 'willInvestigate') {
+      k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+      k.reputation = clamp((k.reputation || 62) + 2, 0, 100);
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 3, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Juru tulis istana membuktikan segel wasiat di ' + names +
+        ' palsu; pemalsunya ditangkap dan nama takhta bersih kembali.';
+    } else if (pl.id === 'willBurn') {
+      k.legitimacy = clamp(k.legitimacy - 3, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 6, 0, 100);
+      });
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 2, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Semua salinan wasiat dibakar di alun-alun ' + names +
+        '; kabarnya berhenti, tetapi bisik-bisik istana justru ' +
+        'bertambah.';
+    } else if (pl.id === 'willRecognize') {
+      var heirWill = heirOf(state, k);
+      if (heirWill) {
+        heirWill.prestige = (heirWill.prestige || 0) + 60;
+        heirWill.title = heirWill.title || 'Pewaris Wasiat';
+      }
+      k.legitimacy = clamp(k.legitimacy - 4, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 8, 0, 100);
+      });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Pewaris dalam wasiat diakui dengan gelar dan kehormatan ' +
+        'di ' + names + '; para bangsawan puas, wibawa takhta ' +
+        'membayarnya.';
     } else if (pl.id === 'huntForgers') {
       k.inflation = clamp((k.inflation || 0) * 0.7, 0, 0.85);
       k.reputation = clamp((k.reputation || 62) + 3, 0, 100);
@@ -3756,6 +3879,21 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (k.gold > (k.debt || 0) * 0.4 && afford(by.creditorPay, 60)) choice = 'creditorPay';
       else if (cruel && afford(by.creditorExpel, 30)) choice = 'creditorExpel';
       else if (afford(by.creditorPledge, 20)) choice = 'creditorPledge';
+    } else if (e.type === 'abdicationPressure') {
+      /* Penguasa tua dengan pewaris dewasa turun; yang agresif
+       * menolak; sisanya musyawarah dewan. */
+      var rulerAb = ch(state, k.rulerId);
+      var heirAi = heirOf(state, k);
+      if (rulerAb && heirAi && ageOf(state, rulerAb) >= 62 &&
+          ageOf(state, heirAi) >= 16 && by.abdicateHeir.available &&
+          afford(by.abdicateHeir, 20)) choice = 'abdicateHeir';
+      else if ((cruel || (pers.aggression || 0.5) >= 0.65) &&
+          afford(by.abdicateRefuse, 20)) choice = 'abdicateRefuse';
+      else if (afford(by.abdicateCouncil, 40)) choice = 'abdicateCouncil';
+    } else if (e.type === 'falseWill') {
+      if ((pers.diplomacy || 0.5) >= 0.55 && afford(by.willInvestigate, 40)) choice = 'willInvestigate';
+      else if (cruel && afford(by.willBurn, 20)) choice = 'willBurn';
+      else if (afford(by.willRecognize, 30)) choice = 'willRecognize';
     } else if (e.type === 'spyCaught') {
       /* Kejam mengeksekusi, diplomat menukar, yang lain mengorek
        * jaringannya sampai habis. */
@@ -5572,6 +5710,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (k.succession === law.id) {
           return no('Hukum suksesi sudah ' + law.name + '; tidak ada yang berubah.');
         }
+        if (lawFlipWait(state, k, 'succession')) {
+          return no(lawFlipNo(lawFlipWait(state, k, 'succession')));
+        }
+        markLawFlip(state, k, 'succession');
         k.succession = law.id;
         k.legitimacy = clamp(k.legitimacy - 5, 1, 100);
         k.factions[0].loyalty = clamp(k.factions[0].loyalty - 8, 0, 100);
@@ -5588,6 +5730,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (k.government === g.id) {
           return no('Pemerintahan sudah ' + g.name + '; tidak ada yang berubah.');
         }
+        if (lawFlipWait(state, k, 'government')) {
+          return no(lawFlipNo(lawFlipWait(state, k, 'government')));
+        }
+        markLawFlip(state, k, 'government');
         k.government = g.id;
         k.legitimacy = clamp(k.legitimacy - 6, 1, 100);
         addHistory(state, 'politik', k.name + ' berubah menjadi ' + g.name + '.', k.id, k.dynastyId);
@@ -5603,6 +5749,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (k.laws[action.law] === action.value) {
           return no('Hukum ' + action.law + ' sudah ' + action.value + '; tidak ada yang berubah.');
         }
+        if (lawFlipWait(state, k, action.law)) {
+          return no(lawFlipNo(lawFlipWait(state, k, action.law)));
+        }
+        markLawFlip(state, k, action.law);
         k.laws[action.law] = action.value;
         return ok('Hukum ' + action.law + ' ditetapkan: ' + action.value + '. Efeknya terasa pada pajak, pasukan, dan ketertiban.');
       }
@@ -6729,13 +6879,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     heirIllness: 5, nobleHostage: 4, riverDam: 5, shipwreck: 2,
     governorInheritance: 4, cleanWater: 4, foreignCaravan: 3,
     ancientRuins: 4, mercenaryDesertion: 4, faithSchism: 5,
-    spyCaught: 3, heirRomance: 3, creditorSeizure: 4, newTradeRoute: 3 };
+    spyCaught: 3, heirRomance: 3, creditorSeizure: 4, newTradeRoute: 3,
+    abdicationPressure: 4, falseWill: 4 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
     'heirIllness', 'nobleHostage', 'riverDam', 'governorInheritance',
     'cleanWater', 'mercenaryDesertion', 'faithSchism', 'spyCaught',
-    'creditorSeizure'];
+    'creditorSeizure', 'abdicationPressure', 'falseWill'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -6786,6 +6937,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (kind === 'spyCaught') return ['spyInterrogate', 'spyExchange', 'spyExecute', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'creditorSeizure') return ['creditorPay', 'creditorPledge', 'creditorExpel', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'abdicationPressure') return ['abdicateHeir', 'abdicateRefuse', 'abdicateCouncil', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'falseWill') return ['willInvestigate', 'willBurn', 'willRecognize', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'newTradeRoute') return [
       { id: 'routeCharter', label: 'Piagamkan jalur dagang baru', desc: 'Istana membiayai pengawalan, gudang, dan piagam jalur: kemakmuran dan rute dagang provinsi naik nyata.' },
@@ -7273,6 +7428,17 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         (p.buildings.port || 0) >= 2) && (foreignBorder || p.coastal)) {
       add('newTradeRoute', ownerK && hasTech(ownerK, 'navigation') ? 2 : 1);
     }
+    /* Tekanan turun takhta lahir di ibu kota penguasa tua atau yang
+     * wibawanya rapuh dan punya pewaris; wasiat palsu di ibu kota
+     * penguasa berumur dengan pewaris yang bisa disengketakan. */
+    if (p.capital && ownerK && ownerK.alive && heirOf(state, ownerK)) {
+      var rulerSuit = ch(state, ownerK.rulerId);
+      var rulerAgeSuit = rulerSuit ? ageOf(state, rulerSuit) : 0;
+      if (rulerAgeSuit >= 58 || ownerK.legitimacy < 38) {
+        add('abdicationPressure', rulerAgeSuit >= 65 ? 5 : 3);
+      }
+      if (rulerAgeSuit >= 48) add('falseWill', 3);
+    }
     /* Desersi hanya lahir di negeri yang sungguh menyewa kompi
      * bayaran besar, apalagi kasnya tipis; perpecahan iman di negeri
      * yang kesatuan imannya rendah atau Pendetanya gelisah. Syarat
@@ -7606,6 +7772,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
               if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 1.2 * s, 0, 100);
             });
           }
+        } else if (e.type === 'abdicationPressure') {
+          p.unrest = clamp(p.unrest + 1.7 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.6 * s, 5, 100);
+          if (k && k.alive) {
+            k.legitimacy = clamp(k.legitimacy - 0.5 * s, 1, 100);
+            k.factions.forEach(function (f) {
+              if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 1.1 * s, 0, 100);
+            });
+          }
+        } else if (e.type === 'falseWill') {
+          p.unrest = clamp(p.unrest + 1.4 * s, 0, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.45 * s, 1, 100);
         } else if (e.type === 'newTradeRoute') {
           p.prosperity = clamp(p.prosperity + 1.4 * s, 5, 100);
           p.unrest = clamp(p.unrest - 1.0 * s, 0, 100);
@@ -9808,6 +9986,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           'bukan urusan istanamu dan maharnya bukan milikmu.');
       }
       if (me.spouseId) return no(me.name + ' sudah menikah.');
+      /* Anak tidak dinikahkan: dulu anak 10-13 tahun bisa dinikahkan
+       * ke orang dewasa demi maharnya. */
+      if (ageOf(state, me) < 16) {
+        return no(me.name + ' masih terlalu muda untuk menikah ' +
+          '(butuh 16 tahun).');
+      }
       var cand = marriageCandidates(state, me.id).filter(function (x) {
         return x.characterId === action.candidateId;
       })[0];
@@ -9819,8 +10003,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var homeK = cand.kingdomId ? kg(state, cand.kingdomId) : null;
       /* Mahar bangsawan dibayar kas istana asalnya, bukan tercipta
        * dari udara; istana miskin membayar semampunya. */
-      var dowryPaid = cand.dowry;
-      if (homeK && homeK.alive && cand.royal && homeK.id !== (k && k.id)) {
+      /* Mahar selalu dari kas istana asal pasangan, royal atau bukan;
+       * pasangan dari negeri sendiri/tanpa istana tidak membawa mahar
+       * dari udara (dulu 60/orang tercipta begitu saja). */
+      var dowryPaid = 0;
+      if (homeK && homeK.alive && homeK.id !== (k && k.id)) {
         dowryPaid = Math.min(Math.max(0, Math.floor(homeK.gold)), cand.dowry);
         homeK.gold = round1(homeK.gold - dowryPaid);
       }
@@ -9876,11 +10063,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           ' berusia ' + cage + '. Pilih anak dinasti lain dengan characterId.');
       }
       ensureCharacterDepth(child);
-      if (child.education && child.education.yearsLeft > 0 &&
-          child.education.focus === fdef.id) {
-        return no(child.name + ' sudah belajar ' + fdef.name +
+      /* Satu pendidikan berjalan: dulu ganti fokus tiap pendaftaran
+       * mereset yearsLeft dan memanen relasi +12 tanpa henti. */
+      if (child.education && child.education.yearsLeft > 0) {
+        return no(child.name + ' sudah belajar ' +
+          (byId(EDUCATION_FOCUSES, child.education.focus) || {}).name +
           ' (' + child.education.yearsLeft + ' tahun lagi di bawah ' +
-          child.education.tutorName + ').');
+          child.education.tutorName + '); selesaikan dulu sebelum ' +
+          'memilih fokus baru.');
       }
       var ecost = 70;
       if (k && k.gold >= ecost) k.gold = round1(k.gold - ecost);
@@ -10296,10 +10486,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var allowed = { trade: ['terbuka', 'proteksi'], conscription: ['sukarela', 'wajib'],
         grain: ['pasar', 'cadangan'] };
       var names = { trade: 'perdagangan', conscription: 'wajib militer', grain: 'pangan' };
-      var done = [], sameOnly = false;
+      var done = [], sameOnly = false, flipWait = 0;
+      Object.keys(allowed).forEach(function (key) {
+        if (action[key] != null && allowed[key].indexOf(action[key]) >= 0 &&
+            k.policies[key] !== action[key]) {
+          flipWait = Math.max(flipWait, lawFlipWait(state, k, 'policy:' + key));
+        }
+      });
+      if (flipWait) return no(lawFlipNo(flipWait));
       Object.keys(allowed).forEach(function (key) {
         if (action[key] != null && allowed[key].indexOf(action[key]) >= 0) {
           if (k.policies[key] === action[key]) { sameOnly = true; return; }
+          markLawFlip(state, k, 'policy:' + key);
           k.policies[key] = action[key]; done.push(names[key] + ': ' + action[key]);
         }
       });
@@ -10583,7 +10781,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   function marriageCandidates(state, characterId) {
     if (!state) return [];
     var c = ch(state, characterId) || ch(state, state.player.characterId);
-    if (!c || !c.alive || c.spouseId) return [];
+    if (!c || !c.alive || c.spouseId || ageOf(state, c) < 16) return [];
     return state.characters.filter(function (x) {
       var age = ageOf(state, x);
       return x.alive && !x.spouseId && !x.imprisoned && x.id !== c.id &&
@@ -10593,17 +10791,26 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var d = dyn(state, x.dynastyId);
       var home = x.locationKingdomId ? kg(state, x.locationKingdomId) : null;
       var royal = !!(home && home.alive && x.dynastyId && x.dynastyId === home.dynastyId);
+      var ownK = state.kingdoms.filter(function (kk) {
+        return kk.alive && kk.rulerId === c.id;
+      })[0];
       return { characterId: x.id, name: x.name, age: ageOf(state, x), gender: x.gender,
         dynastyId: x.dynastyId || null, dynastyName: d ? d.name : null,
         kingdomId: home && home.alive ? home.id : null,
         kingdomName: home && home.alive ? home.name : null,
         title: x.title || '', traits: (x.traits || []).slice(),
         stats: Object.assign({}, x.stats), prestige: Math.round(x.prestige || 0),
-        royal: royal, dowry: royal ? 220 + Math.round((x.prestige || 0) / 2) : 60,
+        /* Mahar yang ditampilkan = yang sungguh bisa dibayar kas
+         * istana asal sekarang, bukan janji 220 dari istana bangkrut. */
+        royal: royal, dowry: (home && home.alive &&
+          (!ownK || home.id !== ownK.id))
+          ? Math.min(Math.max(0, Math.floor(home.gold || 0)),
+              royal ? 220 + Math.round((x.prestige || 0) / 2) : 60) : 0,
         allianceLikely: royal,
         relation: (c.relations && c.relations[x.id]) || 0 };
     }).sort(function (a, b) {
-      return (b.royal - a.royal) || (b.prestige - a.prestige) || (a.characterId - b.characterId);
+      return (b.royal - a.royal) || (b.dowry - a.dowry) ||
+        (b.prestige - a.prestige) || (a.characterId - b.characterId);
     }).slice(0, 24);
   }
   /* Kronik dinasti: ringkasan terbaca dari sejarah yang benar-benar terjadi. */
@@ -13708,7 +13915,43 @@ CivitasI18N.register('ms', 'engine', {
   "Pungut bea jalur tinggi": "Pungut duti laluan tinggi",
   "Setiap karavan membayar bea besar di gerbang baru: kas terisi, pedagang dan tetangga tersinggung.": "Setiap kafilah membayar duti besar di pintu gerbang baharu: perbendaharaan terisi, pedagang dan jiran tersinggung.",
   "Usir para kreditur": "Usir para pemiutang",
-  "Utusan kreditur diusir dari istana: kas selamat hari ini, tetapi plafon kredit separuh 10 tahun, inflasi naik, dan reputasi jatuh.": "Utusan pemiutang diusir dari istana: perbendaharaan selamat hari ini, tetapi had kredit separuh 10 tahun, inflasi meningkat, dan reputasi jatuh."
+  "Utusan kreditur diusir dari istana: kas selamat hari ini, tetapi plafon kredit separuh 10 tahun, inflasi naik, dan reputasi jatuh.": "Utusan pemiutang diusir dari istana: perbendaharaan selamat hari ini, tetapi had kredit separuh 10 tahun, inflasi meningkat, dan reputasi jatuh.",
+  " bulan lagi sebelum mengubahnya kembali. Hukum yang berganti tiap bulan tidak dipatuhi siapa pun.": " bulan lagi sebelum mengubahnya semula. Undang-undang yang bertukar tiap bulan tidak dipatuhi sesiapa.",
+  " demi pewaris sah; mahkota berpindah tanpa pertumpahan darah dan istana bernapas lega.": " demi pewaris yang sah; mahkota berpindah tanpa pertumpahan darah dan istana bernafas lega.",
+  " masih terlalu muda untuk menikah (butuh 16 tahun).": " masih terlalu muda untuk berkahwin (perlu 16 tahun).",
+  " membagi kehormatan dan jabatan; tekanan turun takhta mereda tanpa mahkota berpindah.": " membahagi kehormatan dan jawatan; tekanan turun takhta reda tanpa mahkota berpindah.",
+  " palsu; pemalsunya ditangkap dan nama takhta bersih kembali.": " palsu; pemalsunya ditangkap dan nama takhta bersih semula.",
+  " turun takhta di ": " turun takhta di ",
+  "); selesaikan dulu sebelum memilih fokus baru.": "); selesaikan dahulu sebelum memilih fokus baharu.",
+  "; kabarnya berhenti, tetapi bisik-bisik istana justru bertambah.": "; khabarnya berhenti, tetapi bisik-bisik istana justru bertambah.",
+  "; mahkota tetap di kepala yang sama, tetapi para penuntut pulang dengan dendam.": "; mahkota kekal di kepala yang sama, tetapi para penuntut pulang dengan dendam.",
+  "; para bangsawan puas, wibawa takhta membayarnya.": "; para bangsawan puas, keabsahan takhta membayarnya.",
+  "Akui pewaris dalam wasiat": "Akui pewaris dalam wasiat",
+  "Bakar semua salinan wasiat": "Bakar semua salinan wasiat",
+  "Bidang itu baru diubah; istana butuh ": "Bidang itu baru diubah; istana perlu ",
+  "Dewan istana bermusyawarah berbulan-bulan dan membagi kehormatan: tekanan mereda perlahan, dibayar dari kas.": "Dewan istana bermesyuarat berbulan-bulan dan membahagi kehormatan: tekanan reda perlahan, dibayar dari perbendaharaan.",
+  "Juru tulis istana membuktikan segel wasiat di ": "Juru tulis istana membuktikan meterai wasiat di ",
+  "Juru tulis istana memeriksa segel, tinta, dan saksi: kepalsuan terbongkar dan wibawa takhta pulih.": "Juru tulis istana memeriksa meterai, dakwat, dan saksi: kepalsuan terbongkar dan keabsahan takhta pulih.",
+  "Mantan Penguasa": "Bekas Penguasa",
+  "Musyawarah dewan di ": "Mesyuarat dewan di ",
+  "Para bangsawan dan pendeta menuntut penguasa turun takhta demi pewaris; istana terbelah.": "Para bangsawan dan pendeta menuntut penguasa turun takhta demi pewaris; istana terbelah.",
+  "Penguasa menyerahkan mahkota kepada pewaris sah sekarang juga: suksesi berjalan sungguhan dan kamu melanjutkan sebagai pewaris.": "Penguasa menyerahkan mahkota kepada pewaris yang sah sekarang juga: pewarisan takhta berjalan sungguhan dan anda meneruskan sebagai pewaris.",
+  "Pewaris dalam wasiat diakui dengan gelar dan kehormatan di ": "Pewaris dalam wasiat diakui dengan gelaran dan kehormatan di ",
+  "Pewaris Wasiat": "Pewaris Wasiat",
+  "Pewaris yang ditunjuk wasiat diberi gelar dan prestise: Bangsawan puas, wibawa takhta terluka.": "Pewaris yang ditunjuk wasiat diberi gelaran dan prestij: Bangsawan puas, keabsahan takhta terluka.",
+  "Salinan wasiat dibakar di alun-alun: kabar berhenti, tetapi rakyat bertanya apa yang disembunyikan istana.": "Salinan wasiat dibakar di dataran: khabar berhenti, tetapi rakyat bertanya apa yang disembunyikan istana.",
+  "Salinan wasiat penguasa lama beredar menunjuk pewaris lain; segelnya tampak asli.": "Salinan wasiat penguasa lama beredar menunjuk pewaris lain; meterainya tampak asli.",
+  "Selidiki segel dan saksi wasiat": "Siasat meterai dan saksi wasiat",
+  "Semua salinan wasiat dibakar di alun-alun ": "Semua salinan wasiat dibakar di dataran ",
+  "Serahkan pada musyawarah dewan": "Serahkan pada mesyuarat dewan",
+  "Tekanan Turun Takhta": "Tekanan Turun Takhta",
+  "Tidak ada pewaris sah untuk menerima mahkota.": "Tiada pewaris yang sah untuk menerima mahkota.",
+  "Tidak ada pewaris sah; tuntutan turun takhta kehilangan tujuannya dan istana kembali tenang.": "Tiada pewaris yang sah; tuntutan turun takhta kehilangan tujuannya dan istana kembali tenang.",
+  "Tolak dan tegaskan takhta": "Tolak dan tegaskan takhta",
+  "Tuntutan ditolak di depan istana: wibawa naik, tetapi faksi yang menuntut menyimpan dendam.": "Tuntutan ditolak di hadapan istana: keabsahan naik, tetapi puak yang menuntut menyimpan dendam.",
+  "Tuntutan turun takhta ditolak di depan seluruh istana ": "Tuntutan turun takhta ditolak di hadapan seluruh istana ",
+  "Turun takhta demi pewaris": "Turun takhta demi pewaris",
+  "Wasiat Palsu Beredar": "Wasiat Palsu Beredar"
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -16977,7 +17220,43 @@ CivitasI18N.register('en', 'engine', {
   "Pungut bea jalur tinggi": "Charge a high route toll",
   "Setiap karavan membayar bea besar di gerbang baru: kas terisi, pedagang dan tetangga tersinggung.": "Every caravan pays a heavy toll at the new gate: the treasury fills, but merchants and neighbours are offended.",
   "Usir para kreditur": "Expel the creditors",
-  "Utusan kreditur diusir dari istana: kas selamat hari ini, tetapi plafon kredit separuh 10 tahun, inflasi naik, dan reputasi jatuh.": "The creditors' envoys are expelled from court: the treasury survives today, but the credit limit halves for 10 years, inflation rises, and reputation falls."
+  "Utusan kreditur diusir dari istana: kas selamat hari ini, tetapi plafon kredit separuh 10 tahun, inflasi naik, dan reputasi jatuh.": "The creditors' envoys are expelled from court: the treasury survives today, but the credit limit halves for 10 years, inflation rises, and reputation falls.",
+  " bulan lagi sebelum mengubahnya kembali. Hukum yang berganti tiap bulan tidak dipatuhi siapa pun.": " more months before changing it again. A law that changes every month is obeyed by no one.",
+  " demi pewaris sah; mahkota berpindah tanpa pertumpahan darah dan istana bernapas lega.": " for the lawful heir; the crown passes without bloodshed and the court breathes easy.",
+  " masih terlalu muda untuk menikah (butuh 16 tahun).": " is still too young to marry (16 years required).",
+  " membagi kehormatan dan jabatan; tekanan turun takhta mereda tanpa mahkota berpindah.": " shares out honours and offices; the abdication pressure eases without the crown changing heads.",
+  " palsu; pemalsunya ditangkap dan nama takhta bersih kembali.": " false; the forger is caught and the throne's name is clean again.",
+  " turun takhta di ": " abdicates in ",
+  "); selesaikan dulu sebelum memilih fokus baru.": "); let them finish before choosing a new focus.",
+  "; kabarnya berhenti, tetapi bisik-bisik istana justru bertambah.": "; the news stops, but the court's whispering only grows.",
+  "; mahkota tetap di kepala yang sama, tetapi para penuntut pulang dengan dendam.": "; the crown stays on the same head, but the demanders go home nursing a grudge.",
+  "; para bangsawan puas, wibawa takhta membayarnya.": "; the nobles are pleased, and the throne's authority pays for it.",
+  "Akui pewaris dalam wasiat": "Recognise the heir in the will",
+  "Bakar semua salinan wasiat": "Burn every copy of the will",
+  "Bidang itu baru diubah; istana butuh ": "That field was just changed; the court needs ",
+  "Dewan istana bermusyawarah berbulan-bulan dan membagi kehormatan: tekanan mereda perlahan, dibayar dari kas.": "The court council deliberates for months and shares out honours: the pressure eases slowly, paid from the treasury.",
+  "Juru tulis istana membuktikan segel wasiat di ": "The court scribes prove the will's seal in ",
+  "Juru tulis istana memeriksa segel, tinta, dan saksi: kepalsuan terbongkar dan wibawa takhta pulih.": "Court scribes examine the seal, ink, and witnesses: the forgery is exposed and the throne's authority recovers.",
+  "Mantan Penguasa": "Former Ruler",
+  "Musyawarah dewan di ": "The council deliberation in ",
+  "Para bangsawan dan pendeta menuntut penguasa turun takhta demi pewaris; istana terbelah.": "Nobles and priests demand the ruler abdicate for the heir; the court is split.",
+  "Penguasa menyerahkan mahkota kepada pewaris sah sekarang juga: suksesi berjalan sungguhan dan kamu melanjutkan sebagai pewaris.": "The ruler hands the crown to the lawful heir right now: a real succession happens and you continue as the heir.",
+  "Pewaris dalam wasiat diakui dengan gelar dan kehormatan di ": "The heir in the will is recognised with title and honour in ",
+  "Pewaris Wasiat": "Heir by Will",
+  "Pewaris yang ditunjuk wasiat diberi gelar dan prestise: Bangsawan puas, wibawa takhta terluka.": "The heir named in the will receives title and prestige: the Nobles are pleased, the throne's authority is wounded.",
+  "Salinan wasiat dibakar di alun-alun: kabar berhenti, tetapi rakyat bertanya apa yang disembunyikan istana.": "Copies of the will are burned in the square: the news stops, but the people ask what the court is hiding.",
+  "Salinan wasiat penguasa lama beredar menunjuk pewaris lain; segelnya tampak asli.": "A copy of the old ruler's will circulates naming another heir; its seal looks genuine.",
+  "Selidiki segel dan saksi wasiat": "Investigate the will's seal and witnesses",
+  "Semua salinan wasiat dibakar di alun-alun ": "Every copy of the will is burned in the square of ",
+  "Serahkan pada musyawarah dewan": "Leave it to the council's deliberation",
+  "Tekanan Turun Takhta": "Pressure to Abdicate",
+  "Tidak ada pewaris sah untuk menerima mahkota.": "There is no lawful heir to receive the crown.",
+  "Tidak ada pewaris sah; tuntutan turun takhta kehilangan tujuannya dan istana kembali tenang.": "There is no lawful heir; the abdication demand loses its purpose and the court calms down.",
+  "Tolak dan tegaskan takhta": "Refuse and assert the throne",
+  "Tuntutan ditolak di depan istana: wibawa naik, tetapi faksi yang menuntut menyimpan dendam.": "The demand is refused before the court: authority rises, but the demanding factions nurse a grudge.",
+  "Tuntutan turun takhta ditolak di depan seluruh istana ": "The abdication demand is refused before the whole court of ",
+  "Turun takhta demi pewaris": "Abdicate for the heir",
+  "Wasiat Palsu Beredar": "A Forged Will Circulates"
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -20368,7 +20647,43 @@ CivitasI18N.register('zh', 'engine', {
   "Pungut bea jalur tinggi": "收取高额路线通行费",
   "Setiap karavan membayar bea besar di gerbang baru: kas terisi, pedagang dan tetangga tersinggung.": "每支商队在新城门缴纳重税：国库充盈，但商人与邻国被冒犯。",
   "Usir para kreditur": "驱逐债权人",
-  "Utusan kreditur diusir dari istana: kas selamat hari ini, tetapi plafon kredit separuh 10 tahun, inflasi naik, dan reputasi jatuh.": "债权人的使节被逐出宫廷：国库今日得救，但信用额度减半10年，通胀上升，声誉下跌。"
+  "Utusan kreditur diusir dari istana: kas selamat hari ini, tetapi plafon kredit separuh 10 tahun, inflasi naik, dan reputasi jatuh.": "债权人的使节被逐出宫廷：国库今日得救，但信用额度减半10年，通胀上升，声誉下跌。",
+  " bulan lagi sebelum mengubahnya kembali. Hukum yang berganti tiap bulan tidak dipatuhi siapa pun.": "个月后才能再次更改。每月都变的法律无人遵守。",
+  " demi pewaris sah; mahkota berpindah tanpa pertumpahan darah dan istana bernapas lega.": "让位于合法继承人；王冠无血转移，宫廷松了一口气。",
+  " masih terlalu muda untuk menikah (butuh 16 tahun).": "还太年轻，不能结婚（需要16岁）。",
+  " membagi kehormatan dan jabatan; tekanan turun takhta mereda tanpa mahkota berpindah.": "分配荣誉与职位；退位压力缓解，王冠未易主。",
+  " palsu; pemalsunya ditangkap dan nama takhta bersih kembali.": "是伪造的；伪造者被捕，王座声名恢复清白。",
+  " turun takhta di ": "在以下之地退位：",
+  "); selesaikan dulu sebelum memilih fokus baru.": "）；先完成学业再选择新方向。",
+  "; kabarnya berhenti, tetapi bisik-bisik istana justru bertambah.": "；消息停了，但宫廷的窃窃私语反而更多。",
+  "; mahkota tetap di kepala yang sama, tetapi para penuntut pulang dengan dendam.": "；王冠仍在同一人头上，但要求者怀恨而归。",
+  "; para bangsawan puas, wibawa takhta membayarnya.": "；贵族满意，王座威望为此付出代价。",
+  "Akui pewaris dalam wasiat": "承认遗嘱中的继承人",
+  "Bakar semua salinan wasiat": "烧毁所有遗嘱副本",
+  "Bidang itu baru diubah; istana butuh ": "该领域刚被更改；宫廷还需要",
+  "Dewan istana bermusyawarah berbulan-bulan dan membagi kehormatan: tekanan mereda perlahan, dibayar dari kas.": "宫廷议会商议数月并分配荣誉：压力缓慢缓解，费用由国库支付。",
+  "Juru tulis istana membuktikan segel wasiat di ": "宫廷书记证明遗嘱印章在",
+  "Juru tulis istana memeriksa segel, tinta, dan saksi: kepalsuan terbongkar dan wibawa takhta pulih.": "宫廷书记检查印章、墨水与证人：伪造被揭穿，王座威望恢复。",
+  "Mantan Penguasa": "前任君主",
+  "Musyawarah dewan di ": "议会商议在",
+  "Para bangsawan dan pendeta menuntut penguasa turun takhta demi pewaris; istana terbelah.": "贵族与祭司要求君主退位让给继承人；宫廷分裂。",
+  "Penguasa menyerahkan mahkota kepada pewaris sah sekarang juga: suksesi berjalan sungguhan dan kamu melanjutkan sebagai pewaris.": "君主立即将王冠交给合法继承人：真正的继位发生，你将以继承人身份继续。",
+  "Pewaris dalam wasiat diakui dengan gelar dan kehormatan di ": "遗嘱中的继承人获得头衔与荣誉，在",
+  "Pewaris Wasiat": "遗嘱继承人",
+  "Pewaris yang ditunjuk wasiat diberi gelar dan prestise: Bangsawan puas, wibawa takhta terluka.": "遗嘱指定的继承人获得头衔与威望：贵族满意，王座威望受损。",
+  "Salinan wasiat dibakar di alun-alun: kabar berhenti, tetapi rakyat bertanya apa yang disembunyikan istana.": "遗嘱副本在广场被焚：消息停了，但百姓问宫廷在隐藏什么。",
+  "Salinan wasiat penguasa lama beredar menunjuk pewaris lain; segelnya tampak asli.": "旧君主遗嘱的副本流传，指定另一位继承人；印章看似真迹。",
+  "Selidiki segel dan saksi wasiat": "调查遗嘱印章与证人",
+  "Semua salinan wasiat dibakar di alun-alun ": "所有遗嘱副本在广场被焚：",
+  "Serahkan pada musyawarah dewan": "交由议会商议",
+  "Tekanan Turun Takhta": "退位压力",
+  "Tidak ada pewaris sah untuk menerima mahkota.": "没有合法继承人来接受王冠。",
+  "Tidak ada pewaris sah; tuntutan turun takhta kehilangan tujuannya dan istana kembali tenang.": "没有合法继承人；退位要求失去目的，宫廷恢复平静。",
+  "Tolak dan tegaskan takhta": "拒绝并捍卫王座",
+  "Tuntutan ditolak di depan istana: wibawa naik, tetapi faksi yang menuntut menyimpan dendam.": "要求在宫廷面前被拒绝：威望上升，但提出要求的派系怀恨在心。",
+  "Tuntutan turun takhta ditolak di depan seluruh istana ": "退位要求在整个宫廷面前被拒绝：",
+  "Turun takhta demi pewaris": "退位让给继承人",
+  "Wasiat Palsu Beredar": "伪造遗嘱流传"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -23912,7 +24227,11 @@ CivitasI18N.register('zh', 'map', {
       ctx.fillStyle = g; ctx.fillRect(-90, -120, 1180, 400);
     }
     function paintProvinces(list) {
-      list.forEach(function (p) {
+      list.forEach(function (p0) {
+        /* Geometri ter-cache lintas dunia se-seed: geo.main membawa
+         * objek provinsi dunia lama. Warna/keresahan wajib dari state
+         * kini (provById), bukan pemilik lama sesudah load/new game. */
+        var p = provById[p0.id] || p0;
         var poly = geo.cells[p.id];
         if (!poly || !poly.length) return;
         pathOf(ctx, poly);
@@ -23977,7 +24296,9 @@ CivitasI18N.register('zh', 'map', {
     strokeLines(ctx, geo.rivers);
     ctx.strokeStyle = 'rgba(196,222,226,.5)'; ctx.lineWidth = Math.max(PX(.4), .9);
     strokeLines(ctx, geo.rivers);
-    drawTerrain(ctx, geo, { provinces: geo.main }, mode, s);
+    drawTerrain(ctx, geo, { provinces: geo.main.map(function (q) {
+        return provById[q.id] || q;
+      }) }, mode, s);
     snowWash();
     if (winter) { /* bintik salju ukiran di utara, ter-cache di geometri */
       if (!geo._snow) geo._snow = geo.samples.filter(function (z) {
@@ -29197,6 +29518,7 @@ function throneSituation(d) {
     mercenaryDesertion: 'perang', faithSchism: 'pemberontakan',
     spyCaught: 'pengkhianatan', heirRomance: 'suksesi',
     creditorSeizure: 'krisis', newTradeRoute: 'diplomasi',
+    abdicationPressure: 'suksesi', falseWill: 'pengkhianatan',
     heirIllness: 'suksesi', nobleHostage: 'diplomasi',
     diplomacy: 'diplomasi',
     alliance: 'diplomasi', tribute: 'diplomasi', embargo: 'diplomasi',
