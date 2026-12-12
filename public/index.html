@@ -1493,7 +1493,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'creditorSeizure', name: 'Kreditur Menyita Bea Cukai', icon: '🧾', desc: 'Para kreditur istana menuntut pembayaran; mereka mengancam menyita bea cukai dan pendapatan rute dagang.' },
     { id: 'newTradeRoute', name: 'Jalur Dagang Baru Terbuka', icon: '🧭', desc: 'Pedagang menemukan jalur darat dan laut baru; gerbang kota ramai dan istana bisa memiagamkannya.' },
     { id: 'abdicationPressure', name: 'Tekanan Turun Takhta', icon: '👑', desc: 'Para bangsawan dan pendeta menuntut penguasa turun takhta demi pewaris; istana terbelah.' },
-    { id: 'falseWill', name: 'Wasiat Palsu Beredar', icon: '🖋', desc: 'Salinan wasiat penguasa lama beredar menunjuk pewaris lain; segelnya tampak asli.' }
+    { id: 'falseWill', name: 'Wasiat Palsu Beredar', icon: '🖋', desc: 'Salinan wasiat penguasa lama beredar menunjuk pewaris lain; segelnya tampak asli.' },
+    { id: 'volcanoAsh', name: 'Abu Gunung Berapi', icon: '🌋', desc: 'Gunung di perbatasan meletus kecil; abu menutup ladang, atap, dan sumur provinsi.' },
+    { id: 'royalTour', name: 'Kirab Kerajaan', icon: '🐎', desc: 'Rakyat provinsi mengundang penguasa berkeliling negeri; jalanan dihias dan petisi menumpuk.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2446,7 +2448,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     heirIllness: 0.45, nobleHostage: 0.55, riverDam: 0.7,
     governorInheritance: 0.65, cleanWater: 0.8,
     mercenaryDesertion: 0.6, faithSchism: 0.55, spyCaught: 0.5,
-    creditorSeizure: 0.65, abdicationPressure: 0.55, falseWill: 0.5 };
+    creditorSeizure: 0.65, abdicationPressure: 0.55, falseWill: 0.5,
+    volcanoAsh: 0.8 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -2550,6 +2553,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         desc: 'Pewaris yang ditunjuk wasiat diberi gelar dan prestise: Bangsawan puas, wibawa takhta terluka.' },
       creditorExpel: { label: 'Usir para kreditur',
         desc: 'Utusan kreditur diusir dari istana: kas selamat hari ini, tetapi plafon kredit separuh 10 tahun, inflasi naik, dan reputasi jatuh.' },
+      ashEvacuate: { label: 'Evakuasi dan dapur umum abu',
+        desc: 'Warga lereng diungsikan dan diberi makan dari kas: keresahan berhenti, abu tetap menutup ladang musim ini.' },
+      ashClear: { label: 'Bersihkan abu dan gali sumur baru',
+        desc: 'Regu istana membersihkan atap, jalan, dan sumur: infrastruktur pulih dan abu subur diolah jadi pupuk ladang.' },
+      ashPray: { label: 'Upacara menenangkan gunung',
+        desc: 'Pendeta memimpin upacara di lereng: rakyat tenang dan kesetiaan Pendeta naik, tetapi abu tetap harus dibersihkan sendiri.' },
       ignore: { label: 'Abaikan',
         desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
     };
@@ -3129,6 +3138,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         plan('willRecognize', { relief: 1, ends: true,
           cost: 20 + labor * 0.25 * sev }),
         ignore];
+    } else if (e.type === 'volcanoAsh') {
+      plans = [plan('ashEvacuate', { relief: 1, ends: true,
+          cost: 25 + labor * 0.4 * sev }),
+        plan('ashClear', { relief: 0.85, ends: true,
+          cost: 30 + labor * 0.5 * sev }),
+        plan('ashPray', { relief: 0.55,
+          cost: 12 + labor * 0.15 * sev }),
+        ignore];
     } else if (e.type === 'spyCaught') {
       plans = [plan('spyInterrogate', { relief: 1, ends: true,
           cost: 25 + labor * 0.35 * sev }),
@@ -3701,6 +3718,36 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = 'Para kreditur diusir dari istana ' + names +
         '; kas selamat hari ini, tetapi tidak ada yang mau meminjamkan ' +
         'emas kepada takhta selama bertahun-tahun.';
+    } else if (pl.id === 'ashEvacuate') {
+      provs.forEach(function (p) {
+        p.unrest = clamp(p.unrest - 8, 0, 100);
+        p.scarcity = clamp(p.scarcity + 4, 0, 92);
+      });
+      k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Warga lereng di ' + names + ' diungsikan dan diberi makan ' +
+        'dari dapur umum istana; abu menutup ladang musim ini, tetapi ' +
+        'tidak ada yang kelaparan dan nama takhta harum.';
+    } else if (pl.id === 'ashClear') {
+      provs.forEach(function (p) {
+        p.infrastructure = clamp(p.infrastructure + 10, 0, 100);
+        p.prosperity = clamp(p.prosperity + 6, 5, 100);
+        p.unrest = clamp(p.unrest - 6, 0, 100);
+        p.stocks.grain = p.stocks.grain * 1.05;
+      });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Regu istana membersihkan abu di ' + names + ' dan menggali ' +
+        'sumur baru; abu subur diolah jadi pupuk dan ladang musim ' +
+        'berikutnya justru lebih hijau.';
+    } else if (pl.id === 'ashPray') {
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 9, 0, 100);
+      });
+      k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 4, 0, 100); });
+      msg = 'Upacara menenangkan gunung di ' + names + ' membuat rakyat ' +
+        'bernapas lega; para pendeta dipuji, abu dibersihkan perlahan ' +
+        'oleh tangan warga sendiri.';
     } else if (pl.id === 'abdicateHeir') {
       var oldRuler = ch(state, k.rulerId);
       var heirAb = heirOf(state, k);
@@ -3894,6 +3941,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if ((pers.diplomacy || 0.5) >= 0.55 && afford(by.willInvestigate, 40)) choice = 'willInvestigate';
       else if (cruel && afford(by.willBurn, 20)) choice = 'willBurn';
       else if (afford(by.willRecognize, 30)) choice = 'willRecognize';
+    } else if (e.type === 'volcanoAsh') {
+      if ((pers.economy || 0.5) >= 0.5 && afford(by.ashClear, 60)) choice = 'ashClear';
+      else if (kind && afford(by.ashEvacuate, 40)) choice = 'ashEvacuate';
+      else if (afford(by.ashPray, 20)) choice = 'ashPray';
     } else if (e.type === 'spyCaught') {
       /* Kejam mengeksekusi, diplomat menukar, yang lain mengorek
        * jaringannya sampai habis. */
@@ -5349,6 +5400,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
     return Math.round(limit);
   }
+  /* Prestise dari menggalang/mengabdi dibatasi per tahun supaya
+   * pengasingan tidak jadi keran prestise tanpa akhir. */
+  function prestigeAllowance(state, amount) {
+    if (!state.player.actionAt) state.player.actionAt = {};
+    var key = 'prestigeYear' + state.date.year;
+    var used = state.player.actionAt[key] || 0;
+    var grant = Math.max(0, Math.min(amount, 24 - used));
+    state.player.actionAt[key] = used + grant;
+    return grant;
+  }
   function performAction(state, action) {
     if (!state || !action || !action.type) return no('Aksi tidak dikenal.');
     if (state.version !== 2) migrateState(state); else repairState(state);
@@ -5382,6 +5443,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         var b = byId(BUILDINGS, action.buildingId);
         if (!p || p.ownerId !== k.id) return no('Provinsi itu bukan wilayahmu.');
         if (!b) return no('Bangunan tidak dikenal.');
+        if (b.id === 'port' && !p.coastal && p.terrain !== 'river') {
+          return no('Pelabuhan butuh pesisir atau sungai besar; ' + p.name +
+            ' di daratan tidak punya dermaga untuk kapal dagang. Bangun pasar atau jalan di sini, pelabuhan di provinsi pesisir/sungai.');
+        }
         var level = p.buildings[b.id] || 0;
         if (level >= 5) return no(b.name + ' di ' + p.name + ' sudah tingkat tertinggi.');
         cost = buildCostOf(state, k, p, b, true);
@@ -5806,6 +5871,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           if (!inMyLand && !myKinC) return no(c.name +
             ' berada di luar yurisdiksimu; pengawalmu tidak bisa menangkap orang di negeri asing. Perang, klaim, atau diplomasi adalah jalanmu ke sana.');
           c.imprisoned = true; c.imprisonedYear = state.date.year; c.imprisonedMonth = state.date.month;
+          /* Gubernur yang dipenjara dicopot jabatannya: bonus pajak
+           * provinsi tidak lagi jalan dari dalam sel. */
+          if (k.governors) Object.keys(k.governors).forEach(function (pid) {
+            if (k.governors[pid] === c.id) delete k.governors[pid];
+          });
           k.legitimacy = clamp(k.legitimacy - 4, 1, 100);
           /* Memenjarakan pemimpin faksi bukan tombol gratis: faksinya
            * marah besar dan segera mengangkat pemimpin baru yang
@@ -5937,6 +6007,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         return ok('Kamu menikah dengan ' + spouse.name + ', bangsawan dari keluarga terpandang.');
       }
       case 'gatherSupport': {
+        /* Menggalang dukungan adalah jalan orang tanpa takhta
+         * (pengasingan/bangsawan/vasal), bukan keran emas pribadi
+         * dan prestise raja yang sedang memerintah. */
+        if (k && !k.vassalOf) return no('Kamu sudah memerintah kerajaanmu sendiri; pendukungmu adalah rakyat dan faksimu. Galang mereka lewat pesta, dewan, dan kebijakan.');
         if (!state.player.actionAt) state.player.actionAt = {};
         if (absMonth(state) - (state.player.actionAt.gatherSupport || -99999) < 1) {
           return no('Para pendukung sudah berkumpul bulan ini. Jalankan waktu ke bulan berikutnya untuk menggalang lagi.');
@@ -5945,11 +6019,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         var gain = 9 + pc.stats.diplomacy * 0.5 + rng(state) * 6;
         state.player.influence = clamp(state.player.influence + gain, 0, 200);
         state.player.personalGold += ri(state, 4, 14);
-        pc.prestige += 4;
+        pc.prestige += prestigeAllowance(state, 4);
         return ok('Pendukung lama, veteran, dan bangsawan kecewa berkumpul. Pengaruh kini ' +
           Math.round(state.player.influence) + '.');
       }
       case 'serveHost': {
+        if (k && !k.vassalOf) return no('Kamu sudah memerintah kerajaanmu sendiri; mengabdi kepada istana asing bukan lagi jalanmu. Pimpin pasukan dan istanamu sendiri.');
         if (!state.player.actionAt) state.player.actionAt = {};
         if (absMonth(state) - (state.player.actionAt.serveHost || -99999) < 1) {
           return no('Pengabdian bulan ini sudah dibayar. Jalankan waktu ke bulan berikutnya.');
@@ -5963,7 +6038,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         var pay = ri(state, 25, 55) + pc.stats.martial;
         state.player.personalGold += pay;
         state.player.influence = clamp(state.player.influence + 5 + rng(state) * 5, 0, 200);
-        pc.prestige += 6;
+        pc.prestige += prestigeAllowance(state, 6);
         if (state.player.status === 'exile') state.player.status = 'noble';
         return ok('Kamu mengabdi' + (host ? ' kepada ' + host.name : '') +
           ' sebagai panglima dan penasihat: +' + pay + ' emas pribadi, pengaruh naik.');
@@ -6880,13 +6955,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     governorInheritance: 4, cleanWater: 4, foreignCaravan: 3,
     ancientRuins: 4, mercenaryDesertion: 4, faithSchism: 5,
     spyCaught: 3, heirRomance: 3, creditorSeizure: 4, newTradeRoute: 3,
-    abdicationPressure: 4, falseWill: 4 };
+    abdicationPressure: 4, falseWill: 4, volcanoAsh: 4, royalTour: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
     'heirIllness', 'nobleHostage', 'riverDam', 'governorInheritance',
     'cleanWater', 'mercenaryDesertion', 'faithSchism', 'spyCaught',
-    'creditorSeizure', 'abdicationPressure', 'falseWill'];
+    'creditorSeizure', 'abdicationPressure', 'falseWill', 'volcanoAsh'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -6942,6 +7017,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'falseWill') return ['willInvestigate', 'willBurn', 'willRecognize', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'volcanoAsh') return ['ashEvacuate', 'ashClear', 'ashPray', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'royalTour') return [
+      { id: 'tourGrand', label: 'Kirab agung keliling negeri', desc: 'Rombongan istana berkeliling provinsi dengan pesta dan hadiah: legitimasi dan kesetiaan faksi naik besar, kas berkurang nyata.' },
+      { id: 'tourListen', label: 'Kirab sederhana dengar petisi', desc: 'Penguasa mendengar petisi rakyat dan membetulkan pungutan liar: keresahan turun dan reputasi naik, biaya kecil.' },
+      { id: 'tourTax', label: 'Kirab sambil pungut tunggakan', desc: 'Juru pungut ikut rombongan menagih tunggakan pajak provinsi: kas terisi, rakyat dan Bangsawan tersinggung.' },
+      { id: 'ignore', label: 'Tunda kirab tahun ini', desc: 'Undangan provinsi dijawab surat sopan; jalanan yang sudah dihias dibiarkan sepi.' }];
     if (kind === 'newTradeRoute') return [
       { id: 'routeCharter', label: 'Piagamkan jalur dagang baru', desc: 'Istana membiayai pengawalan, gudang, dan piagam jalur: kemakmuran dan rute dagang provinsi naik nyata.' },
       { id: 'routeFreePort', label: 'Jadikan gerbang bebas bea', desc: 'Bea jalur dibebaskan untuk menarik pedagang: penduduk dan kemakmuran naik, faksi Pedagang setia.' },
@@ -7456,6 +7538,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if ((ownerK.faithUnity || 0) < 65 ||
           (priestFac && priestFac.loyalty < 52)) add('faithSchism', 7);
     }
+    /* Abu gunung hanya di provinsi pegunungan/perbukitan; kirab
+     * kerajaan lahir di ibu kota negeri yang cukup besar dan tidak
+     * sedang berperang di rumah sendiri. */
+    if (p.terrain === 'mountains') add('volcanoAsh', 2);
+    else if (p.terrain === 'hills') add('volcanoAsh', 1);
+    if (p.capital && ownerK && ownerK.alive &&
+        (ownerK.legitimacy || 50) >= 35) add('royalTour', 2);
     if (ownerK && ownerK.alive) {
       var nobleFac = (ownerK.factions || []).filter(function (f) {
         return f.name === 'Bangsawan';
@@ -7784,6 +7873,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         } else if (e.type === 'falseWill') {
           p.unrest = clamp(p.unrest + 1.4 * s, 0, 100);
           if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.45 * s, 1, 100);
+        } else if (e.type === 'volcanoAsh') {
+          p.unrest = clamp(p.unrest + 1.9 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 1.1 * s, 5, 100);
+          p.scarcity = clamp(p.scarcity + 1.6 * s, 0, 92);
+        } else if (e.type === 'royalTour') {
+          p.unrest = clamp(p.unrest - 0.9 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity + 0.8 * s, 5, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy + 0.25 * s, 1, 100);
         } else if (e.type === 'newTradeRoute') {
           p.prosperity = clamp(p.prosperity + 1.4 * s, 5, 100);
           p.unrest = clamp(p.unrest - 1.0 * s, 0, 100);
@@ -9914,6 +10011,30 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (p) p.unrest = clamp(p.unrest + 4, 0, 100);
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
       msg = 'Bea jalur tinggi mengumpulkan ' + tollGold + ' emas. Kas terisi, tetapi para pedagang bersumpah mencari jalan lain.';
+    } else if (choiceId === 'tourGrand') {
+      payOrCredit(state, k, 90);
+      k.legitimacy = clamp(k.legitimacy + 6, 1, 100);
+      k.factions.forEach(function (f) { f.loyalty = clamp(f.loyalty + 6, 0, 100); });
+      if (p) { p.unrest = clamp(p.unrest - 8, 0, 100); p.prosperity = clamp(p.prosperity + 5, 5, 100); }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      msg = 'Kirab agung keliling negeri disambut pesta di setiap kota; rakyat melihat penguasanya sendiri dan legitimasi takhta naik nyata.';
+    } else if (choiceId === 'tourListen') {
+      payOrCredit(state, k, 30);
+      k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+      k.reputation = clamp((k.reputation || 62) + 3, 0, 100);
+      if (p) { p.unrest = clamp(p.unrest - 10, 0, 100); }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      msg = 'Penguasa mendengar petisi rakyat satu per satu dan membatalkan pungutan liar; keresahan provinsi turun dan nama takhta harum.';
+    } else if (choiceId === 'tourTax') {
+      var tourGold = Math.round(70 + need * 0.6);
+      k.gold = round1(k.gold + tourGold);
+      k.legitimacy = clamp(k.legitimacy - 3, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 7, 0, 100);
+      });
+      if (p) p.unrest = clamp(p.unrest + 7, 0, 100);
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      msg = 'Kirab kerajaan berubah jadi penagihan tunggakan sebesar ' + tourGold + ' emas. Kas terisi, tetapi rakyat pulang dengan wajah masam.';
     } else if (choiceId === 'ignore') {
       if (p) p.unrest = clamp(p.unrest + 4, 0, 100);
       msg = 'Istana memilih tidak campur tangan. Kehidupan berjalan, dengan segala akibatnya.';
@@ -10427,10 +10548,29 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       /* Perang yang sudah berjalan ditolak SEBELUM casus ditulis, supaya
        * tuntutan gagal tidak meninggalkan alasan perang gratis. */
       if (activeWarBetween(state, k.id, target.id)) return no('Kalian sudah berperang.');
+      /* Klaim bukan jalan menembus gencatan gratis dan bukan keran
+       * legitimasi berulang: gencatan dihormati (pelanggaran tetap
+       * lewat declareWar dengan hukumannya), tuntutan berjedah
+       * 12 bulan per sasaran, bonus legitimasi sekali per klaim,
+       * dan klaim fabrikasi habis dipakai menuntut. */
+      ensureKingdomV2(state, k);
+      if ((k.truces || {})[target.id] >= state.date.year) {
+        return no('Gencatan dengan ' + target.name + ' masih berlaku sampai ' +
+          k.truces[target.id] + '; klaimmu tidak hilang, tuntut sesudah gencatan berakhir atau langgar terang-terangan lewat pernyataan perang.');
+      }
+      if (absMonth(state) - ((k.envoyAt || {})['press:' + target.id] || -99999) < 12) {
+        return no('Tuntutan klaim atas ' + target.name + ' baru saja diajukan tahun ini; istana butuh waktu menyiapkan pasukan dan alasan berikutnya.');
+      }
       var w = startWar(state, k, target, 'menuntut klaim takhta dinasti');
       if (!w) return no('Kalian sudah berperang.');
+      k.envoyAt['press:' + target.id] = absMonth(state);
       k.casusBelli[target.id] = state.date.year + 10;
-      k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+      if (!pc.claimPressed) pc.claimPressed = {};
+      if (!pc.claimPressed[target.id]) {
+        pc.claimPressed[target.id] = 1;
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+      }
+      if (pc.fabricatedClaims) delete pc.fabricatedClaims[target.id];
       return ok('Klaim dinasti dituntut dengan senjata terhadap ' + target.name + '.');
     }
     if (type === 'defensivePact') {
@@ -13951,7 +14091,44 @@ CivitasI18N.register('ms', 'engine', {
   "Tuntutan ditolak di depan istana: wibawa naik, tetapi faksi yang menuntut menyimpan dendam.": "Tuntutan ditolak di hadapan istana: keabsahan naik, tetapi puak yang menuntut menyimpan dendam.",
   "Tuntutan turun takhta ditolak di depan seluruh istana ": "Tuntutan turun takhta ditolak di hadapan seluruh istana ",
   "Turun takhta demi pewaris": "Turun takhta demi pewaris",
-  "Wasiat Palsu Beredar": "Wasiat Palsu Beredar"
+  "Wasiat Palsu Beredar": "Wasiat Palsu Beredar",
+  " baru saja diajukan tahun ini; istana butuh waktu menyiapkan pasukan dan alasan berikutnya.": " baru sahaja diajukan tahun ini; istana perlu masa menyiapkan pasukan dan alasan seterusnya.",
+  " dan menggali sumur baru; abu subur diolah jadi pupuk dan ladang musim berikutnya justru lebih hijau.": " dan menggali perigi baharu; abu subur diolah menjadi baja dan ladang musim berikutnya justru lebih hijau.",
+  " di daratan tidak punya dermaga untuk kapal dagang. Bangun pasar atau jalan di sini, pelabuhan di provinsi pesisir/sungai.": " di daratan tiada dermaga untuk kapal dagang. Bina pasar atau jalan di sini, pelabuhan di wilayah pesisir/sungai.",
+  " diungsikan dan diberi makan dari dapur umum istana; abu menutup ladang musim ini, tetapi tidak ada yang kelaparan dan nama takhta harum.": " dipindahkan dan diberi makan dari dapur umum istana; abu menutup ladang musim ini, tetapi tiada yang kelaparan dan nama takhta harum.",
+  " emas. Kas terisi, tetapi rakyat pulang dengan wajah masam.": " emas. Perbendaharaan terisi, tetapi rakyat pulang dengan wajah masam.",
+  " masih berlaku sampai ": " masih berkuat kuasa sehingga ",
+  " membuat rakyat bernapas lega; para pendeta dipuji, abu dibersihkan perlahan oleh tangan warga sendiri.": " membuat rakyat bernafas lega; para pendeta dipuji, abu dibersihkan perlahan oleh tangan warga sendiri.",
+  "; klaimmu tidak hilang, tuntut sesudah gencatan berakhir atau langgar terang-terangan lewat pernyataan perang.": "; tuntutan anda tidak hilang, tuntut selepas gencatan berakhir atau langgar terang-terangan melalui pengisytiharan perang.",
+  "Abu Gunung Berapi": "Abu Gunung Berapi",
+  "Bersihkan abu dan gali sumur baru": "Bersihkan abu dan gali perigi baharu",
+  "Evakuasi dan dapur umum abu": "Pemindahan dan dapur umum abu",
+  "Gencatan dengan ": "Gencatan dengan ",
+  "Gunung di perbatasan meletus kecil; abu menutup ladang, atap, dan sumur provinsi.": "Gunung di sempadan meletus kecil; abu menutup ladang, bumbung, dan perigi wilayah.",
+  "Juru pungut ikut rombongan menagih tunggakan pajak provinsi: kas terisi, rakyat dan Bangsawan tersinggung.": "Pemungut cukai ikut rombongan menuntut tunggakan cukai wilayah: perbendaharaan terisi, rakyat dan Bangsawan tersinggung.",
+  "Kamu sudah memerintah kerajaanmu sendiri; mengabdi kepada istana asing bukan lagi jalanmu. Pimpin pasukan dan istanamu sendiri.": "Anda sudah memerintah kerajaan anda sendiri; mengabdi kepada istana asing bukan lagi jalan anda. Pimpin pasukan dan istana anda sendiri.",
+  "Kamu sudah memerintah kerajaanmu sendiri; pendukungmu adalah rakyat dan faksimu. Galang mereka lewat pesta, dewan, dan kebijakan.": "Anda sudah memerintah kerajaan anda sendiri; penyokong anda ialah rakyat dan puak anda. Galang mereka melalui pesta, dewan, dan dasar.",
+  "Kirab agung keliling negeri": "Perarakan agung keliling negeri",
+  "Kirab agung keliling negeri disambut pesta di setiap kota; rakyat melihat penguasanya sendiri dan legitimasi takhta naik nyata.": "Perarakan agung keliling negeri disambut pesta di setiap bandar; rakyat melihat penguasanya sendiri dan keabsahan takhta naik nyata.",
+  "Kirab Kerajaan": "Perarakan Kerajaan",
+  "Kirab kerajaan berubah jadi penagihan tunggakan sebesar ": "Perarakan kerajaan bertukar menjadi penuntutan tunggakan sebesar ",
+  "Kirab sambil pungut tunggakan": "Perarakan sambil pungut tunggakan",
+  "Kirab sederhana dengar petisi": "Perarakan sederhana dengar petisyen",
+  "Pelabuhan butuh pesisir atau sungai besar; ": "Pelabuhan perlu pesisir atau sungai besar; ",
+  "Pendeta memimpin upacara di lereng: rakyat tenang dan kesetiaan Pendeta naik, tetapi abu tetap harus dibersihkan sendiri.": "Pendeta memimpin upacara di lereng: rakyat tenang dan kesetiaan Pendeta naik, tetapi abu tetap perlu dibersihkan sendiri.",
+  "Penguasa mendengar petisi rakyat dan membetulkan pungutan liar: keresahan turun dan reputasi naik, biaya kecil.": "Penguasa mendengar petisyen rakyat dan membetulkan pungutan liar: keresahan turun dan reputasi naik, kos kecil.",
+  "Penguasa mendengar petisi rakyat satu per satu dan membatalkan pungutan liar; keresahan provinsi turun dan nama takhta harum.": "Penguasa mendengar petisyen rakyat satu per satu dan membatalkan pungutan liar; keresahan wilayah turun dan nama takhta harum.",
+  "Rakyat provinsi mengundang penguasa berkeliling negeri; jalanan dihias dan petisi menumpuk.": "Rakyat wilayah mengundang penguasa berkeliling negeri; jalanan dihias dan petisyen menimbun.",
+  "Regu istana membersihkan abu di ": "Pasukan istana membersihkan abu di ",
+  "Regu istana membersihkan atap, jalan, dan sumur: infrastruktur pulih dan abu subur diolah jadi pupuk ladang.": "Pasukan istana membersihkan bumbung, jalan, dan perigi: infrastruktur pulih dan abu subur diolah menjadi baja ladang.",
+  "Rombongan istana berkeliling provinsi dengan pesta dan hadiah: legitimasi dan kesetiaan faksi naik besar, kas berkurang nyata.": "Rombongan istana berkeliling wilayah dengan pesta dan hadiah: keabsahan dan kesetiaan puak naik besar, perbendaharaan berkurang nyata.",
+  "Tunda kirab tahun ini": "Tunda perarakan tahun ini",
+  "Tuntutan klaim atas ": "Tuntutan takhta atas ",
+  "Undangan provinsi dijawab surat sopan; jalanan yang sudah dihias dibiarkan sepi.": "Undangan wilayah dijawab surat sopan; jalanan yang sudah dihias dibiarkan sepi.",
+  "Upacara menenangkan gunung": "Upacara menenangkan gunung",
+  "Upacara menenangkan gunung di ": "Upacara menenangkan gunung di ",
+  "Warga lereng di ": "Warga lereng di ",
+  "Warga lereng diungsikan dan diberi makan dari kas: keresahan berhenti, abu tetap menutup ladang musim ini.": "Warga lereng dipindahkan dan diberi makan dari perbendaharaan: keresahan berhenti, abu tetap menutup ladang musim ini."
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -17256,7 +17433,44 @@ CivitasI18N.register('en', 'engine', {
   "Tuntutan ditolak di depan istana: wibawa naik, tetapi faksi yang menuntut menyimpan dendam.": "The demand is refused before the court: authority rises, but the demanding factions nurse a grudge.",
   "Tuntutan turun takhta ditolak di depan seluruh istana ": "The abdication demand is refused before the whole court of ",
   "Turun takhta demi pewaris": "Abdicate for the heir",
-  "Wasiat Palsu Beredar": "A Forged Will Circulates"
+  "Wasiat Palsu Beredar": "A Forged Will Circulates",
+  " baru saja diajukan tahun ini; istana butuh waktu menyiapkan pasukan dan alasan berikutnya.": " was only pressed this year; the court needs time to prepare troops and the next justification.",
+  " dan menggali sumur baru; abu subur diolah jadi pupuk dan ladang musim berikutnya justru lebih hijau.": " and dig new wells; the fertile ash is worked into fertiliser and next season's fields are greener for it.",
+  " di daratan tidak punya dermaga untuk kapal dagang. Bangun pasar atau jalan di sini, pelabuhan di provinsi pesisir/sungai.": " inland has no quay for merchant ships. Build a market or roads here, and the port in a coastal or river province.",
+  " diungsikan dan diberi makan dari dapur umum istana; abu menutup ladang musim ini, tetapi tidak ada yang kelaparan dan nama takhta harum.": " are evacuated and fed from the palace soup kitchens; ash covers the fields this season, but no one starves and the throne's name is fragrant.",
+  " emas. Kas terisi, tetapi rakyat pulang dengan wajah masam.": " gold. The treasury fills, but the people go home sour-faced.",
+  " masih berlaku sampai ": " still holds until ",
+  " membuat rakyat bernapas lega; para pendeta dipuji, abu dibersihkan perlahan oleh tangan warga sendiri.": " lets the people breathe easy; the priests are praised, and the ash is cleared slowly by the people's own hands.",
+  "; klaimmu tidak hilang, tuntut sesudah gencatan berakhir atau langgar terang-terangan lewat pernyataan perang.": "; your claim is not lost — press it after the truce ends, or break it openly with a declaration of war.",
+  "Abu Gunung Berapi": "Volcanic Ash",
+  "Bersihkan abu dan gali sumur baru": "Clear the ash and dig new wells",
+  "Evakuasi dan dapur umum abu": "Evacuation and ash soup kitchens",
+  "Gencatan dengan ": "The truce with ",
+  "Gunung di perbatasan meletus kecil; abu menutup ladang, atap, dan sumur provinsi.": "A border mountain erupts modestly; ash covers the province's fields, roofs, and wells.",
+  "Juru pungut ikut rombongan menagih tunggakan pajak provinsi: kas terisi, rakyat dan Bangsawan tersinggung.": "Tax collectors ride with the procession to claim the province's arrears: the treasury fills, people and Nobles take offence.",
+  "Kamu sudah memerintah kerajaanmu sendiri; mengabdi kepada istana asing bukan lagi jalanmu. Pimpin pasukan dan istanamu sendiri.": "You already rule your own kingdom; serving a foreign court is no longer your path. Lead your own armies and court.",
+  "Kamu sudah memerintah kerajaanmu sendiri; pendukungmu adalah rakyat dan faksimu. Galang mereka lewat pesta, dewan, dan kebijakan.": "You already rule your own kingdom; your supporters are your people and factions. Rally them through feasts, council, and policy.",
+  "Kirab agung keliling negeri": "A grand progress around the realm",
+  "Kirab agung keliling negeri disambut pesta di setiap kota; rakyat melihat penguasanya sendiri dan legitimasi takhta naik nyata.": "The grand progress is welcomed with feasts in every town; the people see their own ruler and the throne's legitimacy rises clearly.",
+  "Kirab Kerajaan": "The Royal Progress",
+  "Kirab kerajaan berubah jadi penagihan tunggakan sebesar ": "The royal progress turns into collecting arrears of ",
+  "Kirab sambil pungut tunggakan": "Progress while collecting arrears",
+  "Kirab sederhana dengar petisi": "A modest progress to hear petitions",
+  "Pelabuhan butuh pesisir atau sungai besar; ": "A port needs a coast or a great river; ",
+  "Pendeta memimpin upacara di lereng: rakyat tenang dan kesetiaan Pendeta naik, tetapi abu tetap harus dibersihkan sendiri.": "Priests lead a rite on the slopes: the people calm and Priest loyalty rises, but the ash must still be cleared by hand.",
+  "Penguasa mendengar petisi rakyat dan membetulkan pungutan liar: keresahan turun dan reputasi naik, biaya kecil.": "The ruler hears the people's petitions and corrects illegal levies: unrest falls and reputation rises, at small cost.",
+  "Penguasa mendengar petisi rakyat satu per satu dan membatalkan pungutan liar; keresahan provinsi turun dan nama takhta harum.": "The ruler hears petitions one by one and cancels illegal levies; provincial unrest falls and the throne's name is fragrant.",
+  "Rakyat provinsi mengundang penguasa berkeliling negeri; jalanan dihias dan petisi menumpuk.": "The province's people invite the ruler to tour the realm; streets are decorated and petitions pile up.",
+  "Regu istana membersihkan abu di ": "Palace crews clear the ash in ",
+  "Regu istana membersihkan atap, jalan, dan sumur: infrastruktur pulih dan abu subur diolah jadi pupuk ladang.": "Palace crews clear roofs, roads, and wells: infrastructure recovers and fertile ash becomes field fertiliser.",
+  "Rombongan istana berkeliling provinsi dengan pesta dan hadiah: legitimasi dan kesetiaan faksi naik besar, kas berkurang nyata.": "The court procession tours the province with feasts and gifts: legitimacy and faction loyalty rise greatly, the treasury visibly shrinks.",
+  "Tunda kirab tahun ini": "Postpone the progress this year",
+  "Tuntutan klaim atas ": "The claim pressed on ",
+  "Undangan provinsi dijawab surat sopan; jalanan yang sudah dihias dibiarkan sepi.": "The province's invitation is answered with a polite letter; the decorated streets are left quiet.",
+  "Upacara menenangkan gunung": "A rite to calm the mountain",
+  "Upacara menenangkan gunung di ": "The rite to calm the mountain in ",
+  "Warga lereng di ": "The slope dwellers of ",
+  "Warga lereng diungsikan dan diberi makan dari kas: keresahan berhenti, abu tetap menutup ladang musim ini.": "Slope dwellers are evacuated and fed from the treasury: unrest stops, ash still covers the fields this season."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -20683,7 +20897,44 @@ CivitasI18N.register('zh', 'engine', {
   "Tuntutan ditolak di depan istana: wibawa naik, tetapi faksi yang menuntut menyimpan dendam.": "要求在宫廷面前被拒绝：威望上升，但提出要求的派系怀恨在心。",
   "Tuntutan turun takhta ditolak di depan seluruh istana ": "退位要求在整个宫廷面前被拒绝：",
   "Turun takhta demi pewaris": "退位让给继承人",
-  "Wasiat Palsu Beredar": "伪造遗嘱流传"
+  "Wasiat Palsu Beredar": "伪造遗嘱流传",
+  " baru saja diajukan tahun ini; istana butuh waktu menyiapkan pasukan dan alasan berikutnya.": "今年刚提出过；宫廷需要时间整备军队与下一个理由。",
+  " dan menggali sumur baru; abu subur diolah jadi pupuk dan ladang musim berikutnya justru lebih hijau.": "并挖新井；肥沃的火山灰被做成肥料，下一季的田地反而更绿。",
+  " di daratan tidak punya dermaga untuk kapal dagang. Bangun pasar atau jalan di sini, pelabuhan di provinsi pesisir/sungai.": "位于内陆，没有商船码头。在这里建市场或道路，把港口建在沿海或沿河省份。",
+  " diungsikan dan diberi makan dari dapur umum istana; abu menutup ladang musim ini, tetapi tidak ada yang kelaparan dan nama takhta harum.": "被疏散并由宫廷公共厨房供食；火山灰盖住本季田地，但无人挨饿，王座声名远扬。",
+  " emas. Kas terisi, tetapi rakyat pulang dengan wajah masam.": "金币。国库充盈，但百姓沉着脸回家。",
+  " masih berlaku sampai ": "仍有效至",
+  " membuat rakyat bernapas lega; para pendeta dipuji, abu dibersihkan perlahan oleh tangan warga sendiri.": "让百姓松了一口气；祭司受到称赞，火山灰由百姓亲手慢慢清理。",
+  "; klaimmu tidak hilang, tuntut sesudah gencatan berakhir atau langgar terang-terangan lewat pernyataan perang.": "；你的宣称不会消失——等停战结束后再提出，或公开宣战撕毁它。",
+  "Abu Gunung Berapi": "火山灰",
+  "Bersihkan abu dan gali sumur baru": "清理火山灰并挖新井",
+  "Evakuasi dan dapur umum abu": "疏散与火山灰公共厨房",
+  "Gencatan dengan ": "与以下国家的停战：",
+  "Gunung di perbatasan meletus kecil; abu menutup ladang, atap, dan sumur provinsi.": "边境山峰小规模喷发；火山灰盖住该省的田地、屋顶与水井。",
+  "Juru pungut ikut rombongan menagih tunggakan pajak provinsi: kas terisi, rakyat dan Bangsawan tersinggung.": "税吏随队伍催缴该省欠税：国库充盈，百姓与贵族心生不满。",
+  "Kamu sudah memerintah kerajaanmu sendiri; mengabdi kepada istana asing bukan lagi jalanmu. Pimpin pasukan dan istanamu sendiri.": "你已统治自己的王国；效力外国宫廷不再是你的道路。统率你自己的军队与宫廷吧。",
+  "Kamu sudah memerintah kerajaanmu sendiri; pendukungmu adalah rakyat dan faksimu. Galang mereka lewat pesta, dewan, dan kebijakan.": "你已统治自己的王国；你的支持者是百姓与各派系。用宴会、议会与政策凝聚他们吧。",
+  "Kirab agung keliling negeri": "盛大巡游全国",
+  "Kirab agung keliling negeri disambut pesta di setiap kota; rakyat melihat penguasanya sendiri dan legitimasi takhta naik nyata.": "盛大巡游在每座城镇都受到宴会欢迎；百姓见到自己的君主，王座合法性明显上升。",
+  "Kirab Kerajaan": "王室巡游",
+  "Kirab kerajaan berubah jadi penagihan tunggakan sebesar ": "王室巡游变成了催缴欠款，金额为",
+  "Kirab sambil pungut tunggakan": "巡游同时催缴欠款",
+  "Kirab sederhana dengar petisi": "简朴巡游听取请愿",
+  "Pelabuhan butuh pesisir atau sungai besar; ": "港口需要海岸或大河；",
+  "Pendeta memimpin upacara di lereng: rakyat tenang dan kesetiaan Pendeta naik, tetapi abu tetap harus dibersihkan sendiri.": "祭司在山坡主持仪式：百姓安定，祭司忠诚上升，但火山灰仍需亲手清理。",
+  "Penguasa mendengar petisi rakyat dan membetulkan pungutan liar: keresahan turun dan reputasi naik, biaya kecil.": "君主听取百姓请愿并纠正非法摊派：动荡下降，声望上升，费用很小。",
+  "Penguasa mendengar petisi rakyat satu per satu dan membatalkan pungutan liar; keresahan provinsi turun dan nama takhta harum.": "君主逐一听取请愿并取消非法摊派；该省动荡下降，王座声名远扬。",
+  "Rakyat provinsi mengundang penguasa berkeliling negeri; jalanan dihias dan petisi menumpuk.": "该省百姓邀请君主巡游全国；街道张灯结彩，请愿堆积如山。",
+  "Regu istana membersihkan abu di ": "宫廷队伍清理以下之地的火山灰：",
+  "Regu istana membersihkan atap, jalan, dan sumur: infrastruktur pulih dan abu subur diolah jadi pupuk ladang.": "宫廷队伍清理屋顶、道路与水井：基础设施恢复，肥沃火山灰成为田地肥料。",
+  "Rombongan istana berkeliling provinsi dengan pesta dan hadiah: legitimasi dan kesetiaan faksi naik besar, kas berkurang nyata.": "宫廷队伍带着宴会与礼物巡游该省：合法性与派系忠诚大幅上升，国库明显减少。",
+  "Tunda kirab tahun ini": "今年推迟巡游",
+  "Tuntutan klaim atas ": "对以下王座的宣称：",
+  "Undangan provinsi dijawab surat sopan; jalanan yang sudah dihias dibiarkan sepi.": "该省的邀请只收到一封礼貌的回信；装饰好的街道空无一人。",
+  "Upacara menenangkan gunung": "安抚山神的仪式",
+  "Upacara menenangkan gunung di ": "在以下之地安抚山神的仪式：",
+  "Warga lereng di ": "以下之地的山坡居民：",
+  "Warga lereng diungsikan dan diberi makan dari kas: keresahan berhenti, abu tetap menutup ladang musim ini.": "山坡居民被疏散并由国库供食：动荡停止，火山灰仍盖住本季田地。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -29519,6 +29770,7 @@ function throneSituation(d) {
     spyCaught: 'pengkhianatan', heirRomance: 'suksesi',
     creditorSeizure: 'krisis', newTradeRoute: 'diplomasi',
     abdicationPressure: 'suksesi', falseWill: 'pengkhianatan',
+    volcanoAsh: 'kekeringan', royalTour: 'rapat',
     heirIllness: 'suksesi', nobleHostage: 'diplomasi',
     diplomacy: 'diplomasi',
     alliance: 'diplomasi', tribute: 'diplomasi', embargo: 'diplomasi',
@@ -29635,7 +29887,19 @@ function throneChoiceVoice(c, situation) {
     creditorExpel: ['tegas', 'panglima', 'berat'],
     routeCharter: ['diplomasi', 'bendahara', 'baik'],
     routeFreePort: ['diplomasi', 'rakyat', 'baik'],
-    routeToll: ['pajak_darurat', 'bendahara', 'berat']
+    routeToll: ['pajak_darurat', 'bendahara', 'berat'],
+    abdicateHeir: ['damai', 'penasihat', 'baik'],
+    abdicateRefuse: ['tegas', 'panglima', 'berat'],
+    abdicateCouncil: ['diplomasi', 'penasihat', 'baik'],
+    willInvestigate: ['selidiki', 'matamata', 'baik'],
+    willBurn: ['tegas', 'penasihat', 'berat'],
+    willRecognize: ['diplomasi', 'penasihat', 'baik'],
+    ashEvacuate: ['bantu_rakyat', 'rakyat', 'baik'],
+    ashClear: ['bangun_ulang', 'rakyat', 'baik'],
+    ashPray: ['bantu_rakyat', 'penasihat', 'baik'],
+    tourGrand: ['bantu_rakyat', 'rakyat', 'baik'],
+    tourListen: ['diplomasi', 'rakyat', 'baik'],
+    tourTax: ['pajak_darurat', 'bendahara', 'berat']
   };
   if (exact[c.id]) return exact[c.id];
   var t = (String(c.id || '') + ' ' + String(c.label || '')).toLowerCase();
