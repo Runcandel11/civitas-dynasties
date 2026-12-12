@@ -2694,14 +2694,26 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
    * deras, keresahan lebih tinggi. */
   function lawEffects(k) {
     var l = k.laws || {};
+    /* Tuan tanah yang kesetiaannya runtuh menahan pungutan: hak
+     * istimewa rendah tidak lagi menang kas tanpa harga (audit
+     * 20:51 A1 — kombinasi rendah/berat/lemah menang net+pasukan
+     * sekaligus, levy berat gratis). */
+    var noble = (k.factions || []).filter(function (f) {
+      return f.name === 'Bangsawan';
+    })[0];
+    var nobleHold = l.taxPrivilege === 'rendah' && noble && noble.loyalty < 35
+      ? 0.92 : 1.0;
     return {
       tax: (l.taxPrivilege === 'tinggi' ? 0.85 : (l.taxPrivilege === 'rendah' ? 1.12 : 1.0)) *
-        (l.council === 'kuat' ? 0.94 : l.council === 'lemah' ? 1.05 : 1.0),
+        (l.council === 'kuat' ? 0.94 : l.council === 'lemah' ? 1.05 : 1.0) * nobleHold,
       levy: l.levy === 'berat' ? 1.2 : (l.levy === 'ringan' ? 0.85 : 1.0),
+      /* Pungutan berat memberi pasukan lebih banyak tetapi gaji dan
+       * logistiknya nyata; pungutan ringan menghemat kas. */
+      upkeep: l.levy === 'berat' ? 1.15 : (l.levy === 'ringan' ? 0.92 : 1.0),
       unrest: (l.levy === 'berat' ? 1.2 : l.levy === 'ringan' ? 0.85 : 1.0) *
         (l.council === 'kuat' ? 0.8 : l.council === 'lemah' ? 1.15 : 1.0),
-      legitimacy: l.council === 'kuat' ? 0.2 : (l.council === 'lemah' ? -0.1 : 0),
-      nobleLoyalty: l.taxPrivilege === 'tinggi' ? 0.4 : (l.taxPrivilege === 'rendah' ? -0.4 : 0)
+      legitimacy: l.council === 'kuat' ? 0.2 : (l.council === 'lemah' ? -0.18 : 0),
+      nobleLoyalty: l.taxPrivilege === 'tinggi' ? 0.4 : (l.taxPrivilege === 'rendah' ? -0.7 : 0)
     };
   }
   /* Jeda ubah hukum/kebijakan/pemerintahan/suksesi 12 bulan per bidang:
@@ -4820,6 +4832,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (pol.trade === 'proteksi') { trade *= 0.88; customs *= 1.28; }
     else { trade *= 1.08; customs *= 0.92; }
     if (pol.conscription === 'wajib') upkeep *= 1.12;
+    upkeep *= laws.upkeep || 1;
     /* Penghematan istana dari Rapat Singgasana: nyata di laporan bulanan,
      * bukan emas sulap — istana dan pasukan hidup lebih irit 12 bulan. */
     if (k.austerityMonths > 0) { local *= 0.62; maintenance *= 0.62; court *= 0.62; upkeep *= 0.86; }
@@ -5708,12 +5721,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
     var wantLaw = {};
     wantLaw.taxPrivilege = nobleLoyalty < 40 ? 'tinggi'
-      : (k.gold < 0 && nobleLoyalty > 60) ? 'rendah'
+      : (k.gold < 150 && nobleLoyalty > 50) ? 'rendah'
       : (nobleLoyalty > 55 && k.gold > 200) ? 'sedang' : k.laws.taxPrivilege;
-    wantLaw.levy = (atWar || (pers.aggression || 0.5) > 0.75) ? 'berat'
+    wantLaw.levy = (atWar || (pers.aggression || 0.5) > 0.62) ? 'berat'
       : (avgUnrest > 55 || (!atWar && (pers.aggression || 0.5) < 0.4)) ? 'ringan'
       : (!atWar && k.laws.levy === 'berat') ? 'sedang' : k.laws.levy;
-    wantLaw.council = k.legitimacy < 40 ? 'kuat'
+    /* Dewan kuat dulu 0/4.374 tahun-kerajaan: ambang legitimasi <40
+     * nyaris tak pernah tercapai dan tanpa histeresis langsung
+     * ditimpa penasihat. Kini masuk <52/Bangsawan<40, bertahan
+     * sampai legitimasi >62 dan Bangsawan >50. */
+    wantLaw.council = (k.legitimacy < 52 || nobleLoyalty < 40) ? 'kuat'
+      : (k.laws.council === 'kuat' &&
+          !(k.legitimacy > 62 && nobleLoyalty > 50)) ? 'kuat'
       : ((pers.aggression || 0.5) > 0.75 && k.legitimacy > 65) ? 'lemah' : 'penasihat';
     var lawNames = { taxPrivilege: 'hak istimewa pajak', levy: 'pungutan pasukan', council: 'dewan' };
     var lawDone = [];
@@ -6390,7 +6409,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (k.creditPenaltyUntil != null && absMonth(state) < k.creditPenaltyUntil) {
       /* Ruang darurat kecil tetap ada di atas utang sisa (anti-buntu
        * bangkrut), tetapi tidak cukup untuk mengulang lingkarannya. */
-      limit = Math.max(limit * 0.5, Math.min(limit, (k.debt || 0) + 300));
+      limit = Math.min(limit, (k.debt || 0) + 300);
     }
     return Math.round(limit);
   }
@@ -6513,8 +6532,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
          * (anti-buntu bangkrut tidak dikunci). */
         var debtAge = k.lastBorrowAt != null
           ? absMonth(state) - k.lastBorrowAt : 999;
-        var keepFactor = k.gold < 0 ? 0.35
-          : clamp(0.85 - 0.03 * debtAge, 0.35, 0.85);
+        /* Kas negatif hanya menjamin restrukturisasi BOLEH
+         * (anti-buntu), bukan potongan dalam: utang segar yang
+         * kasnya sengaja dibuat negatif (pinjam plafon, rekrut/
+         * bangun, gaji membuat kas minus bulan pertama) dulu tetap
+         * dipotong 65% hari pertama (audit 20:51 #1). Utang lama
+         * >=12 bulan + kas negatif tetap dipotong ke 35%. */
+        var keepFactor = clamp(0.85 - 0.03 * debtAge, 0.35, 0.85);
+        if (k.gold < 0 && debtAge >= 12) keepFactor = 0.35;
         k.debt = Math.round(k.debt * keepFactor); syncCreditors(k, true);
         k.gold = Math.max(k.gold, 60);
         k.inflation = clamp(k.inflation * 0.5, 0, 0.8);
@@ -8409,6 +8434,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextOverseas !== 'number') th.nextOverseas = now + 40;
     if (typeof th.nextTreasurer !== 'number') th.nextTreasurer = now + 22;
     if (typeof th.nextGuild !== 'number') th.nextGuild = now + 28;
+    if (typeof th.nextPetition !== 'number') th.nextPetition = now + 16;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -9025,6 +9051,58 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextGuild = now + 60;
     return true;
   }
+  /* Petisi Rakyat: tetua desa dari provinsi paling gelisah
+   * menghadap bila keresahan tinggi, pajak berat, atau pangan
+   * tipis. Angka keresahan/pajak/pangan/lumbung dari state nyata;
+   * pilihan berakibat mesin (keringanan pajak berjangka yang
+   * pulih sendiri, buka lumbung nyata, pemeriksaan). */
+  function maybePetitionDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextPetition ||
+        state.pendingDecisions.some(function (d) { return d.kind === 'petition'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    if (!provs.length) { th.nextPetition = now + 12; return false; }
+    var worst = provs.slice().sort(function (a, b) {
+      return (b.unrest || 0) - (a.unrest || 0) || b.population - a.population;
+    })[0];
+    var avgFood = Math.round(provs.reduce(function (a, q) {
+      return a + (q.foodSecurity || 60);
+    }, 0) / provs.length);
+    var taxPct = Math.round((k.taxRate || 0) * 100);
+    if (!((worst.unrest || 0) >= 42 || taxPct >= 28 || avgFood < 48)) {
+      th.nextPetition = now + 12; return false;
+    }
+    var elder = state.characters.filter(function (c) {
+      return c.alive && c.locationKingdomId === k.id && c.id !== k.rulerId &&
+        ageOf(state, c) >= 40 && !c.imprisoned;
+    }).sort(function (a, b) {
+      return ageOf(state, b) - ageOf(state, a);
+    })[0] || state.characters.filter(function (c) {
+      return c.alive && c.locationKingdomId === k.id && c.id !== k.rulerId &&
+        ageOf(state, c) >= 18 && !c.imprisoned;
+    })[0];
+    var text = 'Baginda, kami datang dari ' + worst.name +
+      ' dengan tangan kosong dan perut yang sama. Keresahan di tanah kami ' +
+      Math.round(worst.unrest || 0) + ', pajak tanah kini ' + taxPct +
+      '%, keamanan pangan negeri ' + avgFood +
+      ', dan lumbung istana menyimpan ' + Math.round(k.granary || 0) +
+      ' pangan. Ringankan pajak kami semusim, bukakan lumbung untuk ' +
+      worst.name + ', atau dengarkan kami dan periksa pungutan para petugas — tetapi jangan pulangkan kami tanpa titah.';
+    var choices = [
+      { id: 'petitionRelief', label: 'Ringankan pajak tanah semusim', desc: 'Pajak tanah turun 3 poin selama 6 bulan lalu tarif lama kembali sendiri: keresahan provinsi itu turun, legitimasi naik.' },
+      { id: 'petitionGranary', label: 'Buka lumbung untuk provinsi itu', desc: 'Pangan lumbung istana dibagikan ke provinsi pemohon: keresahan turun tajam dan keamanan pangan naik; kas menutup kekurangan lumbung.' },
+      { id: 'petitionHear', label: 'Dengarkan dan periksa pungutan petugas', desc: 'Petugas pungut diperiksa di depan para tetua: keresahan turun sedikit, legitimasi naik, tanpa mengubah tarif.' },
+      { id: 'ignore', label: 'Pulangkan mereka tanpa titah', desc: 'Para tetua pulang dengan tangan kosong; keresahan di provinsi itu naik.' }];
+    var d = addDecision(state, { kind: 'petition', key: 'petition',
+      kingdomId: k.id, characterId: elder ? elder.id : k.rulerId,
+      icon: '🌾', provinceId: worst.id, choices: choices,
+      title: 'Petisi Rakyat' + (elder ? ' ' + elder.name : ''),
+      text: '"' + text + '" — ' + (elder ? elder.name + ', tetua desa' : 'Tetua Desa') +
+        ', menghadap langsung di singgasana.' });
+    if (!d) { th.nextPetition = now + 3; return false; }
+    th.nextPetition = now + 66;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -9042,6 +9120,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeOverseasDecision(state, k, th)) return;
     if (maybeTreasurerDecision(state, k, th)) return;
     if (maybeGuildDecision(state, k, th)) return;
+    if (maybePetitionDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
@@ -11234,6 +11313,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         k.guildFreeUntil = 0; k.guildFreeRate = -1;
         refreshTradeRoutes(state);
       }
+      /* Keringanan pajak Petisi Rakyat berakhir sendiri: tarif lama
+       * dipulihkan persis seperti dijanjikan di kartu. */
+      if (k.petitionTaxUntil && absMonth(state) >= k.petitionTaxUntil &&
+          k.petitionTaxRate >= 0) {
+        k.taxRate = k.petitionTaxRate;
+        if (k.fiscal) k.fiscal.land = Math.round(k.taxRate * 100);
+        k.petitionTaxUntil = 0; k.petitionTaxRate = -1;
+      }
       if (k.mercenaries.monthsLeft > 0) {
         k.mercenaries.monthsLeft--;
         if (k.mercenaries.monthsLeft <= 0) k.mercenaries.count = 0;
@@ -12293,6 +12380,42 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
         msg = 'Kas dijaga untuk musim paceklik; istana dipuji hemat dan ' +
           treName + ' menutup bukunya dengan puas.';
+      }
+    } else if (choiceId === 'petitionRelief' || choiceId === 'petitionGranary' ||
+        choiceId === 'petitionHear') {
+      var eCh = ch(state, d.characterId);
+      var eName = eCh ? eCh.name : 'Tetua desa';
+      if (choiceId === 'petitionRelief') {
+        if (!k.petitionTaxUntil || absMonth(state) >= k.petitionTaxUntil) {
+          k.petitionTaxRate = k.taxRate || 0;
+        }
+        k.taxRate = clamp((k.taxRate || 0) - 0.03, 0, 0.4);
+        if (k.fiscal) k.fiscal.land = Math.round(k.taxRate * 100);
+        k.petitionTaxUntil = absMonth(state) + 6;
+        if (p) p.unrest = clamp(p.unrest - 10, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        msg = 'Pajak tanah diringankan menjadi ' + Math.round(k.taxRate * 100) +
+          '% selama 6 bulan untuk rakyat ' + (p ? p.name : k.name) +
+          '; ' + eName + ' pulang membawa titah itu dan tarif lama kembali sendiri.';
+      } else if (choiceId === 'petitionGranary') {
+        var need = p ? clamp(Math.round(p.population / 6000), 15, 90) : 30;
+        var fromGranary = Math.min(k.granary || 0, need);
+        k.granary = round1((k.granary || 0) - fromGranary);
+        if (need > fromGranary) payOrCredit(state, k, need - fromGranary);
+        if (p) {
+          p.unrest = clamp(p.unrest - 14, 0, 100);
+          p.foodSecurity = clamp((p.foodSecurity || 60) + 8, 0, 100);
+        }
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Lumbung istana dibuka untuk ' + (p ? p.name : k.name) + ': ' +
+          need + ' pangan dibagikan atas titah istana dan ' + eName +
+          ' memimpin pembagiannya di alun-alun.';
+      } else {
+        if (p) p.unrest = clamp(p.unrest - 3, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        msg = 'Para tetua didengarkan di singgasana dan pungutan petugas ' +
+          (p ? p.name : k.name) + ' diperiksa di depan ' + eName +
+          '; tarif tidak berubah, tetapi takhta terlihat adil.';
       }
     } else if (choiceId === 'guildCharter' || choiceId === 'guildInspect' ||
         choiceId === 'guildFreeSeason') {
@@ -17059,6 +17182,34 @@ CivitasI18N.register('ms', 'engine', {
   "Piagam resmi 24 bulan: bea terkumpul naik 10%, Pedagang setia, Bangsawan sedikit menggerutu.": "Piagam rasmi 24 bulan: duti terkumpul naik 10%, Pedagang setia, Bangsawan sedikit merungut.",
   "Segel piagam gilda dagang": "Segel piagam gilda dagang",
   "Timbangan pasar diperiksa atas titah istana; denda ": "Timbangan pasar diperiksa atas titah istana; denda ",
+  " dengan tangan kosong dan perut yang sama. Keresahan di tanah kami ": " dengan tangan kosong dan perut yang sama. Keresahan di tanah kami ",
+  " diperiksa di depan ": " diperiksa di hadapan ",
+  " memimpin pembagiannya di alun-alun.": " memimpin pembahagiannya di dataran bandar.",
+  " pangan dibagikan atas titah istana dan ": " pangan dibahagikan atas titah istana dan ",
+  " pangan. Ringankan pajak kami semusim, bukakan lumbung untuk ": " pangan. Ringankan cukai kami semusim, bukakan jelapang untuk ",
+  " pulang membawa titah itu dan tarif lama kembali sendiri.": " pulang membawa titah itu dan kadar lama kembali sendiri.",
+  "% selama 6 bulan untuk rakyat ": "% selama 6 bulan untuk rakyat ",
+  "%, keamanan pangan negeri ": "%, keselamatan makanan negeri ",
+  ", atau dengarkan kami dan periksa pungutan para petugas — tetapi jangan pulangkan kami tanpa titah.": ", atau dengarkan kami dan periksa pungutan para pegawai — tetapi jangan pulangkan kami tanpa titah.",
+  ", dan lumbung istana menyimpan ": ", dan jelapang istana menyimpan ",
+  ", pajak tanah kini ": ", cukai tanah kini ",
+  ", tetua desa": ", ketua kampung",
+  "; tarif tidak berubah, tetapi takhta terlihat adil.": "; kadar tidak berubah, tetapi takhta kelihatan adil.",
+  "Baginda, kami datang dari ": "Baginda, kami datang dari ",
+  "Buka lumbung untuk provinsi itu": "Buka jelapang untuk wilayah itu",
+  "Dengarkan dan periksa pungutan petugas": "Dengarkan dan periksa pungutan pegawai",
+  "Lumbung istana dibuka untuk ": "Jelapang istana dibuka untuk ",
+  "Pajak tanah diringankan menjadi ": "Cukai tanah diringankan menjadi ",
+  "Pajak tanah turun 3 poin selama 6 bulan lalu tarif lama kembali sendiri: keresahan provinsi itu turun, legitimasi naik.": "Cukai tanah turun 3 mata selama 6 bulan lalu kadar lama kembali sendiri: keresahan wilayah itu turun, keabsahan naik.",
+  "Pangan lumbung istana dibagikan ke provinsi pemohon: keresahan turun tajam dan keamanan pangan naik; kas menutup kekurangan lumbung.": "Pangan jelapang istana dibahagikan ke wilayah pemohon: keresahan turun mendadak dan keselamatan makanan naik; perbendaharaan menampung kekurangan jelapang.",
+  "Para tetua didengarkan di singgasana dan pungutan petugas ": "Para ketua didengarkan di singgahsana dan pungutan pegawai ",
+  "Para tetua pulang dengan tangan kosong; keresahan di provinsi itu naik.": "Para ketua pulang dengan tangan kosong; keresahan di wilayah itu naik.",
+  "Petisi Rakyat": "Petisyen Rakyat",
+  "Petugas pungut diperiksa di depan para tetua: keresahan turun sedikit, legitimasi naik, tanpa mengubah tarif.": "Pegawai pungut diperiksa di hadapan para ketua: keresahan turun sedikit, keabsahan naik, tanpa mengubah kadar.",
+  "Pulangkan mereka tanpa titah": "Pulangkan mereka tanpa titah",
+  "Ringankan pajak tanah semusim": "Ringankan cukai tanah semusim",
+  "Tetua Desa": "Ketua Kampung",
+  "Tetua desa": "Ketua kampung",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -19024,6 +19175,15 @@ CivitasI18N.register('ms', 'ui', {
   "Pencarian silsilah": "Carian salasilah",
   "Pewaris": "Pewaris",
   "Tidak ada nama yang cocok. Coba ejaan atau saringan lain.": "Tiada nama yang sepadan. Cuba ejaan atau saringan lain.",
+  " bencana & titah · ": " bencana & titah · ",
+  " kejadian · ": " kejadian · ",
+  " keluarga · ": " keluarga · ",
+  " perang · ": " perang · ",
+  " prestasi & ilmu": " pencapaian & ilmu",
+  " takhta & politik · ": " takhta & politik · ",
+  "Belum ada tahun yang tercatat. Jalankan waktu.": "Belum ada tahun yang tercatat. Jalankan masa.",
+  "Buku Tahunan Dinasti": "Buku Tahunan Dinasti",
+  "Ringkasan tiap tahun dari Buku Sejarah sungguhan. Tahun terbaru di atas.": "Ringkasan setiap tahun daripada Buku Sejarah sebenar. Tahun terbaharu di atas.",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -20993,6 +21153,34 @@ CivitasI18N.register('en', 'engine', {
   "Piagam resmi 24 bulan: bea terkumpul naik 10%, Pedagang setia, Bangsawan sedikit menggerutu.": "Official charter for 24 months: collected customs up 10%, Merchants loyal, Nobles grumble a little.",
   "Segel piagam gilda dagang": "Seal the merchants' guild charter",
   "Timbangan pasar diperiksa atas titah istana; denda ": "Market scales inspected by palace decree; fines of ",
+  " dengan tangan kosong dan perut yang sama. Keresahan di tanah kami ": " with empty hands and equally empty stomachs. Unrest in our land stands at ",
+  " diperiksa di depan ": " were examined before ",
+  " memimpin pembagiannya di alun-alun.": " led the distribution in the town square.",
+  " pangan dibagikan atas titah istana dan ": " grain was distributed by palace decree and ",
+  " pangan. Ringankan pajak kami semusim, bukakan lumbung untuk ": " grain. Lighten our taxes for a season, open the granary for ",
+  " pulang membawa titah itu dan tarif lama kembali sendiri.": " went home carrying that decree, and the old rate returns by itself.",
+  "% selama 6 bulan untuk rakyat ": "% for 6 months for the people of ",
+  "%, keamanan pangan negeri ": "%, the realm's food security is ",
+  ", atau dengarkan kami dan periksa pungutan para petugas — tetapi jangan pulangkan kami tanpa titah.": ", or hear us and examine the collectors' levies — but do not send us home without a decree.",
+  ", dan lumbung istana menyimpan ": ", and the palace granary holds ",
+  ", pajak tanah kini ": ", land tax now stands at ",
+  ", tetua desa": ", village elder",
+  "; tarif tidak berubah, tetapi takhta terlihat adil.": "; the rate is unchanged, but the throne was seen to be just.",
+  "Baginda, kami datang dari ": "Your Majesty, we come from ",
+  "Buka lumbung untuk provinsi itu": "Open the granary for that province",
+  "Dengarkan dan periksa pungutan petugas": "Hear them and examine the collectors' levies",
+  "Lumbung istana dibuka untuk ": "The palace granary was opened for ",
+  "Pajak tanah diringankan menjadi ": "Land tax lightened to ",
+  "Pajak tanah turun 3 poin selama 6 bulan lalu tarif lama kembali sendiri: keresahan provinsi itu turun, legitimasi naik.": "Land tax drops 3 points for 6 months, then the old rate returns by itself: that province's unrest falls, legitimacy rises.",
+  "Pangan lumbung istana dibagikan ke provinsi pemohon: keresahan turun tajam dan keamanan pangan naik; kas menutup kekurangan lumbung.": "Palace granary grain is distributed to the petitioning province: unrest falls sharply and food security rises; the treasury covers any granary shortfall.",
+  "Para tetua didengarkan di singgasana dan pungutan petugas ": "The elders were heard at the throne and the collectors' levies in ",
+  "Para tetua pulang dengan tangan kosong; keresahan di provinsi itu naik.": "The elders go home empty-handed; unrest in that province rises.",
+  "Petisi Rakyat": "Petition of the People",
+  "Petugas pungut diperiksa di depan para tetua: keresahan turun sedikit, legitimasi naik, tanpa mengubah tarif.": "The collectors are examined before the elders: unrest falls a little, legitimacy rises, without changing the rate.",
+  "Pulangkan mereka tanpa titah": "Send them home without a decree",
+  "Ringankan pajak tanah semusim": "Lighten the land tax for a season",
+  "Tetua Desa": "Village Elder",
+  "Tetua desa": "Village elder",
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -23022,6 +23210,15 @@ CivitasI18N.register('en', 'ui', {
   "Pencarian silsilah": "Family tree search",
   "Pewaris": "Heir",
   "Tidak ada nama yang cocok. Coba ejaan atau saringan lain.": "No matching names. Try another spelling or filter.",
+  " bencana & titah · ": " disasters & decrees · ",
+  " kejadian · ": " events · ",
+  " keluarga · ": " family · ",
+  " perang · ": " wars · ",
+  " prestasi & ilmu": " deeds & learning",
+  " takhta & politik · ": " throne & politics · ",
+  "Belum ada tahun yang tercatat. Jalankan waktu.": "No years recorded yet. Let time run.",
+  "Buku Tahunan Dinasti": "Dynasty Yearbook",
+  "Ringkasan tiap tahun dari Buku Sejarah sungguhan. Tahun terbaru di atas.": "A summary of each year from the true Book of History. Newest year first.",
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -25049,6 +25246,34 @@ CivitasI18N.register('zh', 'engine', {
   "Piagam resmi 24 bulan: bea terkumpul naik 10%, Pedagang setia, Bangsawan sedikit menggerutu.": "官方特许状24个月：关税实收提高10%，商人忠诚，贵族略有抱怨。",
   "Segel piagam gilda dagang": "封授商人行会特许状",
   "Timbangan pasar diperiksa atas titah istana; denda ": "奉宫廷谕令查验市场衡器；罚款",
+  " dengan tangan kosong dan perut yang sama. Keresahan di tanah kami ": "双手空空，肚子也一样空。我们土地上的动荡为",
+  " diperiksa di depan ": "在……面前受查：",
+  " memimpin pembagiannya di alun-alun.": "在广场主持分发。",
+  " pangan dibagikan atas titah istana dan ": "粮食奉宫廷谕令分发，",
+  " pangan. Ringankan pajak kami semusim, bukakan lumbung untuk ": "粮食。请为我们减税一季，为……开仓：",
+  " pulang membawa titah itu dan tarif lama kembali sendiri.": "带着谕令回家，旧税率将自动恢复。",
+  "% selama 6 bulan untuk rakyat ": "%，为期6个月，惠及百姓：",
+  "%, keamanan pangan negeri ": "%，全国粮食安全为",
+  ", atau dengarkan kami dan periksa pungutan para petugas — tetapi jangan pulangkan kami tanpa titah.": "，或听我们陈情并查验征收官的摊派——但不要让我们无谕而归。",
+  ", dan lumbung istana menyimpan ": "，宫廷粮仓存有",
+  ", pajak tanah kini ": "，土地税目前为",
+  ", tetua desa": "，村中长者",
+  "; tarif tidak berubah, tetapi takhta terlihat adil.": "；税率不变，但王座显得公正。",
+  "Baginda, kami datang dari ": "陛下，我们来自",
+  "Buka lumbung untuk provinsi itu": "为该省开仓放粮",
+  "Dengarkan dan periksa pungutan petugas": "听取陈情并查验摊派",
+  "Lumbung istana dibuka untuk ": "宫廷粮仓已为……开启：",
+  "Pajak tanah diringankan menjadi ": "土地税已减至",
+  "Pajak tanah turun 3 poin selama 6 bulan lalu tarif lama kembali sendiri: keresahan provinsi itu turun, legitimasi naik.": "土地税降低3个百分点，为期6个月，之后旧税率自动恢复：该省动荡下降，合法性上升。",
+  "Pangan lumbung istana dibagikan ke provinsi pemohon: keresahan turun tajam dan keamanan pangan naik; kas menutup kekurangan lumbung.": "宫廷粮仓的粮食分发给请愿省份：动荡大幅下降，粮食安全上升；国库补足粮仓缺口。",
+  "Para tetua didengarkan di singgasana dan pungutan petugas ": "长者们在王座前陈情，征收官在……的摊派",
+  "Para tetua pulang dengan tangan kosong; keresahan di provinsi itu naik.": "长者们空手而归；该省动荡上升。",
+  "Petisi Rakyat": "百姓请愿",
+  "Petugas pungut diperiksa di depan para tetua: keresahan turun sedikit, legitimasi naik, tanpa mengubah tarif.": "征收官在长者面前受查：动荡略降，合法性上升，税率不变。",
+  "Pulangkan mereka tanpa titah": "让他们无谕而归",
+  "Ringankan pajak tanah semusim": "减土地税一季",
+  "Tetua Desa": "村中长者",
+  "Tetua desa": "村中长者",
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -27052,6 +27277,15 @@ CivitasI18N.register('zh', 'ui', {
   "Pencarian silsilah": "族谱搜索",
   "Pewaris": "继承人",
   "Tidak ada nama yang cocok. Coba ejaan atau saringan lain.": "没有匹配的名字。试试其他拼写或筛选。",
+  " bencana & titah · ": " 灾祸与谕令 · ",
+  " kejadian · ": " 事件 · ",
+  " keluarga · ": " 家族 · ",
+  " perang · ": " 战争 · ",
+  " prestasi & ilmu": " 成就与学问",
+  " takhta & politik · ": " 王座与政治 · ",
+  "Belum ada tahun yang tercatat. Jalankan waktu.": "尚无年份记录。让时间流逝吧。",
+  "Buku Tahunan Dinasti": "王朝年鉴",
+  "Ringkasan tiap tahun dari Buku Sejarah sungguhan. Tahun terbaru di atas.": "根据真实史书逐年汇总。最新年份在上。",
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -37719,9 +37953,42 @@ function histResultsHTML(rows) {
         num(rows.length - shown.length) + ' tersisa)</button></div>'
       : '<p class="center small muted" style="margin-top:18px">— awal catatan —</p>');
 }
+/* Buku Tahunan Dinasti: ringkasan per tahun dihitung langsung dari
+ * Buku Sejarah sungguhan (satu pindaian), bukan teks hiasan. */
+function yearbookHTML() {
+  var byYear = {}, years = [];
+  (S.history || []).forEach(function (h) {
+    var y = h.year; if (y == null) return;
+    var r = byYear[y];
+    if (!r) { r = byYear[y] = { year: y, total: 0, war: 0, throne: 0,
+      family: 0, events: 0, deeds: 0, major: '' }; years.push(y); }
+    r.total++;
+    var t = String(h.type || '').toLowerCase();
+    if (/perang|penaklukan|pemberontakan|damai|pengkhianatan|war/.test(t)) r.war++;
+    else if (/pendirian|keruntuhan|kebangkitan|suksesi|politik|diplomasi|pengasingan/.test(t)) r.throne++;
+    else if (/kelahiran|kematian|pernikahan|adopsi/.test(t)) r.family++;
+    else if (t === 'event' || t === 'keputusan' || t === 'ekonomi') r.events++;
+    else if (/prestasi|teknologi/.test(t)) r.deeds++;
+    if (!r.major && /keruntuhan|perang|suksesi|kebangkitan|pendirian|prestasi/.test(t)) r.major = h.text;
+  });
+  years.sort(function (a, b) { return b - a; });
+  var rows = years.slice(0, 10).map(function (y) {
+    var r = byYear[y];
+    return '<div class="entry"><span class="when"><b>' + r.year + '</b></span><div>' +
+      num(r.total) + ' kejadian · ' + num(r.war) + ' perang · ' +
+      num(r.throne) + ' takhta & politik · ' + num(r.family) + ' keluarga · ' +
+      num(r.events) + ' bencana & titah · ' + num(r.deeds) + ' prestasi & ilmu' +
+      (r.major ? '<br><i>' + esc(r.major) + '</i>' : '') + '</div></div>';
+  }).join('');
+  return '<div class="panel" id="yearbook-panel"><h2>Buku Tahunan Dinasti</h2>' +
+    '<p class="small muted">Ringkasan tiap tahun dari Buku Sejarah sungguhan. Tahun terbaru di atas.</p>' +
+    (rows ? '<div class="chronicle">' + rows + '</div>'
+      : '<div class="empty">Belum ada tahun yang tercatat. Jalankan waktu.</div>') +
+    '</div>';
+}
 function viewHistory() {
   var scan = histScan(); /* hitungan saringan + baris: satu pindaian */
-  return '<div class="stack" style="max-width:860px;margin:0 auto">' + chronicleHTML(false) +
+  return '<div class="stack" style="max-width:860px;margin:0 auto">' + yearbookHTML() + chronicleHTML(false) +
     '<div class="panel">' +
     (asset('castle') ? '<img class="banner-img" style="height:130px;object-position:center 38%" alt="" src="' + esc(asset('castle')) + '">' : '') +
     '<div class="eyebrow center" style="color:#6b501e">Corinth Interactive</div>' +
