@@ -5924,7 +5924,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
               return w.attackerId === t.id || w.defenderId === t.id;
             }).length;
             var casus = (k.casusBelli || {})[t.id] >= state.date.year;
-            return k.alliances.indexOf(t.id) < 0 && !t.vassalOf && k.vassalOf !== t.id && warsOn < 2 &&
+            return k.alliances.indexOf(t.id) < 0 && t.vassalOf !== k.id && k.vassalOf !== t.id && warsOn < 2 &&
               /* Negeri yang baru berperang diberi napas, dan negeri satu
                * provinsi hanya diincar penakluk sejati atau pemegang
                * alasan perang — bukan ditelan siapa pun yang lewat. */
@@ -5939,7 +5939,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
               return armyPower(state, a, null, true) - armyPower(state, b, null, true);
             });
             var target = chance(state, 0.75) ? targets[0] : pick(state, targets);
+            /* Perisai vasal terhitung, bukan imun: separuh kekuatan
+             * tuan ikut menahan penyerang, jadi vasal tuan raksasa
+             * tetap aman tetapi vasal tuan kerdil bisa diserang dan
+             * tuannya dipanggil membela lewat callIn feodal. */
             var shield = armyPower(state, target, null, true) +
+              (target.vassalOf ? (function () { var ov = kg(state, target.vassalOf);
+                return ov && ov.alive ? armyPower(state, ov, null, true) * 0.5 : 0; })() : 0) +
               (target.defensivePacts || []).reduce(function (acc, id) {
                 var o = kg(state, id); return acc + (o && o.alive ? armyPower(state, o, null, true) * 0.3 : 0);
               }, 0) +
@@ -5960,7 +5966,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
                * jalan ini vasal AI tidak pernah lahir (perang penundukan
                * hanya lahir dari vasal yang sudah ada) dan pemberontakan
                * vasal jadi sistem mati di dunia AI. */
-              var subdue = (!pk || target.id !== pk.id) &&
+              var subdue = (!pk || target.id !== pk.id) && !target.vassalOf &&
                 kingdomProvinces(state, target.id).length <= 4 &&
                 provs.length >= kingdomProvinces(state, target.id).length + 2 &&
                 mine > shield * 1.35 && pers.aggression >= 0.55 &&
@@ -5983,10 +5989,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
               if (q && !q.ownerId && free.indexOf(q) < 0) free.push(q);
             });
           });
-          if (free.length && k.gold > 80) {
+          free.sort(function (a, b) { return neutralAnnexCost(a) - neutralAnnexCost(b); });
+          if (free.length && k.gold > neutralAnnexCost(free[0]) + 20) {
             var fp = free[0];
-            fp.ownerId = k.id; fp.unrest = clamp(fp.unrest + 10, 0, 100); bustProvinceIndex();
-            k.gold = round1(k.gold - 60);
+            fp.ownerId = k.id; fp.unrest = clamp(fp.unrest + 15, 0, 100); bustProvinceIndex();
+            k.gold = round1(k.gold - neutralAnnexCost(fp));
             addHistory(state, 'penaklukan', k.name + ' menganeksasi tanah merdeka ' + fp.name + '.', k.id, k.dynastyId);
           }
         }
@@ -6838,6 +6845,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             '. Nyatakan kemerdekaan dulu bila mau berganti tuan.');
           if (activeWarBetween(state, k.id, target.id)) {
             return no('Kamu sedang berperang melawan ' + target.name + '; buat perdamaian dulu sebelum berlindung di bawahnya.');
+          }
+          /* Perlindungan harus nyata: tuan yang jauh lebih lemah dari
+           * vasalnya tidak bisa jadi perisai gratis — kecuali relasi
+           * kedua penguasa memang hangat. */
+          var overPow = armyPower(state, target, null, true);
+          var myPow = armyPower(state, k, null, true);
+          var overRuler = ch(state, target.rulerId);
+          var relOver = overRuler && pc && pc.relations
+            ? (pc.relations[overRuler.id] || 0) : 0;
+          if (overPow < myPow * 0.8 && relOver < 20) {
+            return no(target.name + ' terlalu lemah untuk melindungimu: kekuatan bertahannya ' +
+              Math.round(overPow) + ' berbanding ' + Math.round(myPow) +
+              ' milikmu. Sumpah kepada istana sekecil itu tidak menakutkan siapa pun; cari tuan yang lebih kuat atau hangatkan relasi dulu.');
           }
           ensureKingdomV2(state, k);
           k.vassalOf = target.id; state.player.status = 'vassal';
@@ -8435,6 +8455,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextTreasurer !== 'number') th.nextTreasurer = now + 22;
     if (typeof th.nextGuild !== 'number') th.nextGuild = now + 28;
     if (typeof th.nextPetition !== 'number') th.nextPetition = now + 16;
+    if (typeof th.nextAcademy !== 'number') th.nextAcademy = now + 32;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -9103,6 +9124,67 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextPetition = now + 66;
     return true;
   }
+  /* Biaya aneksasi tanah merdeka: skala penduduk + bangunan,
+   * satu rumus untuk pemain dan AI (dulu AI 60 emas datar untuk
+   * provinsi 100 ribu jiwa, pemain tidak bisa sama sekali). */
+  function neutralAnnexCost(p) {
+    var built = 0;
+    if (p && p.buildings) Object.keys(p.buildings).forEach(function (b) {
+      built += p.buildings[b] || 0;
+    });
+    return Math.round(60 + (p ? p.population : 0) / 1500 + built * 25);
+  }
+  /* Audiensi Kepala Akademi: kepala akademi bernama (learning
+   * tertinggi di istana) menghadap bila akademi berdiri atau ilmu
+   * mulai terkumpul. Angka akademi/teknologi/poin dari state nyata;
+   * pilihan berakibat mesin. */
+  function maybeAcademyDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextAcademy ||
+        state.pendingDecisions.some(function (d) { return d.kind === 'academyAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var academies = provs.reduce(function (a, p) {
+      return a + ((p.buildings && p.buildings.academy) || 0);
+    }, 0);
+    var techN = k.tech ? k.tech.unlocked.length : 0;
+    var points = k.tech ? Math.floor(k.tech.points) : 0;
+    if (!(academies >= 2 || techN >= 1 || points >= 15)) {
+      th.nextAcademy = now + 12; return false;
+    }
+    var home = provs.slice().sort(function (a, b) {
+      return ((b.buildings.academy || 0) - (a.buildings.academy || 0)) ||
+        b.population - a.population;
+    })[0];
+    var head = state.characters.filter(function (c) {
+      return c.alive && c.locationKingdomId === k.id && c.id !== k.rulerId &&
+        ageOf(state, c) >= 18 && !c.imprisoned;
+    }).sort(function (a, b) {
+      return (b.stats.learning || 0) - (a.stats.learning || 0);
+    })[0];
+    var priests = (k.factions || []).filter(function (f) {
+      return f.name === 'Pendeta';
+    })[0];
+    var priestLoyalty = priests ? Math.round(priests.loyalty) : 50;
+    var text = 'Baginda, akademi ' + (home ? home.name : k.name) +
+      ' menghadap dengan gulungan kami. Tingkat akademi negeri ini ' + academies +
+      ', teknologi yang dikuasai ' + techN + ', dan poin ilmu terkumpul ' + points +
+      '. Kesetiaan faksi Pendeta kini ' + priestLoyalty +
+      '. Danai penyalinan naskah dan alat ukur kami, bukakan perpustakaan istana untuk rakyat kota, atau undang cendekiawan negeri jauh — ilmu yang didiamkan membusuk di rak.';
+    var choices = [
+      { id: 'academyFund', label: 'Danai penyalinan naskah akademi', desc: 'Kas istana membiayai penyalin dan alat ukur: poin teknologi naik nyata, Pendeta sedikit menggerutu.' },
+      { id: 'academyLibrary', label: 'Buka perpustakaan istana untuk kota', desc: 'Rakyat kota boleh membaca di perpustakaan istana: legitimasi dan kesetiaan Pendeta naik, kas keluar sedikit.' },
+      { id: 'academyInvite', label: 'Undang cendekiawan negeri jauh', desc: 'Cendekiawan asing diundang mengajar semusim: poin teknologi dan prestise naik, biayanya paling besar.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala akademi menggulung naskahnya dan pulang; rak ilmu tetap berdebu.' }];
+    var d = addDecision(state, { kind: 'academyAudience', key: 'academyAudience',
+      kingdomId: k.id, characterId: head ? head.id : k.rulerId,
+      icon: '📜', provinceId: home ? home.id : k.capitalId, choices: choices,
+      title: 'Audiensi Kepala Akademi' + (head ? ' ' + head.name : ''),
+      text: '"' + text + '" — ' + (head ? head.name + ', kepala akademi' : 'Kepala Akademi') +
+        ', menghadap langsung di singgasana.' });
+    if (!d) { th.nextAcademy = now + 3; return false; }
+    th.nextAcademy = now + 60;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -9121,6 +9203,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeTreasurerDecision(state, k, th)) return;
     if (maybeGuildDecision(state, k, th)) return;
     if (maybePetitionDecision(state, k, th)) return;
+    if (maybeAcademyDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
@@ -12452,6 +12535,38 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         msg = 'Bea dibebaskan semusim untuk gilda ' + gName +
           '; karavan berdatangan dan tarif lama kembali sendiri sesudah 3 bulan.';
       }
+    } else if (choiceId === 'academyFund' || choiceId === 'academyLibrary' ||
+        choiceId === 'academyInvite') {
+      var aCh = ch(state, d.characterId);
+      var aName = aCh ? aCh.name : 'Kepala akademi';
+      if (!k.tech) k.tech = { points: 0, unlocked: [] };
+      if (choiceId === 'academyFund') {
+        var fundCost = clamp(Math.round(60 + kingdomProvinces(state, k.id).length * 15), 60, 300);
+        payOrCredit(state, k, fundCost);
+        k.tech.points = round1(k.tech.points + 14);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 2, 0, 100);
+        });
+        msg = 'Penyalinan naskah akademi ' + aName + ' didanai ' + fundCost +
+          ' emas; poin teknologi naik dan gulungan baru memenuhi rak istana.';
+      } else if (choiceId === 'academyLibrary') {
+        payOrCredit(state, k, 50);
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        k.tech.points = round1(k.tech.points + 5);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 4, 0, 100);
+        });
+        if (p) p.prosperity = clamp(p.prosperity + 2, 5, 100);
+        msg = 'Perpustakaan istana dibuka untuk rakyat kota atas usul ' + aName +
+          '; takhta terlihat mencintai ilmu dan Pendeta senang.';
+      } else {
+        var inviteCost = clamp(Math.round(120 + kingdomProvinces(state, k.id).length * 20), 120, 450);
+        payOrCredit(state, k, inviteCost);
+        k.tech.points = round1(k.tech.points + 22);
+        k.prestige = (k.prestige || 0) + 6;
+        msg = 'Cendekiawan negeri jauh diundang mengajar di akademi ' + aName +
+          ' seharga ' + inviteCost + ' emas; poin teknologi dan prestise istana naik.';
+      }
     } else if (choiceId === 'ignore') {
       if (p) p.unrest = clamp(p.unrest + 4, 0, 100);
       msg = 'Istana memilih tidak campur tangan. Kehidupan berjalan, dengan segala akibatnya.';
@@ -12467,7 +12582,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       'liftEmbargo', 'demandTribute', 'fundSpies', 'counterSpy', 'hireMercenaries',
       'research', 'sendGift', 'threaten', 'formCoalition', 'grantClaim', 'pressClaim',
       'defensivePact', 'breakPact', 'setPolicy', 'courtFaction', 'marryCandidate', 'educateHeir',
-      'buildMonument', 'convertTechPrestige', 'rebellionResponse', 'visitProvince'];
+      'buildMonument', 'convertTechPrestige', 'rebellionResponse', 'visitProvince', 'annexNeutral'];
     if (known.indexOf(type) < 0) return null;
     if (k) ensureKingdomV2(state, k);
     if (target) ensureKingdomV2(state, target);
@@ -12891,6 +13006,36 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         ' emas): keresahan turun ' + (hot ? 14 : 8) +
         ', legitimasi naik, dan gubernur setempat merasa diperhatikan takhta.');
     }
+    if (type === 'annexNeutral') {
+      /* Tanah merdeka di perbatasan bisa diambil pemain dengan
+       * biaya skala yang sama seperti AI — bukan lagi monopoli AI
+       * sementara pemain damai kehilangan tanah di depan pintunya. */
+      if (!k) return no('Aneksasi butuh takhta; dinasti tanpa kerajaan mendirikan negeri lewat jalan keluar, bukan aneksasi.');
+      var np = prov(state, action.provinceId);
+      if (!np || np.ownerId) return no('Provinsi itu sudah berpenguasa; tanah merdeka saja yang bisa dianeksasi tanpa perang.');
+      var bordering = (np.neighbors || []).some(function (n) {
+        var q = prov(state, n); return q && q.ownerId === k.id;
+      });
+      if (!bordering) return no(np.name + ' tidak berbatasan dengan wilayahmu; utusan dan pasukanmu tidak bisa menjangkaunya untuk aneksasi.');
+      ensureKingdomV2(state, k);
+      if (absMonth(state) - (k.envoyAt.annex || -99999) < 6) {
+        return no('Juru tulis istana baru saja mencatat aneksasi terakhir; tanah berikutnya menunggu enam bulan.');
+      }
+      var annexCost = neutralAnnexCost(np);
+      if (k.gold < annexCost) {
+        return no('Menganeksasi ' + np.name + ' butuh ' + annexCost +
+          ' emas untuk utusan, garnisun, dan pencatatan tanah; kasmu belum cukup.');
+      }
+      k.gold = round1(k.gold - annexCost);
+      k.envoyAt.annex = absMonth(state);
+      np.ownerId = k.id; bustProvinceIndex();
+      np.unrest = clamp((np.unrest || 0) + 15, 0, 100);
+      if (np.population > 60000) k.legitimacy = clamp(k.legitimacy - 2, 1, 100);
+      refreshTradeRoutes(state);
+      addHistory(state, 'penaklukan', k.name + ' menganeksasi tanah merdeka ' + np.name + '.', k.id, k.dynastyId);
+      return ok(np.name + ' kini wilayah ' + k.name + ' (' + annexCost +
+        ' emas). Penduduknya gelisah di bawah penguasa baru; kirim gubernur dan jaga pangan mereka.');
+    }
     if (type === 'buildMonument') return buildMonumentFor(state, k, pc);
     if (type === 'convertTechPrestige') {
       if (k.tech.unlocked.length < TECHNOLOGIES.length)
@@ -13000,6 +13145,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       }
       /* Koalisi adalah langkah diplomatik besar, bukan tombol perang
        * harian: satu pembentukan koalisi per tahun. */
+      if (absMonth(state) - (k.envoyAt['coalitionRefused:' + target.id] || -99999) < 6) {
+        return no('Tetangga ' + target.name + ' baru saja menolak ajakan koalisimu; ajakan ke sasaran yang sama menunggu enam bulan.');
+      }
       if (absMonth(state) - (k.envoyAt.coalition || -99999) < 12) {
         return no('Utusan koalisi baru saja berkeliling tahun ini; ' +
           'istana tetangga menunggu setahun sebelum diajak berperang bersama lagi.');
@@ -13007,7 +13155,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var threat = armyPower(state, target, null, false) >= armyPower(state, k, null, false) * 0.55 ||
         kingdomProvinces(state, target.id).length >= 6 || k.casusBelli[target.id] || target.reputation < 45;
       if (!threat) return no(target.name + ' belum dianggap ancaman bersama oleh tetangganya.');
-      var members = neighborKingdoms(state, target).filter(function (o) {
+      var targetPow = Math.max(1, armyPower(state, target, null, true));
+      var candidates = neighborKingdoms(state, target).filter(function (o) {
         ensureKingdomV2(state, o);
         return o.id !== k.id && target.alliances.indexOf(o.id) < 0 &&
           (target.defensivePacts || []).indexOf(o.id) < 0 &&
@@ -13016,9 +13165,44 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           o.vassalOf !== target.id && target.vassalOf !== o.id &&
           o.vassalOf !== k.id &&
           !((o.truces || {})[target.id] >= state.date.year) &&
-          !activeWarBetween(state, o.id, target.id);
+          !activeWarBetween(state, o.id, target.id) &&
+          /* Negeri mungil tanpa dendam sendiri tidak bunuh diri
+           * melawan raksasa demi koalisi orang lain. */
+          (armyPower(state, o, null, true) >= targetPow * 0.35 ||
+            (o.casusBelli || {})[target.id] >= state.date.year);
+      }).slice(0, 5);
+      if (!candidates.length) return no('Tidak ada tetangga ' + target.name + ' yang cukup kuat atau berdendam untuk bergabung saat ini.');
+      /* Kemauan anggota sungguhan: watak, relasi ke pemain, dan
+       * perbandingan kekuatan menentukan — penguasa damai tidak lagi
+       * dipaksa berperang proksi gratis. */
+      var myRulerC = ch(state, k.rulerId);
+      var members = candidates.filter(function (o) {
+        var op = o.personality || {};
+        var oRuler = ch(state, o.rulerId);
+        var relMe = oRuler && myRulerC && myRulerC.relations
+          ? (myRulerC.relations[oRuler.id] || 0) : 0;
+        var oPow = Math.max(1, armyPower(state, o, null, true));
+        var threatened = targetPow > oPow * 1.2 ||
+          kingdomProvinces(state, target.id).length >= kingdomProvinces(state, o.id).length + 3;
+        var will = 0.02 + (op.aggression || 0.4) * 0.85 + (op.diplomacy || 0.4) * 0.1 +
+          relMe / 200 - Math.max(0, targetPow / oPow - 1) * 0.25 +
+          (threatened ? 0.2 : 0) +
+          ((o.casusBelli || {})[target.id] >= state.date.year ? 0.25 : 0);
+        return chance(state, clamp(will, 0.05, 0.95));
       }).slice(0, 3);
-      if (!members.length) return no('Tidak ada tetangga ' + target.name + ' yang mau bergabung saat ini.');
+      if (!members.length) {
+        /* Penolakan dicatat per sasaran (anti lempar-ulang dadu ke
+         * sasaran sama), bukan memblokir koalisi ke negeri lain. */
+        k.envoyAt['coalitionRefused:' + target.id] = absMonth(state);
+        return no('Tetangga ' + target.name + ' mendengar ajakan koalisimu dan menolak: tidak ada yang merasa terancam cukup untuk berperang bersamamu. Utusan berikutnya menunggu enam bulan.');
+      }
+      /* Subsidi perang: koalisi bukan perang proksi gratis. */
+      var subsidy = 40 * members.length;
+      if (k.gold < subsidy) {
+        return no('Koalisi butuh subsidi perang ' + subsidy + ' emas untuk ' +
+          members.length + ' anggota yang bersedia; kasmu belum cukup.');
+      }
+      k.gold = round1(k.gold - subsidy);
       k.envoyAt.coalition = absMonth(state);
       members.forEach(function (o) {
         /* Plafon aliansi dua pihak sama seperti aliansi biasa (4):
@@ -13037,7 +13221,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       addHistory(state, 'diplomasi', 'Koalisi ' + k.name + ' bersama ' +
         members.map(function (o) { return o.name; }).join(', ') + ' melawan ' + target.name + '.', k.id, k.dynastyId);
       return ok('Koalisi terbentuk bersama ' + members.map(function (o) { return o.name; }).join(', ') +
-        ' melawan ' + target.name + '. Perang bersama dimulai.');
+        ' melawan ' + target.name + ' (subsidi perang ' + subsidy +
+        ' emas). Perang bersama dimulai.');
     }
     if (type === 'grantClaim') {
       var c = action.characterId ? ch(state, action.characterId) : pc;
@@ -13643,7 +13828,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     localPrice: localPrice, provincePrices: provincePrices,
     peaceTermsPreview: peaceTermsPreview, effectiveRuler: effectiveRuler,
     monumentCostOf: monumentCostOf,
-    fortLevelOf: fortLevelOf, siegeAccess: siegeAccess,
+    fortLevelOf: fortLevelOf, siegeAccess: siegeAccess, neutralAnnexCost: neutralAnnexCost,
     activeRebellions: activeRebellions, startRebellion: startRebellion
   };
 });
@@ -15630,7 +15815,6 @@ CivitasI18N.register('ms', 'engine', {
   " tunduk membayar upeti ": " tunduk membayar ufti ",
   " wafat pada usia ": " meninggal dunia pada usia ",
   " yang lebih lemah menawarkan upeti ": " yang lebih lemah menawarkan ufti ",
-  " yang mau bergabung saat ini.": " yang mahu menyertai pada masa ini.",
   " yang pasukannya lebih besar menuntut upeti ": " yang tenteranya lebih besar menuntut ufti ",
   " — gencatan dilanggar, reputasi dan wibawa membayarnya.": " — gencatan dilanggar, reputasi dan kewibawaan menanggung akibatnya.",
   "\" disimpan kembali oleh para arsitek.": "\" disimpan semula oleh para arkitek.",
@@ -15678,7 +15862,6 @@ CivitasI18N.register('ms', 'engine', {
   ". Negeri masih bisa diselamatkan, tetapi tidak dengan diam.": ". Negeri masih boleh diselamatkan, tetapi bukan dengan berdiam diri.",
   ". Nyatakan kemerdekaan dulu bila mau berganti tuan.": ". Isytiharkan kemerdekaan dahulu jika mahu bertukar tuan.",
   ". Para bangsawan menggerutu, tetapi patuh.": ". Para bangsawan merungut, tetapi patuh.",
-  ". Perang bersama dimulai.": ". Perang bersama bermula.",
   ". Perang kini punya dua front.": ". Perang kini mempunyai dua medan.",
   ". Pilih anak dinasti lain dengan characterId.": ". Pilih anak dinasti lain dengan characterId.",
   ". Pinjam atau beli lebih sedikit.": ". Pinjam atau beli lebih sedikit.",
@@ -16680,7 +16863,6 @@ CivitasI18N.register('ms', 'engine', {
   "Abu Gunung Berapi": "Abu Gunung Berapi",
   "Bersihkan abu dan gali sumur baru": "Bersihkan abu dan gali perigi baharu",
   "Evakuasi dan dapur umum abu": "Pemindahan dan dapur umum abu",
-  "Gencatan dengan ": "Gencatan dengan ",
   "Gunung di perbatasan meletus kecil; abu menutup ladang, atap, dan sumur provinsi.": "Gunung di sempadan meletus kecil; abu menutup ladang, bumbung, dan perigi wilayah.",
   "Juru pungut ikut rombongan menagih tunggakan pajak provinsi: kas terisi, rakyat dan Bangsawan tersinggung.": "Pemungut cukai ikut rombongan menuntut tunggakan cukai wilayah: perbendaharaan terisi, rakyat dan Bangsawan tersinggung.",
   "Kamu sudah memerintah kerajaanmu sendiri; mengabdi kepada istana asing bukan lagi jalanmu. Pimpin pasukan dan istanamu sendiri.": "Anda sudah memerintah kerajaan anda sendiri; mengabdi kepada istana asing bukan lagi jalan anda. Pimpin pasukan dan istana anda sendiri.",
@@ -17210,6 +17392,51 @@ CivitasI18N.register('ms', 'engine', {
   "Ringankan pajak tanah semusim": "Ringankan cukai tanah semusim",
   "Tetua Desa": "Ketua Kampung",
   "Tetua desa": "Ketua kampung",
+  " (subsidi perang ": " (subsidi perang ",
+  " anggota yang bersedia; kasmu belum cukup.": " anggota yang bersedia; perbendaharaanmu belum cukup.",
+  " berbanding ": " berbanding ",
+  " didanai ": " didanai ",
+  " emas untuk ": " emas untuk ",
+  " emas untuk utusan, garnisun, dan pencatatan tanah; kasmu belum cukup.": " emas untuk utusan, garnisun, dan pencatatan tanah; perbendaharaanmu belum cukup.",
+  " emas). Penduduknya gelisah di bawah penguasa baru; kirim gubernur dan jaga pangan mereka.": " emas). Penduduknya gelisah di bawah penguasa baharu; hantar gabenor dan jaga makanan mereka.",
+  " emas). Perang bersama dimulai.": " emas). Perang bersama bermula.",
+  " emas; poin teknologi dan prestise istana naik.": " emas; mata teknologi dan prestij istana meningkat.",
+  " emas; poin teknologi naik dan gulungan baru memenuhi rak istana.": " emas; mata teknologi meningkat dan gulungan baharu memenuhi rak istana.",
+  " kini wilayah ": " kini wilayah ",
+  " mendengar ajakan koalisimu dan menolak: tidak ada yang merasa terancam cukup untuk berperang bersamamu. Utusan berikutnya menunggu enam bulan.": " mendengar ajakan perikatanmu dan menolak: tiada siapa merasa cukup terancam untuk berperang bersamamu. Utusan berikutnya menunggu enam bulan.",
+  " menghadap dengan gulungan kami. Tingkat akademi negeri ini ": " menghadap dengan gulungan kami. Tahap akademi negeri ini ",
+  " milikmu. Sumpah kepada istana sekecil itu tidak menakutkan siapa pun; cari tuan yang lebih kuat atau hangatkan relasi dulu.": " milikmu. Sumpah kepada istana sekecil itu tidak menakutkan sesiapa; cari tuan yang lebih kuat atau hangatkan hubungan dahulu.",
+  " terlalu lemah untuk melindungimu: kekuatan bertahannya ": " terlalu lemah untuk melindungimu: kekuatan bertahannya ",
+  " tidak berbatasan dengan wilayahmu; utusan dan pasukanmu tidak bisa menjangkaunya untuk aneksasi.": " tidak bersempadan dengan wilayahmu; utusan dan pasukanmu tidak dapat menjangkaunya untuk pengilhakan.",
+  " yang cukup kuat atau berdendam untuk bergabung saat ini.": " yang cukup kuat atau berdendam untuk menyertai buat masa ini.",
+  ", dan poin ilmu terkumpul ": ", dan mata ilmu terkumpul ",
+  ", kepala akademi": ", ketua akademi",
+  ", teknologi yang dikuasai ": ", teknologi yang dikuasai ",
+  ". Danai penyalinan naskah dan alat ukur kami, bukakan perpustakaan istana untuk rakyat kota, atau undang cendekiawan negeri jauh — ilmu yang didiamkan membusuk di rak.": ". Danai penyalinan manuskrip dan alat ukur kami, bukakan perpustakaan istana untuk rakyat bandar, atau jemput cendekiawan negeri jauh — ilmu yang didiamkan reput di rak.",
+  ". Kesetiaan faksi Pendeta kini ": ". Kesetiaan puak Pendeta kini ",
+  "; takhta terlihat mencintai ilmu dan Pendeta senang.": "; singgahsana kelihatan mencintai ilmu dan Pendeta gembira.",
+  "Aneksasi butuh takhta; dinasti tanpa kerajaan mendirikan negeri lewat jalan keluar, bukan aneksasi.": "Pengilhakan memerlukan singgahsana; dinasti tanpa kerajaan mendirikan negeri melalui jalan keluar, bukan pengilhakan.",
+  "Audiensi Kepala Akademi": "Audiens Ketua Akademi",
+  "Baginda, akademi ": "Baginda, akademi ",
+  "Buka perpustakaan istana untuk kota": "Buka perpustakaan istana untuk bandar",
+  "Cendekiawan asing diundang mengajar semusim: poin teknologi dan prestise naik, biayanya paling besar.": "Cendekiawan asing dijemput mengajar semusim: mata teknologi dan prestij meningkat, kosnya paling besar.",
+  "Cendekiawan negeri jauh diundang mengajar di akademi ": "Cendekiawan negeri jauh dijemput mengajar di akademi ",
+  "Danai penyalinan naskah akademi": "Danai penyalinan manuskrip akademi",
+  "Juru tulis istana baru saja mencatat aneksasi terakhir; tanah berikutnya menunggu enam bulan.": "Juru tulis istana baru sahaja mencatat pengilhakan terakhir; tanah berikutnya menunggu enam bulan.",
+  "Kas istana membiayai penyalin dan alat ukur: poin teknologi naik nyata, Pendeta sedikit menggerutu.": "Perbendaharaan istana membiayai penyalin dan alat ukur: mata teknologi meningkat nyata, Pendeta sedikit merungut.",
+  "Kepala Akademi": "Ketua Akademi",
+  "Kepala akademi": "Ketua akademi",
+  "Kepala akademi menggulung naskahnya dan pulang; rak ilmu tetap berdebu.": "Ketua akademi menggulung manuskripnya dan pulang; rak ilmu tetap berdebu.",
+  "Koalisi butuh subsidi perang ": "Perikatan memerlukan subsidi perang ",
+  "Menganeksasi ": "Mengilhak ",
+  "Penyalinan naskah akademi ": "Penyalinan manuskrip akademi ",
+  "Perpustakaan istana dibuka untuk rakyat kota atas usul ": "Perpustakaan istana dibuka untuk rakyat bandar atas usul ",
+  "Provinsi itu sudah berpenguasa; tanah merdeka saja yang bisa dianeksasi tanpa perang.": "Wilayah itu sudah berpenguasa; tanah merdeka sahaja yang boleh diilhak tanpa perang.",
+  "Rakyat kota boleh membaca di perpustakaan istana: legitimasi dan kesetiaan Pendeta naik, kas keluar sedikit.": "Rakyat bandar boleh membaca di perpustakaan istana: keabsahan dan kesetiaan Pendeta meningkat, perbendaharaan keluar sedikit.",
+  "Tetangga ": "Jiran ",
+  "Undang cendekiawan negeri jauh": "Jemput cendekiawan negeri jauh",
+  " baru saja menolak ajakan koalisimu; ajakan ke sasaran yang sama menunggu enam bulan.": " baru sahaja menolak ajakan perikatanmu; ajakan ke sasaran yang sama menunggu enam bulan.",
+  "coalitionRefused:": "coalitionRefused:",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -18471,7 +18698,6 @@ CivitasI18N.register('ms', 'ui', {
   "Pedagang dan petani perbatasan yang menanggung akibat perselisihan ini, Baginda. Dengarkan mereka sebelum menandatangani apa pun.": "Pedagang dan petani sempadan yang menanggung akibat perselisihan ini, Baginda. Dengarlah mereka sebelum menandatangani apa-apa.",
   "Pegunungan": "Pergunungan",
   "Pejabat & provinsi": "Pegawai & wilayah",
-  "Pejabat terkuat yang hidup di istanamu menurut bidangnya. Ketuk untuk lembarnya.": "Pegawai terkuat yang hidup di istana anda menurut bidangnya. Tekan untuk lembarannya.",
   "Pekerjaan": "Pekerjaan",
   "pelabuhanmu": "pelabuhan anda",
   "Pelindung Cendekiawan": "Pelindung Cendekiawan",
@@ -19184,6 +19410,20 @@ CivitasI18N.register('ms', 'ui', {
   "Belum ada tahun yang tercatat. Jalankan waktu.": "Belum ada tahun yang tercatat. Jalankan masa.",
   "Buku Tahunan Dinasti": "Buku Tahunan Dinasti",
   "Ringkasan tiap tahun dari Buku Sejarah sungguhan. Tahun terbaru di atas.": "Ringkasan setiap tahun daripada Buku Sejarah sebenar. Tahun terbaharu di atas.",
+  " bln": " bln",
+  "Aneksasi Tanah Merdeka (": "Ilhak Tanah Merdeka (",
+  "Bebas bea gilda": "Bebas duti persatuan",
+  "Bukan jabatan resmi: orang terkuat yang hidup di istanamu menurut bidangnya, satu orang satu bidang. Ketuk untuk lembarnya.": "Bukan jawatan rasmi: orang terkuat yang hidup di istanamu menurut bidangnya, satu orang satu bidang. Ketuk untuk lembarannya.",
+  "Buku Tenggat Istana": "Buku Tarikh Akhir Istana",
+  "Gencatan dengan ": "Gencatan senjata dengan ",
+  "Janji berjangka yang sedang berjalan, paling mendesak di atas.": "Janji berjangka yang sedang berjalan, paling mendesak di atas.",
+  "Kartu menunggu: ": "Kad menunggu: ",
+  "Keringanan pajak petisi rakyat": "Keringanan cukai petisyen rakyat",
+  "Orang Terkuat di Istana per Bidang": "Orang Terkuat di Istana mengikut Bidang",
+  "Piagam gilda dagang": "Piagam persatuan dagang",
+  "Tanah merdeka di perbatasanmu bisa dianeksasi tanpa perang; biayanya menurut penduduk dan bangunan, penduduknya akan gelisah di bawah penguasa baru.": "Tanah merdeka di sempadanmu boleh diilhak tanpa perang; kosnya menurut penduduk dan bangunan, penduduknya akan gelisah di bawah penguasa baharu.",
+  "Tidak ada tenggat berjalan. Istana bebas janji berjangka.": "Tiada tarikh akhir berjalan. Istana bebas janji berjangka.",
+  "Upeti untuk ": "Ufti untuk ",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -19526,7 +19766,6 @@ CivitasI18N.register('en', 'engine', {
   " tunduk membayar upeti ": " submits, paying a tribute of ",
   " wafat pada usia ": " died at the age of ",
   " yang lebih lemah menawarkan upeti ": ", the weaker, offers a tribute of ",
-  " yang mau bergabung saat ini.": " willing to join just now.",
   " yang pasukannya lebih besar menuntut upeti ": ", whose army is the larger, demands a tribute of ",
   " — gencatan dilanggar, reputasi dan wibawa membayarnya.": " — the truce is broken, and reputation and prestige pay for it.",
   "\" disimpan kembali oleh para arsitek.": "\" is put away again by the architects.",
@@ -19566,7 +19805,6 @@ CivitasI18N.register('en', 'engine', {
   ". Negeri masih bisa diselamatkan, tetapi tidak dengan diam.": ". The realm can still be saved, but not by silence.",
   ". Nyatakan kemerdekaan dulu bila mau berganti tuan.": ". Declare independence first if you wish to change lords.",
   ". Para bangsawan menggerutu, tetapi patuh.": ". The nobles grumble, but obey.",
-  ". Perang bersama dimulai.": ". The common war begins.",
   ". Perang kini punya dua front.": ". The war now has two fronts.",
   ". Pilih anak dinasti lain dengan characterId.": ". Choose another child of the dynasty with characterId.",
   ". Pinjam atau beli lebih sedikit.": ". Borrow, or buy less.",
@@ -20651,7 +20889,6 @@ CivitasI18N.register('en', 'engine', {
   "Abu Gunung Berapi": "Volcanic Ash",
   "Bersihkan abu dan gali sumur baru": "Clear the ash and dig new wells",
   "Evakuasi dan dapur umum abu": "Evacuation and ash soup kitchens",
-  "Gencatan dengan ": "The truce with ",
   "Gunung di perbatasan meletus kecil; abu menutup ladang, atap, dan sumur provinsi.": "A border mountain erupts modestly; ash covers the province's fields, roofs, and wells.",
   "Juru pungut ikut rombongan menagih tunggakan pajak provinsi: kas terisi, rakyat dan Bangsawan tersinggung.": "Tax collectors ride with the procession to claim the province's arrears: the treasury fills, people and Nobles take offence.",
   "Kamu sudah memerintah kerajaanmu sendiri; mengabdi kepada istana asing bukan lagi jalanmu. Pimpin pasukan dan istanamu sendiri.": "You already rule your own kingdom; serving a foreign court is no longer your path. Lead your own armies and court.",
@@ -21181,6 +21418,51 @@ CivitasI18N.register('en', 'engine', {
   "Ringankan pajak tanah semusim": "Lighten the land tax for a season",
   "Tetua Desa": "Village Elder",
   "Tetua desa": "Village elder",
+  " (subsidi perang ": " (war subsidy ",
+  " anggota yang bersedia; kasmu belum cukup.": " willing members; your treasury cannot cover it.",
+  " berbanding ": " against ",
+  " didanai ": " was funded with ",
+  " emas untuk ": " gold for ",
+  " emas untuk utusan, garnisun, dan pencatatan tanah; kasmu belum cukup.": " gold for envoys, a garrison, and land registration; your treasury cannot cover it.",
+  " emas). Penduduknya gelisah di bawah penguasa baru; kirim gubernur dan jaga pangan mereka.": " gold). Its people are uneasy under a new ruler; send a governor and guard their food.",
+  " emas). Perang bersama dimulai.": " gold). The joint war begins.",
+  " emas; poin teknologi dan prestise istana naik.": " gold; technology points and palace prestige rise.",
+  " emas; poin teknologi naik dan gulungan baru memenuhi rak istana.": " gold; technology points rise and new scrolls fill the palace shelves.",
+  " kini wilayah ": " is now territory of ",
+  " mendengar ajakan koalisimu dan menolak: tidak ada yang merasa terancam cukup untuk berperang bersamamu. Utusan berikutnya menunggu enam bulan.": " heard your coalition call and refused: none felt threatened enough to fight beside you. The next envoy waits six months.",
+  " menghadap dengan gulungan kami. Tingkat akademi negeri ini ": " comes before you with our scrolls. This realm's academy levels total ",
+  " milikmu. Sumpah kepada istana sekecil itu tidak menakutkan siapa pun; cari tuan yang lebih kuat atau hangatkan relasi dulu.": " of yours. An oath to so small a court frightens no one; find a stronger overlord or warm relations first.",
+  " terlalu lemah untuk melindungimu: kekuatan bertahannya ": " is too weak to protect you: its defensive strength is ",
+  " tidak berbatasan dengan wilayahmu; utusan dan pasukanmu tidak bisa menjangkaunya untuk aneksasi.": " does not border your territory; your envoys and troops cannot reach it for annexation.",
+  " yang cukup kuat atau berdendam untuk bergabung saat ini.": " strong enough or aggrieved enough to join right now.",
+  ", dan poin ilmu terkumpul ": ", and gathered learning points ",
+  ", kepala akademi": ", head of the academy",
+  ", teknologi yang dikuasai ": ", technologies mastered ",
+  ". Danai penyalinan naskah dan alat ukur kami, bukakan perpustakaan istana untuk rakyat kota, atau undang cendekiawan negeri jauh — ilmu yang didiamkan membusuk di rak.": ". Fund the copying of our manuscripts and instruments, open the palace library to the townsfolk, or invite scholars from far lands — learning left idle rots on the shelf.",
+  ". Kesetiaan faksi Pendeta kini ": ". The Priests faction's loyalty now stands at ",
+  "; takhta terlihat mencintai ilmu dan Pendeta senang.": "; the throne was seen to love learning and the Priests were pleased.",
+  "Aneksasi butuh takhta; dinasti tanpa kerajaan mendirikan negeri lewat jalan keluar, bukan aneksasi.": "Annexation needs a throne; a dynasty without a kingdom founds a realm through the way out, not annexation.",
+  "Audiensi Kepala Akademi": "Audience of the Head of the Academy",
+  "Baginda, akademi ": "Your Majesty, the academy of ",
+  "Buka perpustakaan istana untuk kota": "Open the palace library to the town",
+  "Cendekiawan asing diundang mengajar semusim: poin teknologi dan prestise naik, biayanya paling besar.": "Foreign scholars are invited to teach for a season: technology points and prestige rise, at the highest cost.",
+  "Cendekiawan negeri jauh diundang mengajar di akademi ": "Scholars from far lands were invited to teach at the academy of ",
+  "Danai penyalinan naskah akademi": "Fund the academy's manuscript copying",
+  "Juru tulis istana baru saja mencatat aneksasi terakhir; tanah berikutnya menunggu enam bulan.": "The palace scribes have only just recorded the last annexation; the next land waits six months.",
+  "Kas istana membiayai penyalin dan alat ukur: poin teknologi naik nyata, Pendeta sedikit menggerutu.": "The palace treasury pays copyists and instruments: technology points rise markedly, the Priests grumble a little.",
+  "Kepala Akademi": "Head of the Academy",
+  "Kepala akademi": "Head of the academy",
+  "Kepala akademi menggulung naskahnya dan pulang; rak ilmu tetap berdebu.": "The head of the academy rolls up the manuscripts and goes home; the shelves of learning stay dusty.",
+  "Koalisi butuh subsidi perang ": "The coalition needs a war subsidy of ",
+  "Menganeksasi ": "Annexing ",
+  "Penyalinan naskah akademi ": "Manuscript copying at the academy of ",
+  "Perpustakaan istana dibuka untuk rakyat kota atas usul ": "The palace library was opened to the townsfolk at the suggestion of ",
+  "Provinsi itu sudah berpenguasa; tanah merdeka saja yang bisa dianeksasi tanpa perang.": "That province already has a ruler; only free land can be annexed without war.",
+  "Rakyat kota boleh membaca di perpustakaan istana: legitimasi dan kesetiaan Pendeta naik, kas keluar sedikit.": "Townsfolk may read in the palace library: legitimacy and Priest loyalty rise, at small cost to the treasury.",
+  "Tetangga ": "The neighbours of ",
+  "Undang cendekiawan negeri jauh": "Invite scholars from far lands",
+  " baru saja menolak ajakan koalisimu; ajakan ke sasaran yang sama menunggu enam bulan.": " have just refused your coalition call; asking against the same target waits six months.",
+  "coalitionRefused:": "coalitionRefused:",
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -22706,7 +22988,6 @@ CivitasI18N.register('en', 'ui', {
   "Pesta Kerajaan": "Royal Feast",
   "Pesta menaikkan legitimasi dan kesetiaan faksi, dibayar dari kas.": "A feast raises legitimacy and faction loyalty, paid from the treasury.",
   "Faksi & Kesetiaan": "Factions & Loyalty",
-  "Pejabat terkuat yang hidup di istanamu menurut bidangnya. Ketuk untuk lembarnya.": "The strongest living officials at your court, by their field. Tap for their profile.",
   "Gubernur Provinsi": "Provincial Governors",
   " · keresahan ": " · unrest ",
   " — pengelolaan ": " — stewardship ",
@@ -23219,6 +23500,20 @@ CivitasI18N.register('en', 'ui', {
   "Belum ada tahun yang tercatat. Jalankan waktu.": "No years recorded yet. Let time run.",
   "Buku Tahunan Dinasti": "Dynasty Yearbook",
   "Ringkasan tiap tahun dari Buku Sejarah sungguhan. Tahun terbaru di atas.": "A summary of each year from the true Book of History. Newest year first.",
+  " bln": " mo",
+  "Aneksasi Tanah Merdeka (": "Annex Free Land (",
+  "Bebas bea gilda": "Guild duty-free season",
+  "Bukan jabatan resmi: orang terkuat yang hidup di istanamu menurut bidangnya, satu orang satu bidang. Ketuk untuk lembarnya.": "Not official offices: the strongest people living at your court by field, one person per field. Tap for their sheet.",
+  "Buku Tenggat Istana": "Palace Book of Deadlines",
+  "Gencatan dengan ": "Truce with ",
+  "Janji berjangka yang sedang berjalan, paling mendesak di atas.": "Termed promises currently running, most urgent first.",
+  "Kartu menunggu: ": "Waiting card: ",
+  "Keringanan pajak petisi rakyat": "People's petition tax relief",
+  "Orang Terkuat di Istana per Bidang": "Strongest at Court by Field",
+  "Piagam gilda dagang": "Merchant guild charter",
+  "Tanah merdeka di perbatasanmu bisa dianeksasi tanpa perang; biayanya menurut penduduk dan bangunan, penduduknya akan gelisah di bawah penguasa baru.": "Free land on your border can be annexed without war; its cost follows population and buildings, and its people will be uneasy under a new ruler.",
+  "Tidak ada tenggat berjalan. Istana bebas janji berjangka.": "No deadlines running. The palace is free of termed promises.",
+  "Upeti untuk ": "Tribute to ",
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -23619,7 +23914,6 @@ CivitasI18N.register('zh', 'engine', {
   " tunduk membayar upeti ": " 屈服并缴纳贡金 ",
   " wafat pada usia ": " 逝世，享年 ",
   " yang lebih lemah menawarkan upeti ": "，实力较弱，提出缴纳贡金 ",
-  " yang mau bergabung saat ini.": " 愿意在此时加入。",
   " yang pasukannya lebih besar menuntut upeti ": "，军队更强大，索要贡金 ",
   " — gencatan dilanggar, reputasi dan wibawa membayarnya.": "——停战被违反，代价由声誉与威望承担。",
   "\" disimpan kembali oleh para arsitek.": "”被建筑师们重新收起。",
@@ -23659,7 +23953,6 @@ CivitasI18N.register('zh', 'engine', {
   ". Negeri masih bisa diselamatkan, tetapi tidak dengan diam.": "。国家还能挽救，但不能靠沉默。",
   ". Nyatakan kemerdekaan dulu bila mau berganti tuan.": "。若想更换宗主，先宣布独立。",
   ". Para bangsawan menggerutu, tetapi patuh.": "。贵族们怨声载道，但还是服从了。",
-  ". Perang bersama dimulai.": "。共同战争开始了。",
   ". Perang kini punya dua front.": "。战争如今有两条战线。",
   ". Pilih anak dinasti lain dengan characterId.": "。用 characterId 选择另一名王朝子嗣。",
   ". Pinjam atau beli lebih sedikit.": "。借贷，或少买一些。",
@@ -24744,7 +25037,6 @@ CivitasI18N.register('zh', 'engine', {
   "Abu Gunung Berapi": "火山灰",
   "Bersihkan abu dan gali sumur baru": "清理火山灰并挖新井",
   "Evakuasi dan dapur umum abu": "疏散与火山灰公共厨房",
-  "Gencatan dengan ": "与以下国家的停战：",
   "Gunung di perbatasan meletus kecil; abu menutup ladang, atap, dan sumur provinsi.": "边境山峰小规模喷发；火山灰盖住该省的田地、屋顶与水井。",
   "Juru pungut ikut rombongan menagih tunggakan pajak provinsi: kas terisi, rakyat dan Bangsawan tersinggung.": "税吏随队伍催缴该省欠税：国库充盈，百姓与贵族心生不满。",
   "Kamu sudah memerintah kerajaanmu sendiri; mengabdi kepada istana asing bukan lagi jalanmu. Pimpin pasukan dan istanamu sendiri.": "你已统治自己的王国；效力外国宫廷不再是你的道路。统率你自己的军队与宫廷吧。",
@@ -25274,6 +25566,51 @@ CivitasI18N.register('zh', 'engine', {
   "Ringankan pajak tanah semusim": "减土地税一季",
   "Tetua Desa": "村中长者",
   "Tetua desa": "村中长者",
+  " (subsidi perang ": "（战争补贴",
+  " anggota yang bersedia; kasmu belum cukup.": "名愿意参加的成员；你的国库不足。",
+  " berbanding ": "对",
+  " didanai ": "获拨款",
+  " emas untuk ": "金币，供",
+  " emas untuk utusan, garnisun, dan pencatatan tanah; kasmu belum cukup.": "金币用于使者、驻军和土地登记；你的国库不足。",
+  " emas). Penduduknya gelisah di bawah penguasa baru; kirim gubernur dan jaga pangan mereka.": "金币）。其民在新统治者下不安；派总督并保障其粮食。",
+  " emas). Perang bersama dimulai.": "金币）。联合作战开始。",
+  " emas; poin teknologi dan prestise istana naik.": "金币；科技点与宫廷威望上升。",
+  " emas; poin teknologi naik dan gulungan baru memenuhi rak istana.": "金币；科技点上升，新卷轴摆满宫廷书架。",
+  " kini wilayah ": "现为……的领土：",
+  " mendengar ajakan koalisimu dan menolak: tidak ada yang merasa terancam cukup untuk berperang bersamamu. Utusan berikutnya menunggu enam bulan.": "听了你的联盟号召后拒绝：没人感到足够威胁而与你并肩作战。下一位使者须等六个月。",
+  " menghadap dengan gulungan kami. Tingkat akademi negeri ini ": "携卷轴觐见。本国学院总等级为",
+  " milikmu. Sumpah kepada istana sekecil itu tidak menakutkan siapa pun; cari tuan yang lebih kuat atau hangatkan relasi dulu.": "。向如此弱小的宫廷宣誓吓不倒任何人；先找更强的宗主，或先改善关系。",
+  " terlalu lemah untuk melindungimu: kekuatan bertahannya ": "太弱，无法保护你：其防御力量为",
+  " tidak berbatasan dengan wilayahmu; utusan dan pasukanmu tidak bisa menjangkaunya untuk aneksasi.": "与你的领土不接壤；你的使者和军队无法到达以吞并它。",
+  " yang cukup kuat atau berdendam untuk bergabung saat ini.": "足够强大或心怀仇怨而愿意现在加入。",
+  ", dan poin ilmu terkumpul ": "，积累的学识点为",
+  ", kepala akademi": "，学院院长",
+  ", teknologi yang dikuasai ": "，已掌握的科技为",
+  ". Danai penyalinan naskah dan alat ukur kami, bukakan perpustakaan istana untuk rakyat kota, atau undang cendekiawan negeri jauh — ilmu yang didiamkan membusuk di rak.": "。请资助抄写我们的手稿与仪器，向市民开放宫廷图书馆，或邀请远方学者——闲置的学问会在书架上腐烂。",
+  ". Kesetiaan faksi Pendeta kini ": "。祭司派系的忠诚现为",
+  "; takhta terlihat mencintai ilmu dan Pendeta senang.": "；王座显得热爱学问，祭司们很高兴。",
+  "Aneksasi butuh takhta; dinasti tanpa kerajaan mendirikan negeri lewat jalan keluar, bukan aneksasi.": "吞并需要王座；无王国的王朝应通过出路建国，而非吞并。",
+  "Audiensi Kepala Akademi": "学院院长觐见",
+  "Baginda, akademi ": "陛下，……的学院：",
+  "Buka perpustakaan istana untuk kota": "向城镇开放宫廷图书馆",
+  "Cendekiawan asing diundang mengajar semusim: poin teknologi dan prestise naik, biayanya paling besar.": "邀请外国学者授课一季：科技点与威望上升，费用最高。",
+  "Cendekiawan negeri jauh diundang mengajar di akademi ": "远方学者受邀到……的学院授课：",
+  "Danai penyalinan naskah akademi": "资助学院抄写手稿",
+  "Juru tulis istana baru saja mencatat aneksasi terakhir; tanah berikutnya menunggu enam bulan.": "宫廷书记官刚记录完上一次吞并；下一块土地须等六个月。",
+  "Kas istana membiayai penyalin dan alat ukur: poin teknologi naik nyata, Pendeta sedikit menggerutu.": "宫廷国库支付抄写员与仪器：科技点明显上升，祭司们略有抱怨。",
+  "Kepala Akademi": "学院院长",
+  "Kepala akademi": "学院院长",
+  "Kepala akademi menggulung naskahnya dan pulang; rak ilmu tetap berdebu.": "学院院长卷起手稿回家；学问的书架依旧积尘。",
+  "Koalisi butuh subsidi perang ": "联盟需要战争补贴",
+  "Menganeksasi ": "吞并",
+  "Penyalinan naskah akademi ": "……学院的手稿抄写：",
+  "Perpustakaan istana dibuka untuk rakyat kota atas usul ": "宫廷图书馆按……的提议向市民开放：",
+  "Provinsi itu sudah berpenguasa; tanah merdeka saja yang bisa dianeksasi tanpa perang.": "该省已有统治者；只有自由土地才能不经战争吞并。",
+  "Rakyat kota boleh membaca di perpustakaan istana: legitimasi dan kesetiaan Pendeta naik, kas keluar sedikit.": "市民可在宫廷图书馆阅读：合法性与祭司忠诚上升，国库略有支出。",
+  "Tetangga ": "……的邻国：",
+  "Undang cendekiawan negeri jauh": "邀请远方学者",
+  " baru saja menolak ajakan koalisimu; ajakan ke sasaran yang sama menunggu enam bulan.": "刚拒绝了你的联盟号召；针对同一目标的邀请须等六个月。",
+  "coalitionRefused:": "coalitionRefused:",
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -26469,7 +26806,6 @@ CivitasI18N.register('zh', 'ui', {
   "Path tidak valid.": "路径无效。",
   "patroli": "巡逻队",
   "Pegunungan": "山脉",
-  "Pejabat terkuat yang hidup di istanamu menurut bidangnya. Ketuk untuk lembarnya.": "你王宫中各领域最强的在世官员。点击查看其页面。",
   "Pekerjaan": "工作",
   "pelabuhanmu": "你的港口",
   "Pelindung Cendekiawan": "学者守护者",
@@ -27286,6 +27622,20 @@ CivitasI18N.register('zh', 'ui', {
   "Belum ada tahun yang tercatat. Jalankan waktu.": "尚无年份记录。让时间流逝吧。",
   "Buku Tahunan Dinasti": "王朝年鉴",
   "Ringkasan tiap tahun dari Buku Sejarah sungguhan. Tahun terbaru di atas.": "根据真实史书逐年汇总。最新年份在上。",
+  " bln": "个月",
+  "Aneksasi Tanah Merdeka (": "吞并自由土地（",
+  "Bebas bea gilda": "行会免税期",
+  "Bukan jabatan resmi: orang terkuat yang hidup di istanamu menurut bidangnya, satu orang satu bidang. Ketuk untuk lembarnya.": "并非正式官职：按领域列出宫廷中最强的人，一人一领域。点按查看其卡片。",
+  "Buku Tenggat Istana": "宫廷期限簿",
+  "Gencatan dengan ": "与……停战：",
+  "Janji berjangka yang sedang berjalan, paling mendesak di atas.": "正在进行的限期承诺，最紧急者在上。",
+  "Kartu menunggu: ": "等待中的卡片：",
+  "Keringanan pajak petisi rakyat": "百姓请愿减税",
+  "Orang Terkuat di Istana per Bidang": "宫廷各领域最强者",
+  "Piagam gilda dagang": "商人行会特许状",
+  "Tanah merdeka di perbatasanmu bisa dianeksasi tanpa perang; biayanya menurut penduduk dan bangunan, penduduknya akan gelisah di bawah penguasa baru.": "边境的自由土地可不经战争吞并；费用按人口与建筑计算，其民在新统治者下会不安。",
+  "Tidak ada tenggat berjalan. Istana bebas janji berjangka.": "没有进行中的期限。宫廷无任何限期承诺。",
+  "Upeti untuk ": "向……纳贡：",
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -36495,6 +36845,51 @@ function titahBoardHTML(k) {
     }).join('') : '<p class="small muted">Belum ada titah keputusan yang tercatat.</p>') +
     '</div>';
 }
+/* Buku Tenggat Istana: semua janji berjangka yang sedang berjalan
+ * (kartu menunggu, gencatan, upeti, piagam, keringanan) dihitung
+ * langsung dari state — bukan teks hiasan. */
+function deadlineBookHTML(k) {
+  if (!k) return '';
+  var now = S.date.year * 12 + S.date.month, rows = [];
+  (S.pendingDecisions || []).forEach(function (d) {
+    var ageM = now - ((d.year || S.date.year) * 12 + (d.month || S.date.month));
+    rows.push({ left: Math.max(0, 6 - ageM), label: 'Kartu menunggu: ' + d.title });
+  });
+  Object.keys(objOf(k.truces)).forEach(function (id) {
+    var until = Number(k.truces[id]);
+    if (until >= S.date.year && byId(S.kingdoms, id)) {
+      rows.push({ left: (until - S.date.year) * 12 + (12 - S.date.month),
+        label: 'Gencatan dengan ' + kingdomName(id) });
+    }
+  });
+  Object.keys(objOf(k.tributeUntil)).forEach(function (id) {
+    var left = Number(k.tributeUntil[id]) - now;
+    if (left > 0 && byId(S.kingdoms, id)) {
+      rows.push({ left: left, label: 'Upeti dari ' + kingdomName(id) });
+    }
+  });
+  S.kingdoms.forEach(function (x) {
+    var left = Number(objOf(x.tributeUntil)[k.id]) - now;
+    if (x.alive && left > 0) rows.push({ left: left, label: 'Upeti untuk ' + x.name });
+  });
+  if (k.guildCharterUntil && k.guildCharterUntil > now) {
+    rows.push({ left: k.guildCharterUntil - now, label: 'Piagam gilda dagang' });
+  }
+  if (k.guildFreeUntil && k.guildFreeUntil > now) {
+    rows.push({ left: k.guildFreeUntil - now, label: 'Bebas bea gilda' });
+  }
+  if (k.petitionTaxUntil && k.petitionTaxUntil > now) {
+    rows.push({ left: k.petitionTaxUntil - now, label: 'Keringanan pajak petisi rakyat' });
+  }
+  rows.sort(function (a, b) { return a.left - b.left; });
+  return '<div class="panel" id="deadline-panel"><h2>Buku Tenggat Istana</h2>' +
+    '<p class="small muted">Janji berjangka yang sedang berjalan, paling mendesak di atas.</p>' +
+    (rows.length ? rows.slice(0, 8).map(function (r) {
+      return '<div class="entry"><span class="when"><b>' + num(r.left) +
+        ' bln</b></span><div>' + esc(r.label) + '</div></div>';
+    }).join('') : '<div class="empty">Tidak ada tenggat berjalan. Istana bebas janji berjangka.</div>') +
+    '</div>';
+}
 function viewOverview() {
   var k = myKingdom(), d = myDynasty(), st = statsOf(S), c = me();
   var heir = k ? safe(function () { return E.heirOf(S, k); }, null) : null;
@@ -36531,7 +36926,7 @@ function viewOverview() {
     '<button class="btn primary" data-act="tab" data-v="map">' + icon('map') + 'Peta Dunia</button>' +
     '<button class="btn light" data-act="tab" data-v="dynasty">Dinasti</button>' +
     '<button class="btn light" data-act="submit-score">Antrekan Skor</button></div></div>' +
-    titahBoardHTML(k) + annualHTML() + eventsHTML() +
+    titahBoardHTML(k) + deadlineBookHTML(k) + annualHTML() + eventsHTML() +
     '<div class="panel"><h2>Kabar dari Seluruh Dunia</h2>' + newsHTML(9, false) +
     '<div class="btn-row"><button class="btn light" data-act="tab" data-v="history">Buku Sejarah Lengkap</button></div></div>' +
   '</div><div class="stack">' +
@@ -37085,7 +37480,10 @@ function provinceDetail() {
         (p.unrest >= 55 ? '14' : '8') +
         ' dan legitimasi naik; rombongan istana berkeliling paling sering sekali setahun.</p>'
       : owner ? '<div class="btn-row"><button class="btn light" data-act="tab" data-v="diplomacy">Hadapi lewat Diplomasi</button></div>'
-        : '<p class="small muted">Tanah tanpa penguasa — dinasti tanpa takhta bisa mendirikan kerajaan dari panel jalan keluar.</p>') +
+        : (mine ? '<p class="small muted">Tanah merdeka di perbatasanmu bisa dianeksasi tanpa perang; biayanya menurut penduduk dan bangunan, penduduknya akan gelisah di bawah penguasa baru.</p>' +
+            '<div class="btn-row"><button class="btn primary" data-act="annex-neutral" data-id="' + esc(p.id) +
+            '">Aneksasi Tanah Merdeka (' + num(E.neutralAnnexCost ? E.neutralAnnexCost(p) : 60) + ' emas)</button></div>'
+          : '<p class="small muted">Tanah tanpa penguasa — dinasti tanpa takhta bisa mendirikan kerajaan dari panel jalan keluar.</p>')) +
     '</div>';
 }
 function mapGeom(canvas) {
@@ -37795,12 +38193,16 @@ function viewPolitics() {
   });
   var pool = S.characters.filter(function (c) {
     return c.alive && !c.imprisoned && age(c) >= 16 &&
+      String(c.id) !== String(k.rulerId) &&
       (String(c.dynastyId) === String(S.player.dynastyId) || String(c.locationKingdomId) === String(k.id));
   });
+  var shownCouncil = {};
   var best = function (stat) {
-    return pool.slice().sort(function (a, b) {
+    var c = pool.slice().sort(function (a, b) {
       return ((b.stats || {})[stat] || 0) - ((a.stats || {})[stat] || 0);
-    })[0];
+    }).filter(function (x) { return !shownCouncil[x.id]; })[0];
+    if (c) shownCouncil[c.id] = 1;
+    return c;
   };
   var council = [['Kanselir', 'diplomacy'], ['Panglima', 'martial'], ['Bendahara', 'stewardship'],
     ['Kepala Mata-mata', 'intrigue'], ['Penasihat Ilmu', 'learning']];
@@ -37845,8 +38247,8 @@ function viewPolitics() {
     policiesHTML(k) +
     '<div class="panel" id="faction-panel"><h2>Faksi &amp; Kesetiaan</h2>' + factionsHTML(k) + '</div>' +
   '</div><div class="stack">' +
-    '<div class="panel"><h2>Dewan Istana</h2>' +
-    '<p class="small muted">Pejabat terkuat yang hidup di istanamu menurut bidangnya. Ketuk untuk lembarnya.</p>' +
+    '<div class="panel"><h2>Orang Terkuat di Istana per Bidang</h2>' +
+    '<p class="small muted">Bukan jabatan resmi: orang terkuat yang hidup di istanamu menurut bidangnya, satu orang satu bidang. Ketuk untuk lembarnya.</p>' +
     council.map(function (r) {
       var c = best(r[1]);
       return c ? '<div class="row-item clickable" tabindex="0" role="button" data-act="char" data-id="' + esc(c.id) + '">' + portrait(c) +
@@ -38269,6 +38671,11 @@ document.addEventListener('click', function (ev) {
     case 'game-menu': setSpeed(0); gameMenu(); break;
     case 'speed': setSpeed(Number(v)); break;
     case 'step-month': stepMonth(); break;
+    case 'annex-neutral':
+      doAction({ type: 'annexNeutral', provinceId: idVal(id) }, function () {
+        refreshHUD(); drawMap();
+        var pda = $('#prov-detail'); if (pda) pda.innerHTML = provinceDetail();
+      }); break;
     case 'visit-province':
       doAction({ type: 'visitProvince', provinceId: idVal(id) }, function () {
         refreshHUD(); drawMap();
