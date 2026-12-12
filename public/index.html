@@ -1499,7 +1499,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'bridgeCollapse', name: 'Jembatan Agung Runtuh', icon: '🌉', desc: 'Jembatan batu utama provinsi runtuh ke sungai; karavan, pajak, dan pasukan terputus di dua tepi.' },
     { id: 'scholarDefection', name: 'Cendekiawan Negeri Jauh Bergabung', icon: '📚', desc: 'Seorang cendekiawan ternama meninggalkan istana asing dan menawarkan ilmu serta catatannya kepada takhta ini.' },
     { id: 'harborSilting', name: 'Pelabuhan Mendangkal', icon: '⚓', desc: 'Lumpur sungai menutup alur pelabuhan; kapal besar kandas dan bea serta dagang menyusut.' },
-    { id: 'nobleDuel', name: 'Duel Dua Bangsawan', icon: '🤺', desc: 'Dua bangsawan besar saling menantang duel kehormatan di halaman istana; faksi mereka ikut memanas.' }
+    { id: 'nobleDuel', name: 'Duel Dua Bangsawan', icon: '🤺', desc: 'Dua bangsawan besar saling menantang duel kehormatan di halaman istana; faksi mereka ikut memanas.' },
+    { id: 'feudalLevyRefusal', name: 'Penolakan Wajib Militer Feodal', icon: '🛡', desc: 'Para bangsawan tanah menolak mengirim pasukan wajib militer; panji-panji mereka tetap di gudang.' },
+    { id: 'royalHuntAccident', name: 'Kecelakaan Berburu Kerajaan', icon: '🦌', desc: 'Kuda penguasa tersandung saat berburu; istana gempar dan para pendeta membaca pertanda.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2454,7 +2456,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     mercenaryDesertion: 0.6, faithSchism: 0.55, spyCaught: 0.5,
     creditorSeizure: 0.65, abdicationPressure: 0.55, falseWill: 0.5,
     volcanoAsh: 0.8, bridgeCollapse: 0.75, harborSilting: 0.7,
-    nobleDuel: 0.45 };
+    nobleDuel: 0.45, feudalLevyRefusal: 0.6, royalHuntAccident: 0.5 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -2582,6 +2584,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         desc: 'Titah takhta melarang duel dan memaksa kedua bangsawan berjabat tangan: wibawa naik, Bangsawan tersinggung.' },
       duelFeast: { label: 'Jamuan damai kedua keluarga',
         desc: 'Istana menjamu kedua keluarga bangsawan sampai dendam lumer: semua faksi senang, kas berkurang.' },
+      levyCompel: { label: 'Paksa wajib militer dengan titah', desc: 'Utusan bersenjata menagih panji feodal: pasukan datang, Bangsawan menyimpan dendam.' },
+      levyPay: { label: 'Bayar ganti pasukan feodal', desc: 'Kas istana membayar bangsawan agar panjinya berangkat: pasukan pulih, kas berkurang.' },
+      levyExempt: { label: 'Bebaskan wajib militer tahun ini', desc: 'Takhta mengalah demi damai istana: Bangsawan senang, pasukan tetap tipis.' },
+      huntPhysician: { label: 'Tabib istana rawat penguasa', desc: 'Tabib terbaik merawat luka penguasa dan istana menenangkan rakyat: kesehatan pulih, kas berkurang.' },
+      huntPrayer: { label: 'Doa syukur di kuil ibu kota', desc: 'Penguasa yang selamat berdoa di hadapan rakyat: Pendeta dan legitimasi naik, luka sembuh perlahan.' },
+      huntBlame: { label: 'Hukum pengawal perburuan', desc: 'Kepala pengawal dihukum atas kelalaiannya: wibawa tegas naik, Bangsawan tersinggung.' },
       ignore: { label: 'Abaikan',
         desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
     };
@@ -3192,6 +3200,22 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           cost: 8 + labor * 0.1 * sev }),
         plan('duelFeast', { relief: 1, ends: true,
           cost: 45 + labor * 0.5 * sev }),
+        ignore];
+    } else if (e.type === 'feudalLevyRefusal') {
+      plans = [plan('levyCompel', { relief: 1, ends: true,
+          cost: 20 + labor * 0.25 * sev }),
+        plan('levyPay', { relief: 1, ends: true,
+          cost: 55 + labor * 0.6 * sev }),
+        plan('levyExempt', { relief: 0.8, ends: true,
+          cost: 6 + labor * 0.08 * sev }),
+        ignore];
+    } else if (e.type === 'royalHuntAccident') {
+      plans = [plan('huntPhysician', { relief: 1, ends: true,
+          cost: 45 + labor * 0.4 * sev }),
+        plan('huntPrayer', { relief: 0.8, ends: true,
+          cost: 25 + labor * 0.25 * sev }),
+        plan('huntBlame', { relief: 1, ends: true,
+          cost: 10 + labor * 0.1 * sev }),
         ignore];
     } else if (e.type === 'spyCaught') {
       plans = [plan('spyInterrogate', { relief: 1, ends: true,
@@ -3881,6 +3905,49 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = 'Jamuan damai di ' + names + ' mempertemukan kedua keluarga ' +
         'bangsawan sampai dendam lumer; pedang disarungkan dan istana ' +
         'kembali satu meja.';
+    } else if (pl.id === 'levyCompel' || pl.id === 'levyPay' ||
+        pl.id === 'levyExempt') {
+      var levyN = Math.round(120 + provs.length * 30);
+      if (pl.id !== 'levyExempt') {
+        k.army.infantry = (k.army.infantry || 0) + levyN;
+        k.morale = clamp((k.morale || 60) + 3, 20, 100);
+      }
+      k.factions.forEach(function (f) {
+        if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty +
+          (pl.id === 'levyCompel' ? -10 : pl.id === 'levyPay' ? 4 : 8), 0, 100);
+      });
+      if (pl.id === 'levyCompel') k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 4, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = pl.id === 'levyCompel'
+        ? 'Titah takhta memaksa panji feodal berangkat dari ' + names + '; ' + levyN + ' infanteri wajib militer tiba di barak, tetapi para Bangsawan menyimpan dendamnya.'
+        : pl.id === 'levyPay'
+        ? 'Kas istana membayar ganti pasukan feodal di ' + names + '; ' + levyN + ' infanteri berangkat dengan panji lengkap dan Bangsawan merasa dihargai.'
+        : 'Takhta membebaskan wajib militer feodal di ' + names + ' tahun ini; para Bangsawan berterima kasih, tetapi barak tetap lebih tipis dari seharusnya.';
+    } else if (pl.id === 'huntPhysician' || pl.id === 'huntPrayer' ||
+        pl.id === 'huntBlame') {
+      var huntRuler = ch(state, k.rulerId);
+      if (huntRuler) huntRuler.health = clamp(huntRuler.health +
+        (pl.id === 'huntPhysician' ? 18 : pl.id === 'huntPrayer' ? 8 : 4), 5, 100);
+      if (pl.id === 'huntPrayer') {
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 8, 0, 100);
+        });
+      }
+      if (pl.id === 'huntBlame') {
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 7, 0, 100);
+        });
+      }
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 5, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = pl.id === 'huntPhysician'
+        ? 'Tabib istana merawat penguasa yang jatuh berburu di ' + names + ' sampai bisa duduk di singgasana lagi; istana bernapas lega.'
+        : pl.id === 'huntPrayer'
+        ? 'Penguasa yang selamat dari kecelakaan berburu berdoa syukur di kuil ' + names + ' di hadapan rakyat; para Pendeta memuji dan wibawa naik.'
+        : 'Kepala pengawal perburuan di ' + names + ' dihukum atas kelalaiannya; takhta tampak tegas, tetapi para Bangsawan tersinggung.';
     } else if (pl.id === 'abdicateHeir') {
       var oldRuler = ch(state, k.rulerId);
       var heirAb = heirOf(state, k);
@@ -4090,6 +4157,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (kind && afford(by.duelFeast, 60)) choice = 'duelFeast';
       else if ((pers.aggression || 0.5) >= 0.6) choice = 'duelAllow';
       else choice = 'duelForbid';
+    } else if (e.type === 'feudalLevyRefusal') {
+      if ((pers.aggression || 0.5) >= 0.6) choice = 'levyCompel';
+      else if (afford(by.levyPay, 70)) choice = 'levyPay';
+      else choice = 'levyExempt';
+    } else if (e.type === 'royalHuntAccident') {
+      if (afford(by.huntPhysician, 60)) choice = 'huntPhysician';
+      else if ((pers.piety || 0.5) >= 0.55 && afford(by.huntPrayer, 35)) choice = 'huntPrayer';
+      else choice = 'huntBlame';
     } else if (e.type === 'spyCaught') {
       /* Kejam mengeksekusi, diplomat menukar, yang lain mengorek
        * jaringannya sampai habis. */
@@ -4151,9 +4226,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     /* Upeti masuk baris sendiri, bukan disembunyikan di perdagangan. */
     var upkeep = 0;
     UNITS.forEach(function (u) { upkeep += (k.army[u.id] || 0) * u.upkeep; });
-    upkeep += (k.mercenaries && k.mercenaries.monthsLeft > 0 ? k.mercenaries.count * 0.02 : 0);
+    upkeep += (k.mercenaries && k.mercenaries.monthsLeft > 0 ? k.mercenaries.count * 0.04 : 0);
     var troopsTotal = 0;
     UNITS.forEach(function (u) { troopsTotal += k.army[u.id] || 0; });
+    /* Kompi bayaran ikut menghitung batas kekuatan: menyewa di atas
+     * daya penduduk tetap membayar biaya logistik berlebih. */
+    if (k.mercenaries && k.mercenaries.monthsLeft > 0) {
+      troopsTotal += k.mercenaries.count;
+    }
     var popTotal = provs.reduce(function (a, p) { return a + p.population; }, 0);
     var forceLimit = Math.max(600, popTotal / 42);
     if (troopsTotal > forceLimit) upkeep *= 1 + (troopsTotal / forceLimit - 1) * 1.6;
@@ -4366,6 +4446,44 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (k.legitimacy <= 0) { collapseKingdom(state, k.id, 'hilangnya legitimasi'); return; }
       var report = monthlyReport(state, k.id);
       k.gold = round1(k.gold + report.net);
+      /* Rata-rata pendapatan bergerak untuk plafon kredit (EMA
+       * lambat): flip fiskal sesaat tidak menggelembungkan plafon. */
+      k.incomeAvg = typeof k.incomeAvg === 'number' && k.incomeAvg > 0
+        ? round1(k.incomeAvg * 0.92 + Math.max(0, report.income) * 0.08)
+        : Math.max(0, report.income);
+      /* Pasukan yang gajinya menunggak tidak menunggu selamanya:
+       * kas negatif beruntun membuat prajurit reguler bubar bertahap
+       * dan kompi bayaran pergi lebih dulu. Satu bulan minus hanya
+       * peringatan; mulai bulan kedua desersi nyata, makin lama
+       * makin besar (berbatas), dan berhenti begitu kas pulih.
+       * Berlaku pemain dan AI sama — negeri bangkrut tidak lagi
+       * mempertahankan pasukan raksasa gratis. */
+      if (k.gold < 0) k.arrearsMonths = (k.arrearsMonths || 0) + 1;
+      else k.arrearsMonths = Math.max(0, (k.arrearsMonths || 0) - 2);
+      if (k.arrearsMonths >= 2) {
+        var desertRate = Math.min(0.12, 0.03 + k.arrearsMonths * 0.015);
+        var deserted = 0;
+        UNITS.forEach(function (u) {
+          var n = k.army[u.id] || 0;
+          var gone = Math.floor(n * desertRate);
+          if (gone > 0) { k.army[u.id] = n - gone; deserted += gone; }
+        });
+        if (k.mercenaries && k.mercenaries.monthsLeft > 0 &&
+            k.mercenaries.count > 0) {
+          var mercGone = Math.ceil(k.mercenaries.count * 0.18);
+          k.mercenaries.count -= mercGone; deserted += mercGone;
+          if (k.mercenaries.count < 30) k.mercenaries = { count: 0, monthsLeft: 0 };
+        }
+        if (deserted > 0) {
+          k.morale = clamp((k.morale || 60) - 2, 20, 100);
+          if (k.arrearsMonths === 2 || k.arrearsMonths % 6 === 0) {
+            addHistory(state, 'perang', deserted + ' prajurit ' + k.name +
+              ' bubar karena gaji menunggak ' + k.arrearsMonths +
+              ' bulan; kas negatif tidak bisa mempertahankan barak.',
+              k.id, k.dynastyId);
+          }
+        }
+      }
       /* Baris pembengkakan di laporan itu baru saja ditagih. */
       if (k.crisisOverrunDue && k.crisisOverrunDue.length) k.crisisOverrunDue = [];
       /* Kebangkrutan nyata, bukan angka minus tanpa dasar: di bawah
@@ -5564,7 +5682,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   function creditLimit(state, k) {
     var provs = kingdomProvinces(state, k.id).length;
     var income = Math.max(0, monthlyReport(state, k.id).income || 0);
-    var limit = 1500 + 350 * provs + 12 * income;
+    /* Kreditur menilai pendapatan rata-rata, bukan bulan terbaik:
+     * membalik kebijakan fiskal sesaat (pajak/bea mentok) tidak lagi
+     * menaikkan plafon hari itu juga. Rata-rata bergerak disimpan
+     * per negeri (incomeAvg, opsional di save lama) dan plafon
+     * memakai yang lebih kecil antara pendapatan kini dan rata-rata
+     * yang sudah matang; negeri baru tanpa riwayat memakai kini. */
+    var avg = typeof k.incomeAvg === 'number' && k.incomeAvg > 0
+      ? k.incomeAvg : income;
+    var limit = 1500 + 350 * provs + 12 * Math.min(income, avg);
     /* Kreditur mengingat restrukturisasi: plafon separuh selama lima
      * tahun sesudahnya, jadi potongan utang tidak bisa langsung
      * ditukar pinjaman baru sebesar potongannya. */
@@ -7185,14 +7311,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     spyCaught: 3, heirRomance: 3, creditorSeizure: 4, newTradeRoute: 3,
     abdicationPressure: 4, falseWill: 4, volcanoAsh: 4, royalTour: 3,
     bridgeCollapse: 4, scholarDefection: 3, harborSilting: 5,
-    nobleDuel: 3 };
+    nobleDuel: 3, feudalLevyRefusal: 4, royalHuntAccident: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
     'heirIllness', 'nobleHostage', 'riverDam', 'governorInheritance',
     'cleanWater', 'mercenaryDesertion', 'faithSchism', 'spyCaught',
     'creditorSeizure', 'abdicationPressure', 'falseWill', 'volcanoAsh',
-    'bridgeCollapse', 'harborSilting', 'nobleDuel'];
+    'bridgeCollapse', 'harborSilting', 'nobleDuel', 'feudalLevyRefusal',
+    'royalHuntAccident'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -7261,6 +7388,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'nobleDuel') return ['duelAllow', 'duelForbid', 'duelFeast', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'feudalLevyRefusal') return ['levyCompel', 'levyPay', 'levyExempt', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'royalHuntAccident') return ['huntPhysician', 'huntPrayer', 'huntBlame', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'factionAudience') return [
+      { id: 'facGrant', label: 'Kabulkan tuntutan faksi itu', desc: 'Takhta memenuhi tuntutan pemimpin faksi: kesetiaan mereka melonjak, kas dan wibawa membayar.' },
+      { id: 'facBargain', label: 'Tawar jalan tengah istana', desc: 'Sebagian tuntutan dipenuhi, sebagian ditunda dengan janji tertulis: kesetiaan naik sedang, biaya kecil.' },
+      { id: 'facRefuse', label: 'Tolak di hadapan istana', desc: 'Takhta menolak tuntutan itu terang-terangan: legitimasi naik, faksi itu marah besar.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Pemimpin faksi pulang tanpa jawaban; tuntutannya menumpuk lagi.' }];
     if (kind === 'governorAudience') return [
       { id: 'govFund', label: 'Danai provinsi itu dari kas istana', desc: 'Gubernur pulang membawa dana jalan, pasar, dan pengawal: kemakmuran dan infrastruktur provinsi naik, keresahan turun nyata.' },
       { id: 'govAudit', label: 'Audit buku kas provinsi', desc: 'Juru periksa istana memeriksa pungutan gubernur: emas yang bocor kembali ke kas, keresahan turun, Bangsawan tersinggung.' },
@@ -7363,7 +7499,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       year: state.date.year, month: state.date.month,
       provinceId: o.provinceId || null, choices: o.choices || decisionChoices(o.kind) };
     ['plotId', 'key', 'warId', 'kingdomId', 'offer', 'amount', 'cost',
-     'buildingId', 'characterId', 'candidateId', 'tributeDirection', 'reason'
+     'buildingId', 'characterId', 'candidateId', 'tributeDirection', 'reason',
+     'factionName'
     ].forEach(function (f) { if (o[f] != null) d[f] = o[f]; });
     state.pendingDecisions.push(d);
     return d;
@@ -7394,6 +7531,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.buildingCount !== 'number') th.buildingCount = 0;
     if (typeof th.nextGovernor !== 'number') th.nextGovernor = now + 14;
     if (typeof th.governorCount !== 'number') th.governorCount = 0;
+    if (typeof th.nextFaction !== 'number') th.nextFaction = now + 20;
+    if (typeof th.factionCount !== 'number') th.factionCount = 0;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -7632,6 +7771,44 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextGovernor = now + 36;
     return true;
   }
+  /* Audiensi Pemimpin Faksi: dialog spesifik dari simulasi — pemimpin
+   * faksi paling gelisah menghadap membawa angka kesetiaan dan
+   * kekuatannya sendiri, tuntutannya sesuai watak faksinya, dan
+   * pemain menjawab kabulkan / tawar / tolak dengan akibat nyata. */
+  function maybeFactionDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextFaction ||
+        state.pendingDecisions.some(function (d) { return d.kind === 'factionAudience'; })) return false;
+    var worst = null;
+    (k.factions || []).forEach(function (f) {
+      if ((f.loyalty || 60) >= 52) return;
+      if (!worst || f.loyalty < worst.loyalty) worst = f;
+    });
+    if (!worst) { th.nextFaction = now + 12; return false; }
+    var leader = ch(state, worst.leaderId);
+    var leaderName = leader && leader.alive ? leader.name
+      : (worst.leaderName || 'Pemimpin ' + worst.name);
+    var demand = worst.name === 'Bangsawan'
+      ? 'piagam tanah dan hak wajib militer yang lebih ringan'
+      : worst.name === 'Pendeta'
+      ? 'tanah kuil dan kebebasan mimbar dari pungutan istana'
+      : 'bea pasar yang lebih rendah dan piagam dagang tertulis';
+    var d = addDecision(state, { kind: 'factionAudience', key: 'factionAudience',
+      kingdomId: k.id, characterId: leader ? leader.id : null, icon: '⚖',
+      provinceId: k.capitalId, factionName: worst.name,
+      title: 'Audiensi Pemimpin Faksi ' + worst.name,
+      text: '"' + 'Baginda, kesetiaan ' + worst.name + ' tinggal ' +
+        Math.round(worst.loyalty) + ' dari 100 dan kekuatan kami ' +
+        Math.round(worst.power || 0) + '. Kami menuntut ' + demand +
+        ' — kabulkan, tawar, atau tolak kami terang-terangan, tetapi ' +
+        'jangan biarkan faksi sebesar ini menunggu tanpa jawaban.' + '" ' +
+        '— ' + leaderName + ', pemimpin ' + worst.name +
+        ', menghadap langsung di singgasana.' });
+    if (!d) { th.nextFaction = now + 3; return false; }
+    th.factionCount++;
+    th.nextFaction = now + 42;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -7641,6 +7818,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeCrisisDecision(state, k, th)) return;
     if (maybeDiplomacyDecision(state, k, th)) return;
     if (maybeGovernorDecision(state, k, th)) return;
+    if (maybeFactionDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
@@ -7852,6 +8030,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       })[0];
       if (duelFac && duelFac.loyalty < 62) add('nobleDuel', 2);
     }
+    /* Wajib militer ditolak di ibu kota yang Bangsawannya gelisah atau
+     * negeri lelah berperang; kecelakaan berburu di ibu kota penguasa
+     * dewasa yang masih gemar turun ke hutan. */
+    if (p.capital && ownerK && ownerK.alive) {
+      var levyFac = (ownerK.factions || []).filter(function (f) {
+        return f.name === 'Bangsawan';
+      })[0];
+      if ((levyFac && levyFac.loyalty < 58) ||
+          (ownerK.warExhaustion || 0) >= 18) add('feudalLevyRefusal', 3);
+      var huntRulerSuit = ch(state, ownerK.rulerId);
+      if (huntRulerSuit && ageOf(state, huntRulerSuit) >= 18 &&
+          ageOf(state, huntRulerSuit) <= 65) add('royalHuntAccident', 1);
+    }
     if (ownerK && ownerK.alive) {
       var nobleFac = (ownerK.factions || []).filter(function (f) {
         return f.name === 'Bangsawan';
@@ -7910,6 +8101,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'heirRomance' && commodity === 'cloth') mod *= 1 + 0.05 * s;
       else if (e.type === 'harborSilting' && (commodity === 'goods' || commodity === 'spices')) mod *= 1 - 0.12 * s;
       else if (e.type === 'nobleDuel' && commodity === 'goods') mod *= 1 - 0.04 * s;
+      else if (e.type === 'feudalLevyRefusal' && commodity === 'grain') mod *= 1 - 0.05 * s;
+      else if (e.type === 'royalHuntAccident' && commodity === 'goods') mod *= 1 - 0.03 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
     });
     if (mod < 1 && k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) {
@@ -8201,6 +8394,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         } else if (e.type === 'nobleDuel') {
           p.unrest = clamp(p.unrest + 1.6 * s, 0, 100);
           p.prosperity = clamp(p.prosperity - 0.5 * s, 5, 100);
+        } else if (e.type === 'feudalLevyRefusal') {
+          p.unrest = clamp(p.unrest + 1.5 * s, 0, 100);
+          if (k && k.alive) k.morale = clamp((k.morale || 60) - 0.8 * s, 20, 100);
+        } else if (e.type === 'royalHuntAccident') {
+          p.unrest = clamp(p.unrest + 1.3 * s, 0, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.35 * s, 1, 100);
         } else if (e.type === 'royalTour') {
           p.unrest = clamp(p.unrest - 0.9 * s, 0, 100);
           p.prosperity = clamp(p.prosperity + 0.8 * s, 5, 100);
@@ -9558,9 +9757,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             !kingdomAtWar(state, k.id)) buildMonumentFor(state, k, null);
         if (k.spies < 2 && k.gold > 420 && chance(state, 0.02)) { k.spies++; k.gold = round1(k.gold - 80); }
         var atWar = kingdomAtWar(state, k.id);
-        if (atWar && k.gold > 520 && k.mercenaries.monthsLeft <= 0 && chance(state, 0.16)) {
+        if (atWar && k.gold > 900 && k.mercenaries.monthsLeft <= 0 && chance(state, 0.16)) {
           k.mercenaries = { count: ri(state, 300, 700), monthsLeft: 12 };
-          k.gold = round1(k.gold - k.mercenaries.count * 0.32);
+          k.gold = round1(k.gold - k.mercenaries.count * 0.9);
           addHistory(state, 'perang', k.name + ' menyewa ' + k.mercenaries.count + ' tentara bayaran.', k.id, k.dynastyId);
         }
         k.fiscal.land = clamp(Math.round(k.taxRate * 100), 0, 40);
@@ -9593,7 +9792,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         !!(pk && Object.keys(pk.governors || {}).filter(function (pid) {
           var pp = prov(state, +pid), gg = ch(state, pk.governors[pid]);
           return pp && pp.ownerId === pk.id && gg && gg.alive;
-        }).length >= 5)]
+        }).length >= 5)],
+      ['fiveGenerations', 'Lima Generasi Berdiri', 'Dinasti mencapai generasi kelima.',
+        dynastyStats(state).generations >= 5],
+      ['oneFaith', 'Satu Iman Satu Negeri', 'Kesatuan iman kerajaan mencapai 90.',
+        !!(pk && (pk.faithUnity || 0) >= 90)]
     ];
     defs.forEach(function (d) {
       if (d[3] && !state.achievements.some(function (a) { return a.id === d[0]; })) {
@@ -9833,7 +10036,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   function payOrCredit(state, k, cost) {
     var tunai = Math.min(Math.max(0, k.gold), cost);
     k.gold = round1(k.gold - tunai);
-    if (cost - tunai > 0) { k.debt += Math.round(cost - tunai); syncCreditors(k); }
+    if (cost - tunai > 0) {
+      k.debt += Math.round(cost - tunai); syncCreditors(k);
+      /* Utang lewat kredit kebijakan juga utang segar: restrukturisasi
+       * tidak bisa memotongnya seolah utang lama. */
+      k.lastBorrowAt = absMonth(state);
+    }
   }
   function mobilizeTroops(state, k, scale) {
     var pop = kingdomProvinces(state, k.id).reduce(function (a, x) { return a + x.population; }, 0);
@@ -10388,6 +10596,27 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       k.reputation = clamp((k.reputation || 62) - 4, 0, 100);
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
       msg = 'Catatan istana asal cendekiawan itu dibaca diam-diam oleh mata-mata takhta; jaringan bayangan menguat, walau bisik-bisik di istana asing mulai menyebut nama kita.';
+    } else if (choiceId === 'facGrant' || choiceId === 'facBargain' ||
+        choiceId === 'facRefuse') {
+      var fac = (k.factions || []).filter(function (f) {
+        return f.name === d.factionName;
+      })[0];
+      if (!fac) {
+        msg = 'Faksi itu sudah bubar; audiensi berlalu tanpa titah.';
+      } else if (choiceId === 'facGrant') {
+        payOrCredit(state, k, 90);
+        fac.loyalty = clamp(fac.loyalty + 16, 0, 100);
+        k.legitimacy = clamp(k.legitimacy - 3, 1, 100);
+        msg = 'Tuntutan ' + fac.name + ' dikabulkan dan ditulis jadi piagam istana; kesetiaan mereka melonjak, walau kas dan wibawa membayar.';
+      } else if (choiceId === 'facBargain') {
+        payOrCredit(state, k, 35);
+        fac.loyalty = clamp(fac.loyalty + 8, 0, 100);
+        msg = 'Jalan tengah istana diterima ' + fac.name + ': sebagian tuntutan dipenuhi sekarang, sisanya dijanjikan tertulis untuk tahun depan.';
+      } else {
+        fac.loyalty = clamp(fac.loyalty - 12, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+        msg = 'Takhta menolak tuntutan ' + fac.name + ' di hadapan istana; wibawa naik, tetapi faksi itu pulang dengan amarah yang disimpan.';
+      }
     } else if (choiceId === 'govFund' || choiceId === 'govAudit' ||
         choiceId === 'govRemove') {
       var govCh = ch(state, d.characterId);
@@ -10762,7 +10991,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           mercNow + '/' + mercCap + '). Perluas wilayah atau tunggu kontrak berakhir.');
       }
       count = Math.min(count, mercCap - mercNow);
-      var cost4 = Math.round(count * 0.32 * (1 + k.inflation) *
+      var cost4 = Math.round(count * 0.9 * (1 + k.inflation) *
         (1 + (mercNow + count / 2) / mercCap));
       if (k.gold < cost4) return no(count + ' tentara bayaran butuh ' + cost4 + ' emas di muka, plus gaji bulanan.');
       k.gold = round1(k.gold - cost4);
@@ -14617,7 +14846,64 @@ CivitasI18N.register('ms', 'engine', {
   "Serikat dagang membayar konsesi dermaga dan mengeruk sendiri: kas masuk sekarang, pedagang kecil membayar sewa dan menggerutu.": "Kesatuan dagang membayar konsesi dermaga dan mengorek sendiri: perbendaharaan masuk sekarang, pedagang kecil membayar sewa dan menggerutu.",
   "Sewakan dermaga ke serikat dagang": "Sewakan dermaga kepada kesatuan dagang",
   "Titah takhta melarang duel dan memaksa kedua bangsawan berjabat tangan: wibawa naik, Bangsawan tersinggung.": "Titah takhta melarang duel dan memaksa kedua-dua bangsawan berjabat tangan: wibawa naik, Bangsawan tersinggung.",
-  "Titah takhta melarang duel di ": "Titah takhta melarang duel di "
+  "Titah takhta melarang duel di ": "Titah takhta melarang duel di ",
+  " bubar karena gaji menunggak ": " bubar kerana gaji tertunggak ",
+  " bulan; kas negatif tidak bisa mempertahankan barak.": " bulan; perbendaharaan negatif tidak dapat mempertahankan barak.",
+  " dari 100 dan kekuatan kami ": " daripada 100 dan kekuatan kami ",
+  " di hadapan istana; wibawa naik, tetapi faksi itu pulang dengan amarah yang disimpan.": " di hadapan istana; wibawa naik, tetapi puak itu pulang dengan kemarahan yang disimpan.",
+  " di hadapan rakyat; para Pendeta memuji dan wibawa naik.": " di hadapan rakyat; para Pendeta memuji dan wibawa naik.",
+  " dihukum atas kelalaiannya; takhta tampak tegas, tetapi para Bangsawan tersinggung.": " dihukum atas kecuaiannya; takhta tampak tegas, tetapi para Bangsawan tersinggung.",
+  " dikabulkan dan ditulis jadi piagam istana; kesetiaan mereka melonjak, walau kas dan wibawa membayar.": " dikabulkan dan ditulis menjadi piagam istana; kesetiaan mereka melonjak, walaupun perbendaharaan dan wibawa membayar.",
+  " infanteri berangkat dengan panji lengkap dan Bangsawan merasa dihargai.": " infanteri berangkat dengan panji lengkap dan Bangsawan merasa dihargai.",
+  " infanteri wajib militer tiba di barak, tetapi para Bangsawan menyimpan dendamnya.": " infanteri wajib militer tiba di barak, tetapi para Bangsawan menyimpan dendam mereka.",
+  " prajurit ": " prajurit ",
+  " sampai bisa duduk di singgasana lagi; istana bernapas lega.": " sehingga dapat duduk di singgahsana lagi; istana bernafas lega.",
+  " tahun ini; para Bangsawan berterima kasih, tetapi barak tetap lebih tipis dari seharusnya.": " tahun ini; para Bangsawan berterima kasih, tetapi barak tetap lebih tipis daripada sepatutnya.",
+  " tinggal ": " tinggal ",
+  " — kabulkan, tawar, atau tolak kami terang-terangan, tetapi jangan biarkan faksi sebesar ini menunggu tanpa jawaban.\" — ": " — kabulkan, tawar, atau tolak kami terang-terangan, tetapi jangan biarkan puak sebesar ini menunggu tanpa jawapan.\" — ",
+  "\"Baginda, kesetiaan ": "\"Tuanku, kesetiaan ",
+  ", menghadap langsung di singgasana.": ", menghadap sendiri di singgahsana.",
+  ", pemimpin ": ", pemimpin ",
+  ". Kami menuntut ": ". Kami menuntut ",
+  ": sebagian tuntutan dipenuhi sekarang, sisanya dijanjikan tertulis untuk tahun depan.": ": sebahagian tuntutan dipenuhi sekarang, bakinya dijanjikan bertulis untuk tahun hadapan.",
+  "Audiensi Pemimpin Faksi ": "Audiensi Pemimpin Puak ",
+  "Bayar ganti pasukan feodal": "Bayar ganti pasukan feudal",
+  "bea pasar yang lebih rendah dan piagam dagang tertulis": "duti pasar yang lebih rendah dan piagam dagang bertulis",
+  "Bebaskan wajib militer tahun ini": "Bebaskan wajib militer tahun ini",
+  "Dinasti mencapai generasi kelima.": "Dinasti mencapai generasi kelima.",
+  "Doa syukur di kuil ibu kota": "Doa syukur di kuil ibu kota",
+  "Faksi itu sudah bubar; audiensi berlalu tanpa titah.": "Puak itu sudah bubar; audiensi berlalu tanpa titah.",
+  "Hukum pengawal perburuan": "Hukum pengawal perburuan",
+  "Jalan tengah istana diterima ": "Jalan tengah istana diterima ",
+  "Kabulkan tuntutan faksi itu": "Kabulkan tuntutan puak itu",
+  "Kas istana membayar bangsawan agar panjinya berangkat: pasukan pulih, kas berkurang.": "Perbendaharaan istana membayar bangsawan supaya panjinya berangkat: pasukan pulih, perbendaharaan berkurang.",
+  "Kas istana membayar ganti pasukan feodal di ": "Perbendaharaan istana membayar ganti pasukan feudal di ",
+  "Kecelakaan Berburu Kerajaan": "Kemalangan Berburu Kerajaan",
+  "Kepala pengawal dihukum atas kelalaiannya: wibawa tegas naik, Bangsawan tersinggung.": "Ketua pengawal dihukum atas kecuaiannya: wibawa tegas naik, Bangsawan tersinggung.",
+  "Kepala pengawal perburuan di ": "Ketua pengawal perburuan di ",
+  "Kesatuan iman kerajaan mencapai 90.": "Kesatuan iman kerajaan mencapai 90.",
+  "Kuda penguasa tersandung saat berburu; istana gempar dan para pendeta membaca pertanda.": "Kuda penguasa tersandung semasa berburu; istana gempar dan para pendeta membaca petanda.",
+  "Paksa wajib militer dengan titah": "Paksa wajib militer dengan titah",
+  "Para bangsawan tanah menolak mengirim pasukan wajib militer; panji-panji mereka tetap di gudang.": "Para bangsawan tanah menolak menghantar pasukan wajib militer; panji mereka kekal di gudang.",
+  "Pemimpin faksi pulang tanpa jawaban; tuntutannya menumpuk lagi.": "Pemimpin puak pulang tanpa jawapan; tuntutannya menimbun lagi.",
+  "Penguasa yang selamat berdoa di hadapan rakyat: Pendeta dan legitimasi naik, luka sembuh perlahan.": "Penguasa yang selamat berdoa di hadapan rakyat: Pendeta dan keabsahan naik, luka sembuh perlahan.",
+  "Penguasa yang selamat dari kecelakaan berburu berdoa syukur di kuil ": "Penguasa yang selamat daripada kemalangan berburu berdoa syukur di kuil ",
+  "Penolakan Wajib Militer Feodal": "Penolakan Wajib Militer Feudal",
+  "piagam tanah dan hak wajib militer yang lebih ringan": "piagam tanah dan hak wajib militer yang lebih ringan",
+  "Sebagian tuntutan dipenuhi, sebagian ditunda dengan janji tertulis: kesetiaan naik sedang, biaya kecil.": "Sebahagian tuntutan dipenuhi, sebahagian ditunda dengan janji bertulis: kesetiaan naik sederhana, kos kecil.",
+  "Tabib istana merawat penguasa yang jatuh berburu di ": "Tabib istana merawat penguasa yang jatuh berburu di ",
+  "Tabib istana rawat penguasa": "Tabib istana rawat penguasa",
+  "Tabib terbaik merawat luka penguasa dan istana menenangkan rakyat: kesehatan pulih, kas berkurang.": "Tabib terbaik merawat luka penguasa dan istana menenangkan rakyat: kesihatan pulih, perbendaharaan berkurang.",
+  "Takhta membebaskan wajib militer feodal di ": "Takhta membebaskan wajib militer feudal di ",
+  "Takhta memenuhi tuntutan pemimpin faksi: kesetiaan mereka melonjak, kas dan wibawa membayar.": "Takhta memenuhi tuntutan pemimpin puak: kesetiaan mereka melonjak, perbendaharaan dan wibawa membayar.",
+  "Takhta mengalah demi damai istana: Bangsawan senang, pasukan tetap tipis.": "Takhta mengalah demi damai istana: Bangsawan gembira, pasukan kekal tipis.",
+  "Takhta menolak tuntutan ": "Takhta menolak tuntutan ",
+  "Takhta menolak tuntutan itu terang-terangan: legitimasi naik, faksi itu marah besar.": "Takhta menolak tuntutan itu terang-terangan: keabsahan naik, puak itu marah besar.",
+  "tanah kuil dan kebebasan mimbar dari pungutan istana": "tanah kuil dan kebebasan mimbar daripada pungutan istana",
+  "Tawar jalan tengah istana": "Tawar jalan tengah istana",
+  "Titah takhta memaksa panji feodal berangkat dari ": "Titah takhta memaksa panji feudal berangkat dari ",
+  "Tolak di hadapan istana": "Tolak di hadapan istana",
+  "Utusan bersenjata menagih panji feodal: pasukan datang, Bangsawan menyimpan dendam.": "Utusan bersenjata menuntut panji feudal: pasukan tiba, Bangsawan menyimpan dendam."
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -16487,7 +16773,11 @@ CivitasI18N.register('ms', 'ui', {
   "provinsi bergubernur": "wilayah bergabenor",
   "Sisa ": "Baki ",
   "Upeti feodal ke tuan": "Ufti feudal kepada tuan",
-  "Upeti feodal vasal": "Ufti feudal vasal"
+  "Upeti feodal vasal": "Ufti feudal vasal",
+  "generasi dinasti": "generasi dinasti",
+  "kesatuan iman": "kesatuan iman",
+  "Lima Generasi Berdiri": "Lima Generasi Berdiri",
+  "Satu Iman Satu Negeri": "Satu Iman Satu Negeri"
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -18078,7 +18368,64 @@ CivitasI18N.register('en', 'engine', {
   "Serikat dagang membayar konsesi dermaga dan mengeruk sendiri: kas masuk sekarang, pedagang kecil membayar sewa dan menggerutu.": "The merchants' guild pays for the quay concession and dredges itself: gold now, small traders pay rent and grumble.",
   "Sewakan dermaga ke serikat dagang": "Lease the quay to the merchants' guild",
   "Titah takhta melarang duel dan memaksa kedua bangsawan berjabat tangan: wibawa naik, Bangsawan tersinggung.": "The throne's decree forbids the duel and forces both nobles to shake hands: authority rises, the Nobles are offended.",
-  "Titah takhta melarang duel di ": "The throne's decree forbids the duel at "
+  "Titah takhta melarang duel di ": "The throne's decree forbids the duel at ",
+  " bubar karena gaji menunggak ": " deserted over unpaid wages for ",
+  " bulan; kas negatif tidak bisa mempertahankan barak.": " months; a negative treasury cannot keep a barracks.",
+  " dari 100 dan kekuatan kami ": " of 100 and our strength is ",
+  " di hadapan istana; wibawa naik, tetapi faksi itu pulang dengan amarah yang disimpan.": " before the court; authority rises, but that faction goes home nursing its anger.",
+  " di hadapan rakyat; para Pendeta memuji dan wibawa naik.": " before the people; the Priests praise it and authority rises.",
+  " dihukum atas kelalaiannya; takhta tampak tegas, tetapi para Bangsawan tersinggung.": " is punished for his negligence; the throne looks firm, but the Nobles are offended.",
+  " dikabulkan dan ditulis jadi piagam istana; kesetiaan mereka melonjak, walau kas dan wibawa membayar.": " is granted and written into a palace charter; their loyalty soars, though treasury and authority pay.",
+  " infanteri berangkat dengan panji lengkap dan Bangsawan merasa dihargai.": " infantry march with full banners and the Nobles feel honoured.",
+  " infanteri wajib militer tiba di barak, tetapi para Bangsawan menyimpan dendamnya.": " levy infantry arrive at the barracks, but the Nobles nurse their grudge.",
+  " prajurit ": " soldiers of ",
+  " sampai bisa duduk di singgasana lagi; istana bernapas lega.": " until he can sit the throne again; the court breathes easy.",
+  " tahun ini; para Bangsawan berterima kasih, tetapi barak tetap lebih tipis dari seharusnya.": " this year; the Nobles are grateful, but the barracks stay thinner than they should be.",
+  " tinggal ": " stands at ",
+  " — kabulkan, tawar, atau tolak kami terang-terangan, tetapi jangan biarkan faksi sebesar ini menunggu tanpa jawaban.\" — ": " — grant us, bargain with us, or refuse us openly, but do not leave a faction this large waiting without an answer.\" — ",
+  "\"Baginda, kesetiaan ": "\"Your Majesty, the loyalty of ",
+  ", menghadap langsung di singgasana.": ", stands in person before the throne.",
+  ", pemimpin ": ", leader of the ",
+  ". Kami menuntut ": ". We demand ",
+  ": sebagian tuntutan dipenuhi sekarang, sisanya dijanjikan tertulis untuk tahun depan.": ": part of the demand is met now, the rest promised in writing for next year.",
+  "Audiensi Pemimpin Faksi ": "Audience with the Faction Leader of the ",
+  "Bayar ganti pasukan feodal": "Pay for the feudal troops instead",
+  "bea pasar yang lebih rendah dan piagam dagang tertulis": "lower market duties and a written trade charter",
+  "Bebaskan wajib militer tahun ini": "Waive the levy this year",
+  "Dinasti mencapai generasi kelima.": "The dynasty reaches its fifth generation.",
+  "Doa syukur di kuil ibu kota": "Thanksgiving prayer at the capital temple",
+  "Faksi itu sudah bubar; audiensi berlalu tanpa titah.": "That faction has already dissolved; the audience passes without a decree.",
+  "Hukum pengawal perburuan": "Punish the hunt guard",
+  "Jalan tengah istana diterima ": "The palace middle way is accepted by the ",
+  "Kabulkan tuntutan faksi itu": "Grant that faction's demand",
+  "Kas istana membayar bangsawan agar panjinya berangkat: pasukan pulih, kas berkurang.": "The palace treasury pays the nobles so their banners march: troops recover, treasury shrinks.",
+  "Kas istana membayar ganti pasukan feodal di ": "The palace treasury pays for the feudal troops of ",
+  "Kecelakaan Berburu Kerajaan": "Royal Hunting Accident",
+  "Kepala pengawal dihukum atas kelalaiannya: wibawa tegas naik, Bangsawan tersinggung.": "The guard captain is punished for negligence: firm authority rises, Nobles are offended.",
+  "Kepala pengawal perburuan di ": "The hunt guard captain of ",
+  "Kesatuan iman kerajaan mencapai 90.": "The kingdom's faith unity reaches 90.",
+  "Kuda penguasa tersandung saat berburu; istana gempar dan para pendeta membaca pertanda.": "The ruler's horse stumbles on the hunt; the court is shaken and priests read omens.",
+  "Paksa wajib militer dengan titah": "Compel the levy by decree",
+  "Para bangsawan tanah menolak mengirim pasukan wajib militer; panji-panji mereka tetap di gudang.": "The landed nobles refuse to send their levy troops; their banners stay in store.",
+  "Pemimpin faksi pulang tanpa jawaban; tuntutannya menumpuk lagi.": "The faction leader goes home without an answer; his demands pile up again.",
+  "Penguasa yang selamat berdoa di hadapan rakyat: Pendeta dan legitimasi naik, luka sembuh perlahan.": "The surviving ruler prays before the people: Priests and legitimacy rise, wounds heal slowly.",
+  "Penguasa yang selamat dari kecelakaan berburu berdoa syukur di kuil ": "The ruler who survived the hunting accident gives thanks at the temple of ",
+  "Penolakan Wajib Militer Feodal": "Refusal of the Feudal Levy",
+  "piagam tanah dan hak wajib militer yang lebih ringan": "a land charter and lighter levy obligations",
+  "Sebagian tuntutan dipenuhi, sebagian ditunda dengan janji tertulis: kesetiaan naik sedang, biaya kecil.": "Part of the demand is met, part deferred with a written promise: loyalty rises moderately, cost is small.",
+  "Tabib istana merawat penguasa yang jatuh berburu di ": "Palace physicians tend the ruler who fell hunting at ",
+  "Tabib istana rawat penguasa": "Palace physicians tend the ruler",
+  "Tabib terbaik merawat luka penguasa dan istana menenangkan rakyat: kesehatan pulih, kas berkurang.": "The best physicians treat the ruler's wounds and the court calms the people: health recovers, treasury shrinks.",
+  "Takhta membebaskan wajib militer feodal di ": "The throne waives the feudal levy of ",
+  "Takhta memenuhi tuntutan pemimpin faksi: kesetiaan mereka melonjak, kas dan wibawa membayar.": "The throne meets the faction leader's demand: their loyalty soars, treasury and authority pay.",
+  "Takhta mengalah demi damai istana: Bangsawan senang, pasukan tetap tipis.": "The throne yields for court peace: Nobles are pleased, troops stay thin.",
+  "Takhta menolak tuntutan ": "The throne refuses the demand of the ",
+  "Takhta menolak tuntutan itu terang-terangan: legitimasi naik, faksi itu marah besar.": "The throne refuses that demand openly: legitimacy rises, that faction is furious.",
+  "tanah kuil dan kebebasan mimbar dari pungutan istana": "temple land and freedom of the pulpit from palace levies",
+  "Tawar jalan tengah istana": "Offer the palace middle way",
+  "Titah takhta memaksa panji feodal berangkat dari ": "The throne's decree forces the feudal banners to march from ",
+  "Tolak di hadapan istana": "Refuse before the court",
+  "Utusan bersenjata menagih panji feodal: pasukan datang, Bangsawan menyimpan dendam.": "Armed envoys collect the feudal banners: troops arrive, Nobles nurse a grudge."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -20012,7 +20359,11 @@ CivitasI18N.register('en', 'ui', {
   "provinsi bergubernur": "governed provinces",
   "Sisa ": "Left: ",
   "Upeti feodal ke tuan": "Feudal tribute to overlord",
-  "Upeti feodal vasal": "Feudal tribute from vassals"
+  "Upeti feodal vasal": "Feudal tribute from vassals",
+  "generasi dinasti": "dynasty generations",
+  "kesatuan iman": "faith unity",
+  "Lima Generasi Berdiri": "Five Generations Standing",
+  "Satu Iman Satu Negeri": "One Faith One Realm"
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -21661,7 +22012,64 @@ CivitasI18N.register('zh', 'engine', {
   "Serikat dagang membayar konsesi dermaga dan mengeruk sendiri: kas masuk sekarang, pedagang kecil membayar sewa dan menggerutu.": "商会购买码头特许权并自行疏浚：金币立刻入账，小商贩付租金并抱怨。",
   "Sewakan dermaga ke serikat dagang": "把码头租给商会",
   "Titah takhta melarang duel dan memaksa kedua bangsawan berjabat tangan: wibawa naik, Bangsawan tersinggung.": "王座之令禁止决斗，迫使两位贵族握手：威望上升，贵族感到冒犯。",
-  "Titah takhta melarang duel di ": "王座之令禁止以下之地的决斗："
+  "Titah takhta melarang duel di ": "王座之令禁止以下之地的决斗：",
+  " bubar karena gaji menunggak ": "因欠薪",
+  " bulan; kas negatif tidak bisa mempertahankan barak.": "个月而逃散；国库为负无法维持军营。",
+  " dari 100 dan kekuatan kami ": "/100，我们的力量为",
+  " di hadapan istana; wibawa naik, tetapi faksi itu pulang dengan amarah yang disimpan.": "在宫廷前；威望上升，但该派系带着怒气回家。",
+  " di hadapan rakyat; para Pendeta memuji dan wibawa naik.": "在百姓面前；祭司们称赞，威望上升。",
+  " dihukum atas kelalaiannya; takhta tampak tegas, tetapi para Bangsawan tersinggung.": "因疏忽受罚；王座显得强硬，但贵族们感到冒犯。",
+  " dikabulkan dan ditulis jadi piagam istana; kesetiaan mereka melonjak, walau kas dan wibawa membayar.": "获准并写入宫廷宪章；他们的忠诚大涨，尽管国库与威望付出了代价。",
+  " infanteri berangkat dengan panji lengkap dan Bangsawan merasa dihargai.": "步兵举着完整旗帜出发，贵族们感到受尊重。",
+  " infanteri wajib militer tiba di barak, tetapi para Bangsawan menyimpan dendamnya.": "征召步兵抵达军营，但贵族们记下了仇怨。",
+  " prajurit ": "名士兵属于",
+  " sampai bisa duduk di singgasana lagi; istana bernapas lega.": "直至他能再坐王座；宫廷松了一口气。",
+  " tahun ini; para Bangsawan berterima kasih, tetapi barak tetap lebih tipis dari seharusnya.": "今年；贵族们感激，但军营仍比应有的单薄。",
+  " tinggal ": "只剩",
+  " — kabulkan, tawar, atau tolak kami terang-terangan, tetapi jangan biarkan faksi sebesar ini menunggu tanpa jawaban.\" — ": "——答应我们、与我们谈判，或公开拒绝我们，但不要让这么大的派系无答复地等待。”——",
+  "\"Baginda, kesetiaan ": "\"陛下，",
+  ", menghadap langsung di singgasana.": "亲自站在王座前。",
+  ", pemimpin ": "，领袖属于",
+  ". Kami menuntut ": "。我们要求",
+  ": sebagian tuntutan dipenuhi sekarang, sisanya dijanjikan tertulis untuk tahun depan.": "：部分要求立即满足，其余书面承诺明年兑现。",
+  "Audiensi Pemimpin Faksi ": "派系领袖觐见：",
+  "Bayar ganti pasukan feodal": "出钱代替封建军队",
+  "bea pasar yang lebih rendah dan piagam dagang tertulis": "更低的市场税与书面贸易宪章",
+  "Bebaskan wajib militer tahun ini": "免除今年的征召",
+  "Dinasti mencapai generasi kelima.": "王朝延续到第五代。",
+  "Doa syukur di kuil ibu kota": "在首都神庙祈祷感恩",
+  "Faksi itu sudah bubar; audiensi berlalu tanpa titah.": "该派系已经解散；觐见无令而终。",
+  "Hukum pengawal perburuan": "惩罚狩猎卫队",
+  "Jalan tengah istana diterima ": "宫廷的中间道路被接受：",
+  "Kabulkan tuntutan faksi itu": "答应该派系的要求",
+  "Kas istana membayar bangsawan agar panjinya berangkat: pasukan pulih, kas berkurang.": "宫廷国库付钱给贵族让其旗帜出发：军队恢复，国库减少。",
+  "Kas istana membayar ganti pasukan feodal di ": "宫廷国库出钱代替封建军队于",
+  "Kecelakaan Berburu Kerajaan": "王室狩猎事故",
+  "Kepala pengawal dihukum atas kelalaiannya: wibawa tegas naik, Bangsawan tersinggung.": "卫队长因疏忽受罚：强硬威望上升，贵族感到冒犯。",
+  "Kepala pengawal perburuan di ": "狩猎卫队长于",
+  "Kesatuan iman kerajaan mencapai 90.": "王国的信仰统一达到90。",
+  "Kuda penguasa tersandung saat berburu; istana gempar dan para pendeta membaca pertanda.": "君主的马在狩猎时绊倒；宫廷震动，祭司们解读征兆。",
+  "Paksa wajib militer dengan titah": "以诏令强征",
+  "Para bangsawan tanah menolak mengirim pasukan wajib militer; panji-panji mereka tetap di gudang.": "地主贵族拒绝派出征召军队；他们的旗帜留在仓库。",
+  "Pemimpin faksi pulang tanpa jawaban; tuntutannya menumpuk lagi.": "派系领袖无答复回家；他的要求再次堆积。",
+  "Penguasa yang selamat berdoa di hadapan rakyat: Pendeta dan legitimasi naik, luka sembuh perlahan.": "幸存的君主在百姓面前祈祷：祭司与合法性上升，伤口慢慢愈合。",
+  "Penguasa yang selamat dari kecelakaan berburu berdoa syukur di kuil ": "狩猎事故中幸存的君主在神庙感恩于",
+  "Penolakan Wajib Militer Feodal": "封建征召被拒",
+  "piagam tanah dan hak wajib militer yang lebih ringan": "土地宪章与更轻的征召义务",
+  "Sebagian tuntutan dipenuhi, sebagian ditunda dengan janji tertulis: kesetiaan naik sedang, biaya kecil.": "部分要求满足，部分以书面承诺推迟：忠诚适度上升，代价小。",
+  "Tabib istana merawat penguasa yang jatuh berburu di ": "宫廷医生照料狩猎跌落的君主于",
+  "Tabib istana rawat penguasa": "宫廷医生照料君主",
+  "Tabib terbaik merawat luka penguasa dan istana menenangkan rakyat: kesehatan pulih, kas berkurang.": "最好的医生治疗君主的伤，宫廷安抚百姓：健康恢复，国库减少。",
+  "Takhta membebaskan wajib militer feodal di ": "王座免除封建征召于",
+  "Takhta memenuhi tuntutan pemimpin faksi: kesetiaan mereka melonjak, kas dan wibawa membayar.": "王座满足派系领袖的要求：他们的忠诚大涨，国库与威望付出代价。",
+  "Takhta mengalah demi damai istana: Bangsawan senang, pasukan tetap tipis.": "王座为宫廷和平让步：贵族满意，军队依旧单薄。",
+  "Takhta menolak tuntutan ": "王座拒绝要求：",
+  "Takhta menolak tuntutan itu terang-terangan: legitimasi naik, faksi itu marah besar.": "王座公开拒绝该要求：合法性上升，该派系怒不可遏。",
+  "tanah kuil dan kebebasan mimbar dari pungutan istana": "神庙土地与讲坛免于宫廷征税的自由",
+  "Tawar jalan tengah istana": "提出宫廷中间道路",
+  "Titah takhta memaksa panji feodal berangkat dari ": "王座诏令强迫封建旗帜出发于",
+  "Tolak di hadapan istana": "在宫廷前拒绝",
+  "Utusan bersenjata menagih panji feodal: pasukan datang, Bangsawan menyimpan dendam.": "武装使者征收封建旗帜：军队抵达，贵族记仇。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -23569,7 +23977,11 @@ CivitasI18N.register('zh', 'ui', {
   "provinsi bergubernur": "有总督的省",
   "Sisa ": "剩余",
   "Upeti feodal ke tuan": "给宗主的封建贡赋",
-  "Upeti feodal vasal": "附庸的封建贡赋"
+  "Upeti feodal vasal": "附庸的封建贡赋",
+  "generasi dinasti": "王朝代数",
+  "kesatuan iman": "信仰统一",
+  "Lima Generasi Berdiri": "五代屹立",
+  "Satu Iman Satu Negeri": "一信仰一国度"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -30553,7 +30965,8 @@ function throneSituation(d) {
     volcanoAsh: 'kekeringan', royalTour: 'rapat',
     bridgeCollapse: 'pembangunan', scholarDefection: 'rapat',
     harborSilting: 'pembangunan', nobleDuel: 'pemberontakan',
-    governorAudience: 'rapat',
+    governorAudience: 'rapat', factionAudience: 'pemberontakan',
+    feudalLevyRefusal: 'perang', royalHuntAccident: 'suksesi',
     heirIllness: 'suksesi', nobleHostage: 'diplomasi',
     diplomacy: 'diplomasi',
     alliance: 'diplomasi', tribute: 'diplomasi', embargo: 'diplomasi',
@@ -30697,7 +31110,16 @@ function throneChoiceVoice(c, situation) {
     duelFeast: ['bantu_rakyat', 'rakyat', 'baik'],
     govFund: ['bantu_rakyat', 'rakyat', 'baik'],
     govAudit: ['selidiki', 'bendahara', 'baik'],
-    govRemove: ['tegas', 'penasihat', 'berat']
+    govRemove: ['tegas', 'penasihat', 'berat'],
+    levyCompel: ['tegas', 'panglima', 'berat'],
+    levyPay: ['pajak_darurat', 'bendahara', 'baik'],
+    levyExempt: ['bantu_rakyat', 'penasihat', 'baik'],
+    huntPhysician: ['bantu_rakyat', 'rakyat', 'baik'],
+    huntPrayer: ['bantu_rakyat', 'rakyat', 'baik'],
+    huntBlame: ['tegas', 'penasihat', 'berat'],
+    facGrant: ['bantu_rakyat', 'penasihat', 'baik'],
+    facBargain: ['selidiki', 'bendahara', 'baik'],
+    facRefuse: ['tegas', 'penasihat', 'berat']
   };
   if (exact[c.id]) return exact[c.id];
   var t = (String(c.id || '') + ' ' + String(c.label || '')).toLowerCase();
@@ -31510,6 +31932,10 @@ function nextGoals() {
     ['beloved', 'Nama Harum di Benua', k ? Math.round(k.reputation || 0) : 0, 85, 'reputasi'],
     ['governed', 'Negeri Terurus',
       k ? Object.keys(objOf(k.governors)).length : 0, 5, 'provinsi bergubernur'],
+    ['fiveGenerations', 'Lima Generasi Berdiri',
+      safe(function () { return E.dynastyStats(S).generations; }, 1), 5, 'generasi dinasti'],
+    ['oneFaith', 'Satu Iman Satu Negeri',
+      k ? Math.round(k.faithUnity || 0) : 0, 90, 'kesatuan iman'],
     ['reborn', 'Bangkit dari Abu', (S.counters || {}).playerKingdomsFormed || 0, 2, 'kerajaan kau dirikan']
   ];
   if (allTech) defs.push(['techAll', 'Zaman Keemasan Ilmu', techs, allTech, 'teknologi']);
