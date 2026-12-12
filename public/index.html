@@ -1503,7 +1503,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'feudalLevyRefusal', name: 'Penolakan Wajib Militer Feodal', icon: '🛡', desc: 'Para bangsawan tanah menolak mengirim pasukan wajib militer; panji-panji mereka tetap di gudang.' },
     { id: 'royalHuntAccident', name: 'Kecelakaan Berburu Kerajaan', icon: '🦌', desc: 'Kuda penguasa tersandung saat berburu; istana gempar dan para pendeta membaca pertanda.' },
     { id: 'monasteryLandDispute', name: 'Sengketa Tanah Biara', icon: '⛪', desc: 'Para biarawan dan bangsawan tanah berebut sawah dan hutan di sekitar biara; kedua pihak menghadap takhta.' },
-    { id: 'saltCrisis', name: 'Krisis Garam', icon: '🧂', desc: 'Tambak garam gagal panen dan karavan garam berhenti; harga garam melonjak dan dapur rakyat mengeluh.' }
+    { id: 'saltCrisis', name: 'Krisis Garam', icon: '🧂', desc: 'Tambak garam gagal panen dan karavan garam berhenti; harga garam melonjak dan dapur rakyat mengeluh.' },
+    { id: 'twinHeirs', name: 'Pewaris Kembar Lahir', icon: '👶', desc: 'Dua bayi kembar lahir di istana; para bangsawan mulai berbisik siapa yang berhak atas takhta kelak.' },
+    { id: 'merchantBankRun', name: 'Serbuan Bank Saudagar', icon: '🏦', desc: 'Kabar bangkrut membuat nasabah menyerbu bank saudagar ibu kota; antrean penarikan mengular sampai pasar.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2459,7 +2461,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     creditorSeizure: 0.65, abdicationPressure: 0.55, falseWill: 0.5,
     volcanoAsh: 0.8, bridgeCollapse: 0.75, harborSilting: 0.7,
     nobleDuel: 0.45, feudalLevyRefusal: 0.6, royalHuntAccident: 0.5,
-    monasteryLandDispute: 0.45, saltCrisis: 0.5 };
+    monasteryLandDispute: 0.45, saltCrisis: 0.5,
+    twinHeirs: 0.5, merchantBankRun: 0.55 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -2599,6 +2602,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       saltImport: { label: 'Impor garam darurat', desc: 'Karavan dan kapal garam disewa istana: pasokan pulih, kas berkurang.' },
       saltRation: { label: 'Penjatahan garam istana', desc: 'Garam lumbung dibagi rata per rumah: harga turun perlahan, rakyat menggerutu.' },
       saltMonopoly: { label: 'Monopoli garam takhta', desc: 'Takhta mengambil alih perdagangan garam: kas naik, Pedagang dan rakyat marah.' },
+      twinEldest: { label: 'Tetapkan si sulung sebagai pewaris', desc: 'Titah tertulis menetapkan anak yang lahir lebih dulu: legitimasi naik, faksi yang mendukung adiknya kecewa.' },
+      twinCouncil: { label: 'Dewan istana yang memilih kelak', desc: 'Keputusan diserahkan ke dewan saat dewasa: semua faksi merasa didengar, wibawa takhta sedikit goyah.' },
+      twinBoth: { label: 'Akui keduanya pewaris bersama', desc: 'Dua pewaris diakui setara: prestise istana naik, tetapi bibit sengketa suksesi ditanam.' },
+      bankGuarantee: { label: 'Jamin simpanan dari kas istana', desc: 'Takhta menjamin simpanan nasabah: kepanikan reda, Pedagang setia, kas membayar.' },
+      bankAudit: { label: 'Audit dan sita buku bank', desc: 'Juru periksa menyita buku bank yang curang: kas kembali sebagian, Pedagang murka.' },
+      bankLetFall: { label: 'Biarkan bank itu runtuh', desc: 'Istana tidak campur tangan: nasabah kehilangan simpanan, pasar ibu kota lesu.' },
       ignore: { label: 'Abaikan',
         desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
     };
@@ -3241,6 +3250,22 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           cost: 14 + labor * 0.18 * sev }),
         plan('saltMonopoly', { relief: 0.85, ends: true,
           cost: 10 + labor * 0.12 * sev }),
+        ignore];
+    } else if (e.type === 'twinHeirs') {
+      plans = [plan('twinEldest', { relief: 1, ends: true,
+          cost: 15 + labor * 0.15 * sev }),
+        plan('twinCouncil', { relief: 0.9, ends: true,
+          cost: 10 + labor * 0.1 * sev }),
+        plan('twinBoth', { relief: 0.8, ends: true,
+          cost: 20 + labor * 0.2 * sev }),
+        ignore];
+    } else if (e.type === 'merchantBankRun') {
+      plans = [plan('bankGuarantee', { relief: 1, ends: true,
+          cost: 70 + labor * 0.7 * sev }),
+        plan('bankAudit', { relief: 0.9, ends: true,
+          cost: 15 + labor * 0.15 * sev }),
+        plan('bankLetFall', { relief: 0.6, ends: true,
+          cost: 5 + labor * 0.05 * sev }),
         ignore];
     } else if (e.type === 'spyCaught') {
       plans = [plan('spyInterrogate', { relief: 1, ends: true,
@@ -4018,6 +4043,54 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         : pl.id === 'saltRation'
         ? 'Garam lumbung istana dijatah rata di ' + names + '; harga perlahan turun, walau antrean di gerbang masih panjang.'
         : 'Takhta memonopoli perdagangan garam di ' + names + '; kas bertambah, tetapi para Pedagang bersumpah mengingatnya.';
+    } else if (pl.id === 'twinEldest' || pl.id === 'twinCouncil' ||
+        pl.id === 'twinBoth') {
+      if (pl.id === 'twinEldest') {
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 3, 0, 100);
+        });
+      } else if (pl.id === 'twinCouncil') {
+        k.legitimacy = clamp(k.legitimacy - 2, 1, 100);
+        k.factions.forEach(function (f) { f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+      } else {
+        k.prestige = (k.prestige || 0) + 25;
+        k.legitimacy = clamp(k.legitimacy - 3, 1, 100);
+      }
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 3, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = pl.id === 'twinEldest'
+        ? 'Titah bersegel di ' + names + ' menetapkan si sulung dari kembar itu sebagai pewaris; istana lega, walau kubu adiknya menyimpan bisik.'
+        : pl.id === 'twinCouncil'
+        ? 'Dewan istana di ' + names + ' kelak memilih di antara si kembar; semua faksi merasa didengar dan pesta kelahiran berjalan meriah.'
+        : 'Kedua bayi kembar di ' + names + ' diakui pewaris bersama; rakyat bersorak, para juru tulis suksesi mengernyit.';
+    } else if (pl.id === 'bankGuarantee' || pl.id === 'bankAudit' ||
+        pl.id === 'bankLetFall') {
+      if (pl.id === 'bankGuarantee') {
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 9, 0, 100);
+        });
+        k.reputation = clamp((k.reputation || 62) + 3, 0, 100);
+      } else if (pl.id === 'bankAudit') {
+        k.gold = round1(k.gold + 60);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 7, 0, 100);
+        });
+      } else {
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 10, 0, 100);
+        });
+        provs.forEach(function (p) { p.prosperity = clamp(p.prosperity - 4, 5, 100); });
+      }
+      provs.forEach(function (p) {
+        p.unrest = clamp(p.unrest + (pl.id === 'bankLetFall' ? 3 : -5), 0, 100);
+      });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = pl.id === 'bankGuarantee'
+        ? 'Jaminan takhta diumumkan di ' + names + '; antrean bank bubar dan para Pedagang memuji nama baik istana.'
+        : pl.id === 'bankAudit'
+        ? 'Buku bank saudagar di ' + names + ' disita juru periksa; emas simpanan yang digelapkan kembali ke kas, para Pedagang menggerutu.'
+        : 'Bank saudagar di ' + names + ' runtuh tanpa pertolongan istana; nasabah meratap dan pasar kehilangan napasnya.';
     } else if (pl.id === 'abdicateHeir') {
       var oldRuler = ch(state, k.rulerId);
       var heirAb = heirOf(state, k);
@@ -4243,6 +4316,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (afford(by.saltImport, 70)) choice = 'saltImport';
       else if ((pers.aggression || 0.5) >= 0.65) choice = 'saltMonopoly';
       else choice = 'saltRation';
+    } else if (e.type === 'twinHeirs') {
+      if ((pers.diplomacy || 0.5) >= 0.65) choice = 'twinCouncil';
+      else if ((pers.piety || 0.5) >= 0.6) choice = 'twinBoth';
+      else choice = 'twinEldest';
+    } else if (e.type === 'merchantBankRun') {
+      if (afford(by.bankGuarantee, 90)) choice = 'bankGuarantee';
+      else if ((pers.economy || 0.5) >= 0.6) choice = 'bankAudit';
+      else choice = 'bankLetFall';
     } else if (e.type === 'spyCaught') {
       /* Kejam mengeksekusi, diplomat menukar, yang lain mengorek
        * jaringannya sampai habis. */
@@ -4578,6 +4659,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         var cutDebt = k.lastBankruptcyYear == null ||
           state.date.year - k.lastBankruptcyYear >= 3;
         if (cutDebt) { k.debt = Math.round(k.debt * 0.35); k.lastBankruptcyYear = state.date.year; }
+        /* Bangkrut bukan jalan pintas kredit: plafon separuh lima
+         * tahun seperti restrukturisasi, ruang darurat tetap ada. */
+        k.creditPenaltyUntil = Math.max(k.creditPenaltyUntil || 0,
+          absMonth(state) + 60);
         k.gold = 0;
         k.inflation = clamp(k.inflation * 0.5, 0, 0.85);
         k.legitimacy = clamp(k.legitimacy - 12, 1, 100);
@@ -7414,7 +7499,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     abdicationPressure: 4, falseWill: 4, volcanoAsh: 4, royalTour: 3,
     bridgeCollapse: 4, scholarDefection: 3, harborSilting: 5,
     nobleDuel: 3, feudalLevyRefusal: 4, royalHuntAccident: 3,
-    monasteryLandDispute: 4, saltCrisis: 5 };
+    monasteryLandDispute: 4, saltCrisis: 5,
+    twinHeirs: 4, merchantBankRun: 4 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -7422,7 +7508,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'cleanWater', 'mercenaryDesertion', 'faithSchism', 'spyCaught',
     'creditorSeizure', 'abdicationPressure', 'falseWill', 'volcanoAsh',
     'bridgeCollapse', 'harborSilting', 'nobleDuel', 'feudalLevyRefusal',
-    'royalHuntAccident', 'monasteryLandDispute', 'saltCrisis'];
+    'royalHuntAccident', 'monasteryLandDispute', 'saltCrisis',
+    'twinHeirs', 'merchantBankRun'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -7504,6 +7591,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'saltCrisis') return ['saltImport', 'saltRation', 'saltMonopoly', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'twinHeirs') return ['twinEldest', 'twinCouncil', 'twinBoth', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'merchantBankRun') return ['bankGuarantee', 'bankAudit', 'bankLetFall', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'commanderAudience') return [
+      { id: 'cmdRotate', label: 'Rotasi pasukan perbatasan', desc: 'Pasukan lelah ditarik dan diganti yang segar: moral dan ketahanan naik, kas membayar logistik.' },
+      { id: 'cmdFortify', label: 'Perkuat benteng perbatasan terlemah', desc: 'Batu, kayu, dan tukang dikirim ke benteng perbatasan: pertahanan provinsi itu naik nyata.' },
+      { id: 'cmdPension', label: 'Pensiunkan veteran dengan hormat', desc: 'Veteran luka dipensiunkan berhadiah tanah: legitimasi dan moral naik, kas berkurang.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Panglima pulang ke perbatasan tanpa perintah baru; pasukannya menunggu.' }];
     if (kind === 'allyAudience') return [
       { id: 'allyDrill', label: 'Latihan perang bersama sekutu', desc: 'Pasukan dua negeri berlatih di perbatasan: moral dan relasi penguasa naik, kas membayar jamuan dan logistik.' },
       { id: 'allyGift', label: 'Kirim hadiah untuk penguasa sekutu', desc: 'Hadiah istana mempererat ikatan: relasi dan reputasi naik, kas berkurang.' },
@@ -7646,6 +7742,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextFaction !== 'number') th.nextFaction = now + 20;
     if (typeof th.factionCount !== 'number') th.factionCount = 0;
     if (typeof th.nextAlly !== 'number') th.nextAlly = now + 26;
+    if (typeof th.nextCommander !== 'number') th.nextCommander = now + 30;
     if (typeof th.allyCount !== 'number') th.allyCount = 0;
     if (!th.historyAt) th.historyAt = {};
     return th;
@@ -7960,6 +8057,45 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextAlly = now + 48;
     return true;
   }
+  /* Audiensi Panglima Perbatasan: dialog spesifik dari simulasi —
+   * panglima bernama (martial tertinggi di istana) membawa angka
+   * kelelahan perang, moral, dan front aktif yang nyata. */
+  function maybeCommanderDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextCommander ||
+        state.pendingDecisions.some(function (d) { return d.kind === 'commanderAudience'; })) return false;
+    var cmd = state.characters.filter(function (c) {
+      return c.alive && c.locationKingdomId === k.id && c.id !== k.rulerId &&
+        ageOf(state, c) >= 18 && !c.imprisoned;
+    }).sort(function (a, b) {
+      return (b.stats.martial || 0) - (a.stats.martial || 0);
+    })[0];
+    if (!cmd) { th.nextCommander = now + 12; return false; }
+    var fronts = state.wars.filter(function (w) {
+      return w.active !== false && (w.attackerId === k.id || w.defenderId === k.id);
+    }).length;
+    var border = kingdomProvinces(state, k.id).filter(function (p) {
+      return (p.neighbors || []).some(function (nid) {
+        var np = prov(state, nid);
+        return np && np.ownerId !== k.id;
+      });
+    }).sort(function (a, b) { return (a.fort || 0) - (b.fort || 0); })[0] ||
+      prov(state, k.capitalId);
+    var d = addDecision(state, { kind: 'commanderAudience', key: 'commanderAudience',
+      kingdomId: k.id, characterId: cmd.id, icon: '⚔',
+      provinceId: border ? border.id : k.capitalId,
+      title: 'Audiensi Panglima Perbatasan ' + cmd.name,
+      text: '"' + 'Baginda, saya ' + cmd.name + ' melapor dari perbatasan' +
+        (border ? ' ' + border.name : '') + '. Kelelahan perang negeri ' +
+        Math.round(k.warExhaustion || 0) + ', moral pasukan ' +
+        Math.round(k.morale || 60) + ', dan front aktif ' + fronts +
+        '. Perintahkan rotasi, benteng, atau pensiun veteran sebelum ' +
+        'tetangga membaca kelemahan kita.' + '"' +
+        ' — Panglima menghadap langsung di singgasana.' });
+    if (!d) { th.nextCommander = now + 3; return false; }
+    th.nextCommander = now + 54;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -7971,6 +8107,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeGovernorDecision(state, k, th)) return;
     if (maybeFactionDecision(state, k, th)) return;
     if (maybeAllyDecision(state, k, th)) return;
+    if (maybeCommanderDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
@@ -8205,6 +8342,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if ((monFac && monFac.loyalty < 58) ||
           (ownerK.faithUnity || 70) < 62) add('monasteryLandDispute', 1);
       if (!p.coastal && (p.foodSecurity || 50) < 68) add('saltCrisis', 1);
+      var twinRuler = ch(state, ownerK.rulerId);
+      if (twinRuler && twinRuler.spouseId && ageOf(state, twinRuler) >= 18 &&
+          ageOf(state, twinRuler) <= 50) add('twinHeirs', 2);
+      var bankFac = (ownerK.factions || []).filter(function (f) {
+        return f.name === 'Pedagang';
+      })[0];
+      if ((bankFac && bankFac.loyalty < 62) || (ownerK.debt || 0) > 800) {
+        add('merchantBankRun', 1);
+      }
     }
     if (ownerK && ownerK.alive) {
       var nobleFac = (ownerK.factions || []).filter(function (f) {
@@ -8268,6 +8414,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'royalHuntAccident' && commodity === 'goods') mod *= 1 - 0.03 * s;
       else if (e.type === 'monasteryLandDispute' && commodity === 'grain') mod *= 1 - 0.05 * s;
       else if (e.type === 'saltCrisis' && commodity === 'goods') mod *= 1 - 0.07 * s;
+      else if (e.type === 'merchantBankRun' && commodity === 'goods') mod *= 1 - 0.08 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
     });
     if (mod < 1 && k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) {
@@ -8571,6 +8718,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         } else if (e.type === 'saltCrisis') {
           p.unrest = clamp(p.unrest + 1.2 * s, 0, 100);
           p.foodSecurity = clamp((p.foodSecurity || 50) - 0.8 * s, 0, 100);
+        } else if (e.type === 'twinHeirs') {
+          p.unrest = clamp(p.unrest + 1.0 * s, 0, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.3 * s, 1, 100);
+        } else if (e.type === 'merchantBankRun') {
+          p.unrest = clamp(p.unrest + 1.7 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.9 * s, 5, 100);
         } else if (e.type === 'royalTour') {
           p.unrest = clamp(p.unrest - 0.9 * s, 0, 100);
           p.prosperity = clamp(p.prosperity + 0.8 * s, 5, 100);
@@ -10450,11 +10603,23 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         msg = 'Tawaran ' + other.name + ' ditolak dengan sopan. Utusan pulang, hubungan mendingin' +
           (d.offer === 'tribute' && d.tributeDirection === 'out' ? ' dan mereka kini punya alasan perang.' : '.');
       } else if (d.offer === 'alliance') {
-        if (k.alliances.indexOf(other.id) < 0) k.alliances.push(other.id);
-        if (other.alliances.indexOf(k.id) < 0) other.alliances.push(k.id);
-        k.reputation = clamp(k.reputation + 3, 0, 100);
-        setRelation(pc, ch(state, other.rulerId), 24);
-        msg = 'Aliansi dengan ' + other.name + ' ditandatangani di singgasana.';
+        ensureKingdomV2(state, other);
+        if (activeWarBetween(state, k.id, other.id)) {
+          msg = 'Perang sudah pecah dengan ' + other.name +
+            '; tawaran aliansi itu kedaluwarsa dan utusan pulang.';
+        } else if (k.alliances.indexOf(other.id) < 0 &&
+            (k.alliances.length >= 4 || other.alliances.length >= 4)) {
+          k.reputation = clamp(k.reputation + 2, 0, 100);
+          setRelation(pc, ch(state, other.rulerId), 14);
+          msg = 'Jaringan aliansi sudah penuh; ' + other.name +
+            ' menerima hadiah dan janji baik sebagai ganti tanda tangan aliansi.';
+        } else {
+          if (k.alliances.indexOf(other.id) < 0) k.alliances.push(other.id);
+          if (other.alliances.indexOf(k.id) < 0) other.alliances.push(k.id);
+          k.reputation = clamp(k.reputation + 3, 0, 100);
+          setRelation(pc, ch(state, other.rulerId), 24);
+          msg = 'Aliansi dengan ' + other.name + ' ditandatangani di singgasana.';
+        }
       } else if (d.offer === 'tribute') {
         ensureKingdomV2(state, other);
         var amt = d.amount || 8;
@@ -10474,12 +10639,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           k.tributeUntil[other.id] = absMonth(state) + 60;
           if (!k.tributeKind) k.tributeKind = {};
           k.tributeKind[other.id] = 'demand';
-          if ((k.defensivePacts || []).indexOf(other.id) < 0) k.defensivePacts.push(other.id);
           ensureKingdomV2(state, other);
-          if ((other.defensivePacts || []).indexOf(k.id) < 0) other.defensivePacts.push(k.id);
+          var pactFull = (k.defensivePacts || []).indexOf(other.id) < 0 &&
+            ((k.defensivePacts || []).length >= 4 ||
+             (other.defensivePacts || []).length >= 4);
+          if (!pactFull) {
+            if ((k.defensivePacts || []).indexOf(other.id) < 0) k.defensivePacts.push(other.id);
+            if ((other.defensivePacts || []).indexOf(k.id) < 0) other.defensivePacts.push(k.id);
+          }
           k.reputation = clamp(k.reputation + 3, 0, 100);
           msg = other.name + ' membayar upeti ' + amt +
-            ' emas sebulan selama 5 tahun dan masuk perlindungan pakta pertahananmu.';
+            ' emas sebulan selama 5 tahun' + (pactFull
+              ? ', tetapi jaringan pakta pertahanan sudah penuh sehingga perlindungan menunggu.'
+              : ' dan masuk perlindungan pakta pertahananmu.');
         }
       } else if (d.offer === 'marriage') {
         var a2 = ch(state, d.characterId), b2 = ch(state, d.candidateId);
@@ -10490,7 +10662,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           marry(state, a2, b2);
           setRelation(a2, b2, 45);
           b2.locationKingdomId = k.id;
-          if (k.alliances.indexOf(other.id) < 0 && !activeWarBetween(state, k.id, other.id)) {
+          ensureKingdomV2(state, other);
+          if (k.alliances.indexOf(other.id) < 0 && !activeWarBetween(state, k.id, other.id) &&
+              k.alliances.length < 4 && other.alliances.length < 4) {
             k.alliances.push(other.id); other.alliances.push(k.id);
           }
           k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
@@ -10767,6 +10941,32 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       k.reputation = clamp((k.reputation || 62) - 4, 0, 100);
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
       msg = 'Catatan istana asal cendekiawan itu dibaca diam-diam oleh mata-mata takhta; jaringan bayangan menguat, walau bisik-bisik di istana asing mulai menyebut nama kita.';
+    } else if (choiceId === 'cmdRotate' || choiceId === 'cmdFortify' ||
+        choiceId === 'cmdPension') {
+      var cmdCh = ch(state, d.characterId);
+      var cmdProv = prov(state, d.provinceId);
+      if (choiceId === 'cmdRotate') {
+        payOrCredit(state, k, 55);
+        k.morale = clamp((k.morale || 60) + 5, 20, 100);
+        k.warExhaustion = clamp((k.warExhaustion || 0) - 6, 0, 100);
+        msg = 'Pasukan perbatasan dirotasi atas laporan ' +
+          (cmdCh ? cmdCh.name : 'panglima') +
+          '; prajurit segar berjaga dan kelelahan perang mereda.';
+      } else if (choiceId === 'cmdFortify') {
+        payOrCredit(state, k, 85);
+        if (cmdProv && cmdProv.ownerId === k.id) {
+          cmdProv.fort = Math.min(6, (cmdProv.fort || 0) + 1);
+          cmdProv.infrastructure = clamp(cmdProv.infrastructure + 6, 0, 100);
+        }
+        k.morale = clamp((k.morale || 60) + 2, 20, 100);
+        msg = 'Benteng ' + (cmdProv ? cmdProv.name : 'perbatasan') +
+          ' diperkuat batu dan kayu; panglima pulang dengan perintah yang jelas.';
+      } else {
+        payOrCredit(state, k, 65);
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        k.morale = clamp((k.morale || 60) + 3, 20, 100);
+        msg = 'Para veteran dipensiunkan dengan hormat dan tanah garapan; prajurit muda melihat takhta tidak melupakan yang terluka.';
+      }
     } else if (choiceId === 'allyDrill' || choiceId === 'allyGift' ||
         choiceId === 'allyIntel') {
       var allyK = kg(state, d.targetKingdomId);
@@ -10786,8 +10986,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         msg = 'Hadiah istana berangkat ke ' + allyK.name + '; penguasanya membalas dengan surat bersegel emas dan nama baik takhta naik.';
       } else {
         if (myR && allyR) setRelation(myR, allyR, -2);
-        k.prestige = (k.prestige || 0) + 15;
-        k.spies = Math.min(3, (k.spies || 0) + 1);
+        if ((k.spies || 0) < 3) {
+          k.spies = (k.spies || 0) + 1;
+          k.prestige = (k.prestige || 0) + 15;
+        }
         msg = 'Utusan ' + allyK.name + ' berbagi kabar perbatasan dan istana asing; jaringan mata-mata takhta bertambah, walau utusan itu pulang sedikit renggang.';
       }
     } else if (choiceId === 'facGrant' || choiceId === 'facBargain' ||
@@ -10863,9 +11065,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (k) ensureKingdomV2(state, k);
     if (target) ensureKingdomV2(state, target);
     if (type === 'resolveDecision') {
-      var d = state.pendingDecisions.filter(function (x) { return x.id === action.decisionId; })[0] ||
-        state.pendingDecisions[0];
-      if (!d) return no('Tidak ada keputusan yang menunggu.');
+      var d = action.decisionId != null
+        ? state.pendingDecisions.filter(function (x) { return x.id === action.decisionId; })[0]
+        : state.pendingDecisions[0];
+      if (!d) return no(action.decisionId != null
+        ? 'Kartu keputusan itu sudah tidak menunggu; tidak ada titah yang dijalankan.'
+        : 'Tidak ada keputusan yang menunggu.');
       if (!k) {
         state.pendingDecisions = state.pendingDecisions.filter(function (x) { return x.id !== d.id; });
         return ok('Tanpa takhta, keputusan itu berlalu dengan aman.');
@@ -10925,6 +11130,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         return x.characterId === action.candidateId;
       })[0];
       if (!cand) return no('Calon itu tidak tersedia. Lihat marriageCandidates untuk daftar calon saat ini.');
+      var candHome = cand.kingdomId ? kg(state, cand.kingdomId) : null;
+      if (k && candHome && candHome.id !== k.id &&
+          activeWarBetween(state, k.id, candHome.id)) {
+        return no(candHome.name + ' sedang berperang denganmu; pernikahan ' +
+          'dan maharnya menunggu perdamaian, bukan dibayar dari kas musuh.');
+      }
       var spouse = ch(state, cand.characterId);
       marry(state, me, spouse);
       setRelation(me, spouse, 45);
@@ -11228,8 +11439,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (absMonth(state) - (k.envoyAt['gift:' + target.id] || -99999) < 12) {
         return no(target.name + ' sudah menerima hadiah istana tahun ini; hadiah berikutnya menunggu tahun depan.');
       }
+      /* Hadiah bukan tur keliling istana: satu hadiah per tiga bulan
+       * ke negeri mana pun, cermin jeda ancaman. */
+      if (absMonth(state) - (k.envoyAt.giftAny || -99999) < 3) {
+        return no('Utusan hadiahmu baru saja pulang dari istana lain; ' +
+          'beri tiga bulan sebelum mengirim hadiah berikutnya, atau ' +
+          'nama baik terlihat dibeli borongan.');
+      }
       if (k.gold < 80) return no('Hadiah istana yang pantas butuh 80 emas.');
       k.envoyAt['gift:' + target.id] = absMonth(state);
+      k.envoyAt.giftAny = absMonth(state);
       k.gold = round1(k.gold - 80); target.gold = round1(target.gold + 65);
       /* Ancam lalu hadiah bukan mesin reputasi: negeri yang diancam
        * dalam dua tahun terakhir menerima emasnya, tetapi dendam
@@ -13651,7 +13870,6 @@ CivitasI18N.register('ms', 'engine', {
   " emas sampai jaringan kurirnya terbongkar": " emas sehingga rangkaian kuriernya terbongkar",
   " emas sebulan karena pajak ikut hilang.": " emas sebulan kerana cukai turut hilang.",
   " emas sebulan selama 5 tahun": " emas sebulan selama 5 tahun",
-  " emas sebulan selama 5 tahun dan masuk perlindungan pakta pertahananmu.": " emas sebulan selama 5 tahun dan masuk perlindungan pakatan pertahanan anda.",
   " emas sebulan selama 5 tahun kepada ": " emas sebulan selama 5 tahun kepada ",
   " emas sebulan selama 5 tahun.": " emas sebulan selama 5 tahun.",
   " emas sebulan, tetapi rakyat menggerutu.": " emas sebulan, tetapi rakyat merungut.",
@@ -15171,7 +15389,63 @@ CivitasI18N.register('ms', 'engine', {
   "Tanah biara dipajaki seperti tanah lain: kas bertambah, Pendeta murka.": "Tanah biara dikenakan cukai seperti tanah lain: perbendaharaan bertambah, Pendeta murka.",
   "Terima utusan seadanya": "Terima utusan seadanya",
   "Utusan berbagi kabar perbatasan dan istana asing: prestise dan ilmu mata-mata naik, relasi sedikit renggang.": "Utusan berkongsi khabar sempadan dan istana asing: prestij dan ilmu mata-mata naik, hubungan sedikit renggang.",
-  "Utusan pulang tanpa titah istimewa; ikatan sekutu tetap seperti biasa.": "Utusan pulang tanpa titah istimewa; ikatan sekutu kekal seperti biasa."
+  "Utusan pulang tanpa titah istimewa; ikatan sekutu tetap seperti biasa.": "Utusan pulang tanpa titah istimewa; ikatan sekutu kekal seperti biasa.",
+  " dan masuk perlindungan pakta pertahananmu.": " dan masuk perlindungan pakatan pertahanan anda.",
+  " diakui pewaris bersama; rakyat bersorak, para juru tulis suksesi mengernyit.": " diakui pewaris bersama; rakyat bersorak, para juru tulis pewarisan takhta mengernyit.",
+  " diperkuat batu dan kayu; panglima pulang dengan perintah yang jelas.": " diperkuat batu dan kayu; panglima pulang dengan perintah yang jelas.",
+  " disita juru periksa; emas simpanan yang digelapkan kembali ke kas, para Pedagang menggerutu.": " disita juru periksa; emas simpanan yang digelapkan kembali ke perbendaharaan, para Pedagang menggerutu.",
+  " kelak memilih di antara si kembar; semua faksi merasa didengar dan pesta kelahiran berjalan meriah.": " kelak memilih antara si kembar; semua puak berasa didengar dan pesta kelahiran berjalan meriah.",
+  " melapor dari perbatasan": " melapor dari sempadan",
+  " menerima hadiah dan janji baik sebagai ganti tanda tangan aliansi.": " menerima hadiah dan janji baik sebagai ganti tandatangan perikatan.",
+  " menetapkan si sulung dari kembar itu sebagai pewaris; istana lega, walau kubu adiknya menyimpan bisik.": " menetapkan si sulung daripada kembar itu sebagai pewaris; istana lega, walaupun kem adiknya menyimpan bisik.",
+  " runtuh tanpa pertolongan istana; nasabah meratap dan pasar kehilangan napasnya.": " runtuh tanpa pertolongan istana; pendeposit meratap dan pasar kehilangan nafasnya.",
+  " sedang berperang denganmu; pernikahan dan maharnya menunggu perdamaian, bukan dibayar dari kas musuh.": " sedang berperang dengan anda; perkahwinan dan maharnya menunggu perdamaian, bukan dibayar dari perbendaharaan musuh.",
+  ", dan front aktif ": ", dan barisan hadapan aktif ",
+  ", moral pasukan ": ", moral pasukan ",
+  ", tetapi jaringan pakta pertahanan sudah penuh sehingga perlindungan menunggu.": ", tetapi rangkaian pakatan pertahanan sudah penuh maka perlindungan menunggu.",
+  ". Kelelahan perang negeri ": ". Keletihan perang negeri ",
+  ". Perintahkan rotasi, benteng, atau pensiun veteran sebelum tetangga membaca kelemahan kita.\" — Panglima menghadap langsung di singgasana.": ". Perintahkan penggiliran, kubu, atau pencen veteran sebelum jiran membaca kelemahan kita.\" — Panglima menghadap langsung di singgahsana.",
+  "; antrean bank bubar dan para Pedagang memuji nama baik istana.": "; barisan bank bersurai dan para Pedagang memuji nama baik istana.",
+  "; prajurit segar berjaga dan kelelahan perang mereda.": "; prajurit segar berjaga dan keletihan perang mereda.",
+  "; tawaran aliansi itu kedaluwarsa dan utusan pulang.": "; tawaran perikatan itu luput dan utusan pulang.",
+  "Akui keduanya pewaris bersama": "Akui kedua-duanya pewaris bersama",
+  "Audiensi Panglima Perbatasan ": "Audiensi Panglima Sempadan ",
+  "Audit dan sita buku bank": "Audit dan sita buku bank",
+  "Bank saudagar di ": "Bank saudagar di ",
+  "Batu, kayu, dan tukang dikirim ke benteng perbatasan: pertahanan provinsi itu naik nyata.": "Batu, kayu, dan tukang dihantar ke kubu sempadan: pertahanan wilayah itu naik nyata.",
+  "Benteng ": "Kubu ",
+  "Biarkan bank itu runtuh": "Biarkan bank itu runtuh",
+  "Buku bank saudagar di ": "Buku bank saudagar di ",
+  "Dewan istana di ": "Majlis istana di ",
+  "Dewan istana yang memilih kelak": "Majlis istana yang memilih kelak",
+  "Dua bayi kembar lahir di istana; para bangsawan mulai berbisik siapa yang berhak atas takhta kelak.": "Dua bayi kembar lahir di istana; para bangsawan mula berbisik siapa yang berhak atas takhta kelak.",
+  "Dua pewaris diakui setara: prestise istana naik, tetapi bibit sengketa suksesi ditanam.": "Dua pewaris diakui setara: prestij istana naik, tetapi benih pertikaian pewarisan takhta ditanam.",
+  "Istana tidak campur tangan: nasabah kehilangan simpanan, pasar ibu kota lesu.": "Istana tidak campur tangan: pendeposit kehilangan simpanan, pasar ibu kota lesu.",
+  "Jamin simpanan dari kas istana": "Jamin simpanan dari perbendaharaan istana",
+  "Jaminan takhta diumumkan di ": "Jaminan takhta diumumkan di ",
+  "Jaringan aliansi sudah penuh; ": "Rangkaian perikatan sudah penuh; ",
+  "Juru periksa menyita buku bank yang curang: kas kembali sebagian, Pedagang murka.": "Juru periksa menyita buku bank yang curang: perbendaharaan kembali sebahagian, Pedagang murka.",
+  "Kabar bangkrut membuat nasabah menyerbu bank saudagar ibu kota; antrean penarikan mengular sampai pasar.": "Khabar muflis membuat pendeposit menyerbu bank saudagar ibu kota; barisan pengeluaran mengular sampai pasar.",
+  "Kartu keputusan itu sudah tidak menunggu; tidak ada titah yang dijalankan.": "Kad keputusan itu sudah tidak menunggu; tiada titah yang dijalankan.",
+  "Kedua bayi kembar di ": "Kedua-dua bayi kembar di ",
+  "Keputusan diserahkan ke dewan saat dewasa: semua faksi merasa didengar, wibawa takhta sedikit goyah.": "Keputusan diserahkan kepada majlis apabila dewasa: semua puak berasa didengar, kewibawaan takhta sedikit goyah.",
+  "Panglima pulang ke perbatasan tanpa perintah baru; pasukannya menunggu.": "Panglima pulang ke sempadan tanpa perintah baharu; pasukannya menunggu.",
+  "Para veteran dipensiunkan dengan hormat dan tanah garapan; prajurit muda melihat takhta tidak melupakan yang terluka.": "Para veteran dipencenkan dengan hormat dan tanah garapan; prajurit muda melihat takhta tidak melupakan yang cedera.",
+  "Pasukan lelah ditarik dan diganti yang segar: moral dan ketahanan naik, kas membayar logistik.": "Pasukan letih ditarik dan diganti yang segar: moral dan ketahanan naik, perbendaharaan membayar logistik.",
+  "Pasukan perbatasan dirotasi atas laporan ": "Pasukan sempadan digilir atas laporan ",
+  "Pensiunkan veteran dengan hormat": "Pencenkan veteran dengan hormat",
+  "Perang sudah pecah dengan ": "Perang sudah meletus dengan ",
+  "Perkuat benteng perbatasan terlemah": "Perkuat kubu sempadan terlemah",
+  "Pewaris Kembar Lahir": "Pewaris Kembar Lahir",
+  "Rotasi pasukan perbatasan": "Gilir pasukan sempadan",
+  "Serbuan Bank Saudagar": "Serbuan Bank Saudagar",
+  "Takhta menjamin simpanan nasabah: kepanikan reda, Pedagang setia, kas membayar.": "Takhta menjamin simpanan pendeposit: kepanikan reda, Pedagang setia, perbendaharaan membayar.",
+  "Tetapkan si sulung sebagai pewaris": "Tetapkan si sulung sebagai pewaris",
+  "Titah bersegel di ": "Titah bermeterai di ",
+  "Titah tertulis menetapkan anak yang lahir lebih dulu: legitimasi naik, faksi yang mendukung adiknya kecewa.": "Titah bertulis menetapkan anak yang lahir lebih dahulu: keabsahan naik, puak yang menyokong adiknya kecewa.",
+  "Utusan hadiahmu baru saja pulang dari istana lain; beri tiga bulan sebelum mengirim hadiah berikutnya, atau nama baik terlihat dibeli borongan.": "Utusan hadiah anda baru sahaja pulang dari istana lain; beri tiga bulan sebelum menghantar hadiah berikutnya, atau nama baik kelihatan dibeli borong.",
+  "Veteran luka dipensiunkan berhadiah tanah: legitimasi dan moral naik, kas berkurang.": "Veteran cedera dipencenkan berhadiah tanah: keabsahan dan moral naik, perbendaharaan berkurang.",
+  "\"Baginda, saya ": "\"Tuanku, saya "
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -17052,7 +17326,10 @@ CivitasI18N.register('ms', 'ui', {
   "Daftar Pantauan Istana": "Senarai Pantauan Istana",
   "Tandai negeri yang ingin diawasi mata-mata dan juru tulis istana; daftar ini tersimpan di save dan selalu tampil di atas Balai Para Duta.": "Tandakan negeri yang ingin diawasi mata-mata dan juru tulis istana; senarai ini tersimpan dalam save dan sentiasa dipaparkan di atas Balai Para Duta.",
   "★ Dipantau": "★ Dipantau",
-  "☆ Pantau": "☆ Pantau"
+  "☆ Pantau": "☆ Pantau",
+  "Belum ada titah keputusan yang tercatat.": "Belum ada titah keputusan yang tercatat.",
+  "Lima titah keputusan terakhirmu, dipaku juru tulis istana agar akibatnya mudah dibaca ulang.": "Lima titah keputusan terakhir anda, dipaku juru tulis istana agar akibatnya mudah dibaca semula.",
+  "Papan Titah Terakhir": "Papan Titah Terakhir"
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -17233,7 +17510,6 @@ CivitasI18N.register('en', 'engine', {
   " emas saat dinasti masih besar.": " gold while the dynasty is still large.",
   " emas sebulan selama 5 tahun": " gold a month for 5 years",
   " berhenti membayar upeti kepada ": " has stopped paying tribute to ",
-  " emas sebulan selama 5 tahun dan masuk perlindungan pakta pertahananmu.": " gold a month for 5 years, and enters the protection of your pact of defence.",
   " emas sebulan selama 5 tahun kepada ": " gold a month for 5 years to ",
   " emas sebulan selama 5 tahun.": " gold a month for 5 years.",
   "; pasukan mereka kini lebih kuat.": "; their army is now the stronger.",
@@ -18753,7 +19029,63 @@ CivitasI18N.register('en', 'engine', {
   "Tanah biara dipajaki seperti tanah lain: kas bertambah, Pendeta murka.": "Monastery land is taxed like other land: treasury grows, Priests are furious.",
   "Terima utusan seadanya": "Receive the envoy plainly",
   "Utusan berbagi kabar perbatasan dan istana asing: prestise dan ilmu mata-mata naik, relasi sedikit renggang.": "The envoy shares border and foreign-court news: prestige and spy craft rise, relations cool slightly.",
-  "Utusan pulang tanpa titah istimewa; ikatan sekutu tetap seperti biasa.": "The envoy goes home without a special decree; the alliance stays as usual."
+  "Utusan pulang tanpa titah istimewa; ikatan sekutu tetap seperti biasa.": "The envoy goes home without a special decree; the alliance stays as usual.",
+  " dan masuk perlindungan pakta pertahananmu.": " and enters your defensive-pact protection.",
+  " diakui pewaris bersama; rakyat bersorak, para juru tulis suksesi mengernyit.": " are recognised as joint heirs; the people cheer, the succession scribes frown.",
+  " diperkuat batu dan kayu; panglima pulang dengan perintah yang jelas.": " is reinforced with stone and timber; the commander returns with clear orders.",
+  " disita juru periksa; emas simpanan yang digelapkan kembali ke kas, para Pedagang menggerutu.": " are seized by inspectors; embezzled deposit gold returns to the treasury, the Merchants grumble.",
+  " kelak memilih di antara si kembar; semua faksi merasa didengar dan pesta kelahiran berjalan meriah.": " will one day choose between the twins; every faction feels heard and the birth feast is merry.",
+  " melapor dari perbatasan": " reporting from the border",
+  " menerima hadiah dan janji baik sebagai ganti tanda tangan aliansi.": " accepts a gift and good promises instead of an alliance signature.",
+  " menetapkan si sulung dari kembar itu sebagai pewaris; istana lega, walau kubu adiknya menyimpan bisik.": " names the elder twin as heir; the palace is relieved, though the younger's camp keeps whispering.",
+  " runtuh tanpa pertolongan istana; nasabah meratap dan pasar kehilangan napasnya.": " collapses without palace help; depositors wail and the market loses its breath.",
+  " sedang berperang denganmu; pernikahan dan maharnya menunggu perdamaian, bukan dibayar dari kas musuh.": " is at war with you; marriage and its dowry wait for peace, not paid from an enemy treasury.",
+  ", dan front aktif ": ", and active fronts ",
+  ", moral pasukan ": ", troop morale ",
+  ", tetapi jaringan pakta pertahanan sudah penuh sehingga perlindungan menunggu.": ", but the defensive-pact network is full so protection must wait.",
+  ". Kelelahan perang negeri ": ". The realm's war exhaustion is ",
+  ". Perintahkan rotasi, benteng, atau pensiun veteran sebelum tetangga membaca kelemahan kita.\" — Panglima menghadap langsung di singgasana.": ". Order a rotation, fortification, or veteran pensions before neighbours read our weakness.\" — The commander stands before the throne.",
+  "; antrean bank bubar dan para Pedagang memuji nama baik istana.": "; the bank queue disperses and the Merchants praise the palace's good name.",
+  "; prajurit segar berjaga dan kelelahan perang mereda.": "; fresh soldiers stand guard and war exhaustion eases.",
+  "; tawaran aliansi itu kedaluwarsa dan utusan pulang.": "; that alliance offer has expired and the envoy goes home.",
+  "Akui keduanya pewaris bersama": "Recognise both as joint heirs",
+  "Audiensi Panglima Perbatasan ": "Audience with Border Commander ",
+  "Audit dan sita buku bank": "Audit and seize the bank's books",
+  "Bank saudagar di ": "The merchant bank of ",
+  "Batu, kayu, dan tukang dikirim ke benteng perbatasan: pertahanan provinsi itu naik nyata.": "Stone, timber, and masons go to the border fort: that province's defence rises clearly.",
+  "Benteng ": "The fort of ",
+  "Biarkan bank itu runtuh": "Let that bank collapse",
+  "Buku bank saudagar di ": "The merchant bank's books in ",
+  "Dewan istana di ": "The palace council of ",
+  "Dewan istana yang memilih kelak": "Let the palace council choose later",
+  "Dua bayi kembar lahir di istana; para bangsawan mulai berbisik siapa yang berhak atas takhta kelak.": "Twin babies are born in the palace; nobles begin whispering who will hold rights to the throne.",
+  "Dua pewaris diakui setara: prestise istana naik, tetapi bibit sengketa suksesi ditanam.": "Two heirs are recognised as equals: palace prestige rises, but seeds of a succession dispute are sown.",
+  "Istana tidak campur tangan: nasabah kehilangan simpanan, pasar ibu kota lesu.": "The palace does not intervene: depositors lose savings, the capital market slumps.",
+  "Jamin simpanan dari kas istana": "Guarantee deposits from the palace treasury",
+  "Jaminan takhta diumumkan di ": "The throne's guarantee is announced in ",
+  "Jaringan aliansi sudah penuh; ": "The alliance network is full; ",
+  "Juru periksa menyita buku bank yang curang: kas kembali sebagian, Pedagang murka.": "Inspectors seize the cheating bank's books: some treasury returns, Merchants are furious.",
+  "Kabar bangkrut membuat nasabah menyerbu bank saudagar ibu kota; antrean penarikan mengular sampai pasar.": "Bankruptcy rumours send depositors storming the capital merchant bank; withdrawal queues snake to the market.",
+  "Kartu keputusan itu sudah tidak menunggu; tidak ada titah yang dijalankan.": "That decision card is no longer waiting; no decree was carried out.",
+  "Kedua bayi kembar di ": "Both twin babies in ",
+  "Keputusan diserahkan ke dewan saat dewasa: semua faksi merasa didengar, wibawa takhta sedikit goyah.": "The decision goes to the council when they are grown: every faction feels heard, throne authority wobbles slightly.",
+  "Panglima pulang ke perbatasan tanpa perintah baru; pasukannya menunggu.": "The commander returns to the border without new orders; his troops wait.",
+  "Para veteran dipensiunkan dengan hormat dan tanah garapan; prajurit muda melihat takhta tidak melupakan yang terluka.": "Veterans are pensioned with honour and farmland; young soldiers see the throne does not forget the wounded.",
+  "Pasukan lelah ditarik dan diganti yang segar: moral dan ketahanan naik, kas membayar logistik.": "Tired troops are withdrawn and replaced with fresh ones: morale and endurance rise, treasury pays logistics.",
+  "Pasukan perbatasan dirotasi atas laporan ": "Border troops are rotated on the report of ",
+  "Pensiunkan veteran dengan hormat": "Pension the veterans with honour",
+  "Perang sudah pecah dengan ": "War has already broken out with ",
+  "Perkuat benteng perbatasan terlemah": "Strengthen the weakest border fort",
+  "Pewaris Kembar Lahir": "Twin Heirs Born",
+  "Rotasi pasukan perbatasan": "Rotate the border troops",
+  "Serbuan Bank Saudagar": "Merchant Bank Run",
+  "Takhta menjamin simpanan nasabah: kepanikan reda, Pedagang setia, kas membayar.": "The throne guarantees deposits: panic subsides, Merchants stay loyal, treasury pays.",
+  "Tetapkan si sulung sebagai pewaris": "Name the elder as heir",
+  "Titah bersegel di ": "A sealed decree in ",
+  "Titah tertulis menetapkan anak yang lahir lebih dulu: legitimasi naik, faksi yang mendukung adiknya kecewa.": "A written decree names the first-born: legitimacy rises, the faction backing the younger is disappointed.",
+  "Utusan hadiahmu baru saja pulang dari istana lain; beri tiga bulan sebelum mengirim hadiah berikutnya, atau nama baik terlihat dibeli borongan.": "Your gift envoy just returned from another court; wait three months before the next gift, or good name looks bought in bulk.",
+  "Veteran luka dipensiunkan berhadiah tanah: legitimasi dan moral naik, kas berkurang.": "Wounded veterans are pensioned with land: legitimacy and morale rise, treasury shrinks.",
+  "\"Baginda, saya ": "\"Your Majesty, I am "
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -20698,7 +21030,10 @@ CivitasI18N.register('en', 'ui', {
   "Daftar Pantauan Istana": "Palace Watchlist",
   "Tandai negeri yang ingin diawasi mata-mata dan juru tulis istana; daftar ini tersimpan di save dan selalu tampil di atas Balai Para Duta.": "Mark realms for spies and palace scribes to watch; this list is saved and always shown above the Hall of Envoys.",
   "★ Dipantau": "★ Watched",
-  "☆ Pantau": "☆ Watch"
+  "☆ Pantau": "☆ Watch",
+  "Belum ada titah keputusan yang tercatat.": "No decision decree is recorded yet.",
+  "Lima titah keputusan terakhirmu, dipaku juru tulis istana agar akibatnya mudah dibaca ulang.": "Your last five decision decrees, pinned by palace scribes so their consequences are easy to reread.",
+  "Papan Titah Terakhir": "Board of Latest Decrees"
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -20937,7 +21272,6 @@ CivitasI18N.register('zh', 'engine', {
   " emas saat dinasti masih besar.": "黄金，趁王朝还强盛时。",
   " emas sebulan selama 5 tahun": "黄金每月，为期5年",
   " berhenti membayar upeti kepada ": "已停止向",
-  " emas sebulan selama 5 tahun dan masuk perlindungan pakta pertahananmu.": "黄金每月，为期5年，并进入你的防御条约保护之下。",
   " emas sebulan selama 5 tahun kepada ": "黄金每月，为期5年，交给 ",
   " emas sebulan selama 5 tahun.": "黄金每月，为期5年。",
   "; pasukan mereka kini lebih kuat.": "缴纳贡金；其军队如今更为强大。",
@@ -22457,7 +22791,63 @@ CivitasI18N.register('zh', 'engine', {
   "Tanah biara dipajaki seperti tanah lain: kas bertambah, Pendeta murka.": "修道院土地如其他土地纳税：国库增加，祭司愤怒。",
   "Terima utusan seadanya": "平淡地接见使者",
   "Utusan berbagi kabar perbatasan dan istana asing: prestise dan ilmu mata-mata naik, relasi sedikit renggang.": "使者分享边境与外国宫廷消息：声望与间谍技艺上升，关系略冷。",
-  "Utusan pulang tanpa titah istimewa; ikatan sekutu tetap seperti biasa.": "使者无特别诏令回家；联盟照常。"
+  "Utusan pulang tanpa titah istimewa; ikatan sekutu tetap seperti biasa.": "使者无特别诏令回家；联盟照常。",
+  " dan masuk perlindungan pakta pertahananmu.": "并进入你的防御条约保护。",
+  " diakui pewaris bersama; rakyat bersorak, para juru tulis suksesi mengernyit.": "被承认为共同继承人；百姓欢呼，继承书记官皱眉。",
+  " diperkuat batu dan kayu; panglima pulang dengan perintah yang jelas.": "以石木加固；统帅带着明确命令返回。",
+  " disita juru periksa; emas simpanan yang digelapkan kembali ke kas, para Pedagang menggerutu.": "被检查员查封；被挪用的存款黄金回到国库，商人们抱怨。",
+  " kelak memilih di antara si kembar; semua faksi merasa didengar dan pesta kelahiran berjalan meriah.": "将来将在双胞胎之间选择；各派系都觉得被倾听，诞生宴热闹非凡。",
+  " melapor dari perbatasan": "从边境报告",
+  " menerima hadiah dan janji baik sebagai ganti tanda tangan aliansi.": "接受礼物与善意承诺，代替联盟签字。",
+  " menetapkan si sulung dari kembar itu sebagai pewaris; istana lega, walau kubu adiknya menyimpan bisik.": "立双胞胎中的长者为继承人；宫廷松了口气，尽管幼者阵营仍在窃语。",
+  " runtuh tanpa pertolongan istana; nasabah meratap dan pasar kehilangan napasnya.": "在没有宫廷帮助下倒闭；储户哀号，市场失去生气。",
+  " sedang berperang denganmu; pernikahan dan maharnya menunggu perdamaian, bukan dibayar dari kas musuh.": "正与你交战；婚姻与嫁妆要等和平，而不是由敌国国库支付。",
+  ", dan front aktif ": "，活跃战线",
+  ", moral pasukan ": "，军队士气",
+  ", tetapi jaringan pakta pertahanan sudah penuh sehingga perlindungan menunggu.": "，但防御条约网络已满，保护只能等待。",
+  ". Kelelahan perang negeri ": "。王国的战争疲惫为",
+  ". Perintahkan rotasi, benteng, atau pensiun veteran sebelum tetangga membaca kelemahan kita.\" — Panglima menghadap langsung di singgasana.": "。在邻国看穿我们的弱点之前，请下令轮换、筑垒或抚恤老兵。”——统帅亲自觐见王座。",
+  "; antrean bank bubar dan para Pedagang memuji nama baik istana.": "；银行队列散去，商人们称赞宫廷的名声。",
+  "; prajurit segar berjaga dan kelelahan perang mereda.": "；新士兵站岗，战争疲惫缓解。",
+  "; tawaran aliansi itu kedaluwarsa dan utusan pulang.": "；该联盟提议已过期，使者回家。",
+  "Akui keduanya pewaris bersama": "承认两人为共同继承人",
+  "Audiensi Panglima Perbatasan ": "边境统帅觐见：",
+  "Audit dan sita buku bank": "审计并查封银行账簿",
+  "Bank saudagar di ": "商人银行位于",
+  "Batu, kayu, dan tukang dikirim ke benteng perbatasan: pertahanan provinsi itu naik nyata.": "石木与工匠送往边境要塞：该省份防御明显上升。",
+  "Benteng ": "要塞",
+  "Biarkan bank itu runtuh": "让那家银行倒闭",
+  "Buku bank saudagar di ": "商人银行账簿位于",
+  "Dewan istana di ": "宫廷议会在",
+  "Dewan istana yang memilih kelak": "让宫廷议会将来选择",
+  "Dua bayi kembar lahir di istana; para bangsawan mulai berbisik siapa yang berhak atas takhta kelak.": "宫廷诞下双胞胎；贵族开始窃语谁将来有权继承王座。",
+  "Dua pewaris diakui setara: prestise istana naik, tetapi bibit sengketa suksesi ditanam.": "两位继承人被承认为平等：宫廷声望上升，但埋下继承纠纷的种子。",
+  "Istana tidak campur tangan: nasabah kehilangan simpanan, pasar ibu kota lesu.": "宫廷不干预：储户失去存款，首都市场低迷。",
+  "Jamin simpanan dari kas istana": "以宫廷国库担保存款",
+  "Jaminan takhta diumumkan di ": "王座的担保宣布于",
+  "Jaringan aliansi sudah penuh; ": "联盟网络已满；",
+  "Juru periksa menyita buku bank yang curang: kas kembali sebagian, Pedagang murka.": "检查员查封作弊银行账簿：部分国库回流，商人愤怒。",
+  "Kabar bangkrut membuat nasabah menyerbu bank saudagar ibu kota; antrean penarikan mengular sampai pasar.": "破产传闻使储户冲向首都商人银行；取款队列蜿蜒到市场。",
+  "Kartu keputusan itu sudah tidak menunggu; tidak ada titah yang dijalankan.": "该决策卡已不在等待；没有任何诏令被执行。",
+  "Kedua bayi kembar di ": "双胞胎婴儿在",
+  "Keputusan diserahkan ke dewan saat dewasa: semua faksi merasa didengar, wibawa takhta sedikit goyah.": "决定在他们成年后交议会：各派系都觉得被倾听，王座权威略有动摇。",
+  "Panglima pulang ke perbatasan tanpa perintah baru; pasukannya menunggu.": "统帅无新命令返回边境；他的军队等待着。",
+  "Para veteran dipensiunkan dengan hormat dan tanah garapan; prajurit muda melihat takhta tidak melupakan yang terluka.": "老兵荣誉退役并获农田；年轻士兵看到王座不忘伤者。",
+  "Pasukan lelah ditarik dan diganti yang segar: moral dan ketahanan naik, kas membayar logistik.": "疲惫部队撤下换上新军：士气与耐力上升，国库支付后勤。",
+  "Pasukan perbatasan dirotasi atas laporan ": "边境部队根据报告轮换，报告者是",
+  "Pensiunkan veteran dengan hormat": "荣誉抚恤老兵",
+  "Perang sudah pecah dengan ": "战争已经爆发，对象是",
+  "Perkuat benteng perbatasan terlemah": "加固最弱的边境要塞",
+  "Pewaris Kembar Lahir": "双胞胎继承人诞生",
+  "Rotasi pasukan perbatasan": "轮换边境部队",
+  "Serbuan Bank Saudagar": "商人银行挤兑",
+  "Takhta menjamin simpanan nasabah: kepanikan reda, Pedagang setia, kas membayar.": "王座担保存款：恐慌平息，商人忠诚，国库支付。",
+  "Tetapkan si sulung sebagai pewaris": "立长者为继承人",
+  "Titah bersegel di ": "密封诏令在",
+  "Titah tertulis menetapkan anak yang lahir lebih dulu: legitimasi naik, faksi yang mendukung adiknya kecewa.": "书面诏令立先出生者：合法性上升，支持幼者的派系失望。",
+  "Utusan hadiahmu baru saja pulang dari istana lain; beri tiga bulan sebelum mengirim hadiah berikutnya, atau nama baik terlihat dibeli borongan.": "你的礼物使者刚从另一宫廷回来；等三个月再送下一份礼物，否则名声像批发买来的。",
+  "Veteran luka dipensiunkan berhadiah tanah: legitimasi dan moral naik, kas berkurang.": "受伤老兵获土地退役：合法性与士气上升，国库减少。",
+  "\"Baginda, saya ": "\"陛下，我是"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -24376,7 +24766,10 @@ CivitasI18N.register('zh', 'ui', {
   "Daftar Pantauan Istana": "宫廷监视名单",
   "Tandai negeri yang ingin diawasi mata-mata dan juru tulis istana; daftar ini tersimpan di save dan selalu tampil di atas Balai Para Duta.": "标记让间谍与宫廷书记监视的国度；此名单会保存并始终显示在使者大厅上方。",
   "★ Dipantau": "★ 已监视",
-  "☆ Pantau": "☆ 监视"
+  "☆ Pantau": "☆ 监视",
+  "Belum ada titah keputusan yang tercatat.": "尚未记录任何决策诏令。",
+  "Lima titah keputusan terakhirmu, dipaku juru tulis istana agar akibatnya mudah dibaca ulang.": "你最近五道决策诏令，由宫廷书记钉上，便于重读后果。",
+  "Papan Titah Terakhir": "最新诏令板"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -31362,7 +31755,8 @@ function throneSituation(d) {
     harborSilting: 'pembangunan', nobleDuel: 'pemberontakan',
     governorAudience: 'rapat', factionAudience: 'pemberontakan',
     allyAudience: 'rapat', monasteryLandDispute: 'pemberontakan',
-    saltCrisis: 'kelaparan',
+    saltCrisis: 'kelaparan', commanderAudience: 'perang',
+    twinHeirs: 'rapat', merchantBankRun: 'kelaparan',
     feudalLevyRefusal: 'perang', royalHuntAccident: 'suksesi',
     heirIllness: 'suksesi', nobleHostage: 'diplomasi',
     diplomacy: 'diplomasi',
@@ -31525,7 +31919,16 @@ function throneChoiceVoice(c, situation) {
     saltMonopoly: ['pajak_darurat', 'bendahara', 'berat'],
     allyDrill: ['tegas', 'panglima', 'baik'],
     allyGift: ['bantu_rakyat', 'penasihat', 'baik'],
-    allyIntel: ['selidiki', 'penasihat', 'baik']
+    allyIntel: ['selidiki', 'penasihat', 'baik'],
+    twinEldest: ['tegas', 'penasihat', 'baik'],
+    twinCouncil: ['diplomasi', 'penasihat', 'baik'],
+    twinBoth: ['bantu_rakyat', 'rakyat', 'baik'],
+    bankGuarantee: ['bantu_rakyat', 'bendahara', 'baik'],
+    bankAudit: ['selidiki', 'bendahara', 'berat'],
+    bankLetFall: ['abaikan', 'bendahara', 'berat'],
+    cmdRotate: ['patroli', 'panglima', 'baik'],
+    cmdFortify: ['bertahan', 'panglima', 'baik'],
+    cmdPension: ['bantu_rakyat', 'panglima', 'baik']
   };
   if (exact[c.id]) return exact[c.id];
   var t = (String(c.id || '') + ' ' + String(c.label || '')).toLowerCase();
@@ -33412,6 +33815,18 @@ function openSearch() {
   input.focus();
 }
 
+function titahBoardHTML(k) {
+  var rows = (S.history || []).filter(function (h) {
+    return h.type === 'keputusan' && (!k || h.kingdomId === k.id);
+  }).slice(-5).reverse();
+  return '<div class="panel"><h2>Papan Titah Terakhir</h2>' +
+    '<p class="small muted">Lima titah keputusan terakhirmu, dipaku juru tulis istana agar akibatnya mudah dibaca ulang.</p>' +
+    (rows.length ? rows.map(function (h) {
+      return '<div class="row-item"><div class="grow"><div class="small muted">' +
+        esc(h.year) + '</div><div>' + esc(h.text) + '</div></div></div>';
+    }).join('') : '<p class="small muted">Belum ada titah keputusan yang tercatat.</p>') +
+    '</div>';
+}
 function viewOverview() {
   var k = myKingdom(), d = myDynasty(), st = statsOf(S), c = me();
   var heir = k ? safe(function () { return E.heirOf(S, k); }, null) : null;
@@ -33448,7 +33863,7 @@ function viewOverview() {
     '<button class="btn primary" data-act="tab" data-v="map">' + icon('map') + 'Peta Dunia</button>' +
     '<button class="btn light" data-act="tab" data-v="dynasty">Dinasti</button>' +
     '<button class="btn light" data-act="submit-score">Antrekan Skor</button></div></div>' +
-    annualHTML() + eventsHTML() +
+    titahBoardHTML(k) + annualHTML() + eventsHTML() +
     '<div class="panel"><h2>Kabar dari Seluruh Dunia</h2>' + newsHTML(9, false) +
     '<div class="btn-row"><button class="btn light" data-act="tab" data-v="history">Buku Sejarah Lengkap</button></div></div>' +
   '</div><div class="stack">' +
