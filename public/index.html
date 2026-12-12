@@ -1483,7 +1483,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'foreignCaravan', name: 'Kafilah Dagang Asing', icon: '🐪', desc: 'Kafilah besar dari negeri jauh singgah membawa rempah, kaca, dan kabar istana asing.' },
     { id: 'ancientRuins', name: 'Reruntuhan Kuno Ditemukan', icon: '🏛', desc: 'Pekerja menemukan gerbang batu dan ruang bawah tanah peninggalan kerajaan yang telah lama hilang.' },
     { id: 'mercenaryDesertion', name: 'Desersi Tentara Bayaran', icon: '🏳', desc: 'Kompi bayaran yang gajinya menunggak meninggalkan barak dan mulai menjarah jalanan.' },
-    { id: 'faithSchism', name: 'Perpecahan Iman', icon: '🕊', desc: 'Dua mazhab pendeta saling mengutuk dari mimbar; rakyat bingung harus mengikuti siapa.' }
+    { id: 'faithSchism', name: 'Perpecahan Iman', icon: '🕊', desc: 'Dua mazhab pendeta saling mengutuk dari mimbar; rakyat bingung harus mengikuti siapa.' },
+    { id: 'spyCaught', name: 'Mata-Mata Asing Tertangkap', icon: '🕵', desc: 'Pengawal istana menangkap mata-mata asing dengan peta benteng dan daftar gudang di sakunya.' },
+    { id: 'heirRomance', name: 'Cinta Pewaris Takhta', icon: '💌', desc: 'Pewaris takhta jatuh cinta pada tokoh istana yang bukan pilihan para penasihat; seluruh istana membicarakannya.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2032,6 +2034,23 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
   }
   function heirOf(state, kingdom) { return successionOrder(state, kingdom)[0] || null; }
+  /* Tokoh cinta istana: pewaris dewasa lajang; bila pewaris sudah
+   * menikah/anak-anak, anak penguasa dewasa lajang tertua — syarat
+   * pewaris saja terukur nyaris nol (AI menikahkan pewaris cepat). */
+  function romanceCandidate(state, k) {
+    if (!k || !k.alive) return null;
+    var heir = heirOf(state, k);
+    if (heir && !heir.spouseId && !heir.imprisoned &&
+        ageOf(state, heir) >= 16) return heir;
+    var ruler = ch(state, k.rulerId);
+    if (!ruler) return null;
+    var kids = state.characters.filter(function (c) {
+      return c.alive && !c.spouseId && !c.imprisoned &&
+        (c.fatherId === ruler.id || c.motherId === ruler.id) &&
+        ageOf(state, c) >= 16;
+    }).sort(function (a, b) { return a.birthYear - b.birthYear; });
+    return kids[0] || null;
+  }
 
   function switchPlayerTo(state, c, status) {
     state.player.characterId = c.id;
@@ -2394,7 +2413,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     livestockPlague: 0.85, guildStrike: 0.7, borderDispute: 0.65,
     heirIllness: 0.45, nobleHostage: 0.55, riverDam: 0.7,
     governorInheritance: 0.65, cleanWater: 0.8,
-    mercenaryDesertion: 0.6, faithSchism: 0.55 };
+    mercenaryDesertion: 0.6, faithSchism: 0.55, spyCaught: 0.5 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -2474,6 +2493,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         desc: 'Mazhab resmi dinyatakan satu-satunya ajaran: kesatuan iman naik cepat, tetapi mazhab kalah menyimpan dendam.' },
       schismTolerate: { label: 'Toleransi dua mazhab',
         desc: 'Kedua mazhab dibiarkan berdampingan dengan aturan istana: murah dan tenang, kesatuan iman pulih perlahan.' },
+      spyInterrogate: { label: 'Interogasi dan bongkar jaringannya',
+        desc: 'Tuan mata-mata istana mengorek nama, sandi, dan jalur kurirnya: jaringan lawan lumpuh dan ilmu istana bertambah, tetapi negeri asal mata-mata itu tersinggung.' },
+      spyExchange: { label: 'Tukar dengan tawanan dan tebusan',
+        desc: 'Mata-mata itu dipulangkan lewat utusan resmi dengan tebusan: kas dan reputasi naik, tetapi jaringannya tetap utuh.' },
+      spyExecute: { label: 'Hukum mati di alun-alun',
+        desc: 'Eksekusi terbuka sebagai peringatan: wibawa takhta naik dan kota tenang, tetapi istana asing menyebutnya kejam.' },
       ignore: { label: 'Abaikan',
         desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
     };
@@ -3026,6 +3051,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         plan('schismTolerate', { relief: 0.5,
           cost: 12 + labor * 0.2 * sev }),
         ignore];
+    } else if (e.type === 'spyCaught') {
+      plans = [plan('spyInterrogate', { relief: 1, ends: true,
+          cost: 25 + labor * 0.35 * sev }),
+        plan('spyExchange', { relief: 1, ends: true,
+          cost: 10 + labor * 0.15 * sev }),
+        plan('spyExecute', { relief: 1, ends: true,
+          cost: 15 + labor * 0.2 * sev }),
+        ignore];
     } else {
       plans = [plan('rebuild', { relief: 0.65, cost: 30 + labor * sev,
           mutate: function (p) {
@@ -3524,6 +3557,38 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           'tenang, kesatuan iman pulih perlahan, dan biaya krisis kini ' +
           pl.monthlyAfter + ' emas sebulan.';
       }
+    } else if (pl.id === 'spyInterrogate') {
+      ensureKingdomV2(state, k);
+      k.tech.points = round1(k.tech.points + 6);
+      var plotsBefore = state.plots.length;
+      state.plots = state.plots.filter(function (x) { return x.victimId !== k.id; });
+      k.reputation = clamp((k.reputation || 62) - 3, 0, 100);
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 5, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Mata-mata asing di ' + names + ' diinterogasi seharga ' +
+        pl.cost + ' emas sampai jaringan kurirnya terbongkar' +
+        (plotsBefore > state.plots.length
+          ? ' dan makar yang sedang disiapkan melawan takhta ikut gagal'
+          : '') + '. Istana asing yang mengirimnya menahan geram.';
+    } else if (pl.id === 'spyExchange') {
+      var spyRansom = Math.round(60 + provs.reduce(function (a, p) {
+        return a + p.population / 2000;
+      }, 0) * 0.4);
+      k.gold = round1(k.gold + spyRansom);
+      k.reputation = clamp((k.reputation || 62) + 4, 0, 100);
+      k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Mata-mata yang tertangkap di ' + names + ' ditukar lewat ' +
+        'utusan resmi: tebusan ' + spyRansom + ' emas masuk kas dan ' +
+        'nama takhta harum, walau jaringan lawannya tetap utuh.';
+    } else if (pl.id === 'spyExecute') {
+      k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+      k.reputation = clamp((k.reputation || 62) - 6, 0, 100);
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 4, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Mata-mata asing dihukum mati di alun-alun ' + names +
+        ' seharga ' + pl.cost + ' emas. Kota tenang dan wibawa takhta ' +
+        'naik, tetapi istana asing menyebutnya kejam.';
     } else if (pl.id === 'huntForgers') {
       k.inflation = clamp((k.inflation || 0) * 0.7, 0, 0.85);
       k.reputation = clamp((k.reputation || 62) + 3, 0, 100);
@@ -3631,6 +3696,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if ((cruel || (pers.aggression || 0.5) >= 0.68) &&
           afford(by.schismOrthodox, 40)) choice = 'schismOrthodox';
       else if (afford(by.schismTolerate, 30)) choice = 'schismTolerate';
+    } else if (e.type === 'spyCaught') {
+      /* Kejam mengeksekusi, diplomat menukar, yang lain mengorek
+       * jaringannya sampai habis. */
+      if (cruel && afford(by.spyExecute, 30)) choice = 'spyExecute';
+      else if (((pers.diplomacy || 0.5) >= 0.65 || kind) &&
+          afford(by.spyExchange, 20)) choice = 'spyExchange';
+      else if (afford(by.spyInterrogate, 40)) choice = 'spyInterrogate';
     } else if (e.type === 'cleanWater') {
       if (afford(by.aqueduct, 120) && ((pers.economy || 0.5) >= 0.5 || kind)) choice = 'aqueduct';
       else if (afford(by.waterCart, 50)) choice = 'waterCart';
@@ -4010,7 +4082,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * Sekutu yang datang menyumbang pasukan nyata di pengepungan. */
     function callIn(side, foe, pacts, attacking) {
       var out = [];
-      var ids = (pacts ? (side.defensivePacts || []) : []).concat(side.alliances || []);
+      /* Ikatan feodal nyata: tuan wajib turun melindungi vasalnya
+       * yang diserang, dan vasal wajib ikut berperang di sisi
+       * tuannya — dulu perlindungan vasal mati total. */
+      var feudal = [];
+      if (!attacking && side.vassalOf) feudal.push(side.vassalOf);
+      state.kingdoms.forEach(function (x) {
+        if (x.alive && x.vassalOf === side.id) feudal.push(x.id);
+      });
+      var ids = feudal.concat(
+        (pacts ? (side.defensivePacts || []) : []).concat(side.alliances || []));
       ids.forEach(function (id) {
         if (id === side.id || id === foe.id || out.indexOf(id) >= 0) return;
         var o = kg(state, id);
@@ -4020,12 +4101,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
          * hanya penguasa penakluk berkas sehat yang sedang tidak berperang
          * yang ikut demi jarahan. Tanpa lemparan RNG baru, supaya nasib
          * dunia tidak bergeser hanya karena daftar sekutu diperiksa. */
+        var feudalBond = feudal.indexOf(id) >= 0;
         if (attacking) {
-          if (o.personality.aggression >= 0.85 && o.gold > 140 &&
+          /* Vasal penyerang ikut karena kewajiban feodal, bukan
+           * karena agresi; sekutu biasa tetap enggan. */
+          if (feudalBond && !kingdomAtWar(state, o.id)) out.push(id);
+          else if (o.personality.aggression >= 0.85 && o.gold > 140 &&
               !kingdomAtWar(state, o.id)) out.push(id);
-        } else if (chance(state, pact ? 0.88 : 0.5)) out.push(id);
+        } else if (chance(state, feudalBond ? 0.92 : pact ? 0.88 : 0.5)) out.push(id);
       });
-      return out.slice(0, attacking ? 2 : 4);
+      return out.slice(0, attacking ? 3 : 5);
     }
     var w = { id: state.nextIds.war++, attackerId: attacker.id, defenderId: defender.id,
       startYear: state.date.year, startMonth: state.date.month,
@@ -5136,8 +5221,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         /* Anti-buntu bangkrut: kreditur memotong utang, wibawa yang membayar. */
         if (!k) return no('Kamu tidak sedang memerintah kerajaan.');
         if (k.debt <= 0 && k.gold >= 0) return no('Keuanganmu sehat; restrukturisasi tidak diperlukan.');
-        if (k.lastRestructureYear != null && state.date.year - k.lastRestructureYear < 3) {
-          return no('Kreditur baru mau berunding lagi setelah tiga tahun. Pendapatan tetap mengalir; pajak dan pinjaman kecil masih bisa dipakai.');
+        if (k.lastRestructureYear != null && state.date.year - k.lastRestructureYear < 5) {
+          return no('Kreditur baru mau berunding lagi setelah lima tahun. Pendapatan tetap mengalir; pajak dan pinjaman kecil masih bisa dipakai.');
         }
         /* Restrukturisasi adalah jalan keluar bangkrut, bukan diskon
          * utang segar: kas yang masih cukup untuk melunasi, atau
@@ -5152,12 +5237,21 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           return no('Utang itu baru diambil tahun ini dan kasmu masih positif; kreditur menolak memotong pinjaman segar. Tunggu setahun, lunasi sebagian, atau buktikan kesulitan nyata.');
         }
         var before = k.debt;
-        k.debt = Math.round(k.debt * 0.35); syncCreditors(k, true);
+        /* Potongan diskala umur utang: utang yang baru setahun dan
+         * kas masih positif hanya dipotong sebagian — meminjam,
+         * membangun permanen, lalu memotong 65% tidak lagi membayar
+         * dirinya. Kas negatif sungguhan tetap dipotong dalam
+         * (anti-buntu bangkrut tidak dikunci). */
+        var debtAge = k.lastBorrowAt != null
+          ? absMonth(state) - k.lastBorrowAt : 999;
+        var keepFactor = k.gold < 0 ? 0.35
+          : clamp(0.85 - 0.03 * debtAge, 0.35, 0.85);
+        k.debt = Math.round(k.debt * keepFactor); syncCreditors(k, true);
         k.gold = Math.max(k.gold, 60);
         k.inflation = clamp(k.inflation * 0.5, 0, 0.8);
         k.legitimacy = clamp(k.legitimacy - 14, 1, 100);
         k.prestige -= 30; k.lastRestructureYear = state.date.year;
-        k.creditPenaltyUntil = absMonth(state) + 60;
+        k.creditPenaltyUntil = absMonth(state) + 120;
         k.factions.forEach(function (f) { f.loyalty = clamp(f.loyalty - 6, 0, 100); });
         addHistory(state, 'ekonomi', k.name + ' merestrukturisasi utang dari ' + before + ' menjadi ' + k.debt + ' emas.', k.id, k.dynastyId);
         return ok('Utang dipotong dari ' + before + ' menjadi ' + k.debt + ' emas dan kas diisi kembali. Legitimasi turun, tetapi kerajaan bisa bernapas lagi.');
@@ -5484,7 +5578,24 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             ' berada di luar yurisdiksimu; pengawalmu tidak bisa menangkap orang di negeri asing. Perang, klaim, atau diplomasi adalah jalanmu ke sana.');
           c.imprisoned = true; c.imprisonedYear = state.date.year; c.imprisonedMonth = state.date.month;
           k.legitimacy = clamp(k.legitimacy - 4, 1, 100);
+          /* Memenjarakan pemimpin faksi bukan tombol gratis: faksinya
+           * marah besar dan segera mengangkat pemimpin baru yang
+           * lebih keras. Dulu loyalitas tak berubah dan tawanan tetap
+           * tercatat pemimpin bertahun-tahun. */
+          var jailedFaction = null;
+          (k.factions || []).forEach(function (f) {
+            if (f.leaderId === c.id) {
+              jailedFaction = f;
+              f.loyalty = clamp(f.loyalty - 18, 0, 100);
+            }
+          });
           addHistory(state, 'politik', fullName(state, c) + ' dipenjara atas perintah ' + pc.name + '.', k.id, c.dynastyId);
+          if (jailedFaction) {
+            ensureFactionLeaders(state, k);
+            return ok(c.name + ' dipenjara. Faksi ' + jailedFaction.name +
+              ' murka (kesetiaan turun tajam) dan mengangkat pemimpin baru; ' +
+              'tawanan bebas oleh tebusan atau waktu.');
+          }
           return ok(c.name + ' dipenjara. Ia dilewati dalam suksesi selama ditawan, dan bebas oleh tebusan atau waktu.');
         }
         if (type === 'release') {
@@ -6527,12 +6638,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     livestockPlague: 5, guildStrike: 4, borderDispute: 4, pilgrimage: 3,
     heirIllness: 5, nobleHostage: 4, riverDam: 5, shipwreck: 2,
     governorInheritance: 4, cleanWater: 4, foreignCaravan: 3,
-    ancientRuins: 4, mercenaryDesertion: 4, faithSchism: 5 };
+    ancientRuins: 4, mercenaryDesertion: 4, faithSchism: 5,
+    spyCaught: 3, heirRomance: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
     'heirIllness', 'nobleHostage', 'riverDam', 'governorInheritance',
-    'cleanWater', 'mercenaryDesertion', 'faithSchism'];
+    'cleanWater', 'mercenaryDesertion', 'faithSchism', 'spyCaught'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -6580,6 +6692,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'faithSchism') return ['schismCouncil', 'schismOrthodox', 'schismTolerate', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'spyCaught') return ['spyInterrogate', 'spyExchange', 'spyExecute', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'heirRomance') return [
+      { id: 'romanceBless', label: 'Restui dan nikahkan mereka', desc: 'Pesta pernikahan istana untuk pewaris dan pujaan hatinya: legitimasi dan kesetiaan faksi naik, pewaris bahagia dan berprestise.' },
+      { id: 'romancePolitical', label: 'Alihkan ke pernikahan politik', desc: 'Pewaris dinikahkan dengan bangsawan asing bermahar besar: kas dan reputasi naik, hati pewaris terluka.' },
+      { id: 'romanceForbid', label: 'Pisahkan mereka demi takhta', desc: 'Pujaan hati dijauhkan dari istana: Bangsawan dan Pendeta puas, pewaris menyimpan luka dan stres.' },
+      { id: 'ignore', label: 'Biarkan gosip berjalan', desc: 'Istana pura-pura tidak tahu; rakyat membicarakannya dengan senang.' }];
     if (kind === 'shipwreck') return [
       { id: 'wreckSalvage', label: 'Klaim salvase untuk istana', desc: 'Muatan kapal karam disita sebagai hak salvase takhta: emas besar masuk, Pedagang dan pemilik asing marah.' },
       { id: 'wreckReturn', label: 'Selamatkan awak & kembalikan muatan', desc: 'Nelayan dan pengawal menyelamatkan awak dan mengembalikan muatan: reputasi naik dan pemilik kapal membayar hadiah.' },
@@ -6913,6 +7032,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * hidup; pewarisnya diikat ke event (field opsional heirId/
      * heirName, save lama tanpa field itu tetap terbaca). */
     var sickHeir = null;
+    if (type === 'heirRomance') {
+      sickHeir = romanceCandidate(state, k);
+      if (!sickHeir) return null;
+    }
     if (type === 'heirIllness') {
       if (!k || !k.alive) return null;
       sickHeir = heirOf(state, k);
@@ -6932,7 +7055,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       monthsLeft: (EVENT_MONTHS[type] || 3) + severity - 1, severity: severity,
       text: def.name + ' di ' + p.name + (k ? ' (' + k.name + ')' : '') +
         ': ' + def.desc + ' Tingkat ' + severity + ' dari 3.' };
-    if (sickHeir) {
+    if (sickHeir && type === 'heirRomance') {
+      e.heirId = sickHeir.id;
+      e.heirName = sickHeir.name;
+      e.text += ' ' + sickHeir.name + ' terlihat berdansa dan bertukar ' +
+        'surat dengan pujaan hatinya; penasihat menuntut keputusan istana.';
+    } else if (sickHeir) {
       e.heirId = sickHeir.id;
       e.heirName = sickHeir.name;
       sickHeir.health = clamp(sickHeir.health - 7 * severity, 30, 100);
@@ -7010,6 +7138,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * Sandera Bangsawan lahir saat faksi Bangsawan tidak puas atau
      * negeri baru lelah berperang. */
     if (p.capital && ownerK && ownerK.alive && heirOf(state, ownerK)) add('heirIllness', 3);
+    /* Cinta pewaris hanya di ibu kota yang pewarisnya dewasa dan
+     * belum menikah; mata-mata tertangkap di ibu kota negeri yang
+     * punya jaringan mata-mata sendiri atau pasar besar yang ramai
+     * orang asing. */
+    if (p.capital && ownerK && ownerK.alive) {
+      if (romanceCandidate(state, ownerK)) add('heirRomance', 8);
+      if ((ownerK.spies || 0) >= 1) add('spyCaught', 6);
+      else if (p.buildings && (p.buildings.market || 0) >= 3) add('spyCaught', 1);
+    }
     /* Sungai dibendung hanya di provinsi sungai yang berbatasan
      * negeri hulu lain; kapal karam hanya di pesisir yang ramai. */
     if (p.terrain === 'river' && foreignBorder) add('riverDam', 4);
@@ -7098,6 +7235,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'ancientRuins' && commodity === 'stone') mod *= 1 + 0.08 * s;
       else if (e.type === 'mercenaryDesertion' && (commodity === 'goods' || commodity === 'grain')) mod *= 1 - 0.07 * s;
       else if (e.type === 'faithSchism' && commodity === 'goods') mod *= 1 - 0.05 * s;
+      else if (e.type === 'spyCaught' && commodity === 'goods') mod *= 1 - 0.03 * s;
+      else if (e.type === 'heirRomance' && commodity === 'cloth') mod *= 1 + 0.05 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
     });
     if (mod < 1 && k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) {
@@ -7343,6 +7482,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
               }
             }
           }
+        } else if (e.type === 'spyCaught') {
+          /* Diabaikan, kabar mata-mata asing membuat kota curiga dan
+           * wibawa istana dipertanyakan. */
+          p.unrest = clamp(p.unrest + 1.6 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.6 * s, 5, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.4 * s, 1, 100);
+        } else if (e.type === 'heirRomance') {
+          p.unrest = clamp(p.unrest - 0.8 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity + 0.7 * s, 5, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy + 0.3 * s, 1, 100);
         } else if (e.type === 'shipwreck') {
           p.prosperity = clamp(p.prosperity + 1.0 * s, 5, 100);
           p.unrest = clamp(p.unrest - 1.0 * s, 0, 100);
@@ -9377,6 +9526,59 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (p) p.unrest = clamp(p.unrest + 6, 0, 100);
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
       msg = 'Harta ruang bawah tanah reruntuhan disita untuk kas: ' + lootGold + ' emas masuk. Pendeta menyebutnya penjarahan makam leluhur.';
+    } else if (choiceId === 'romanceBless' || choiceId === 'romancePolitical' ||
+        choiceId === 'romanceForbid') {
+      var romanceHeir = ch(state, d.characterId) ||
+        (ev && ev.heirId ? ch(state, ev.heirId) : null) || heirOf(state, k);
+      if (!romanceHeir || !romanceHeir.alive) {
+        msg = 'Pewaris yang dibicarakan istana sudah tiada; gosip cinta itu berlalu sendiri.';
+      } else if (choiceId === 'romanceForbid') {
+        ensureCharacterDepth(romanceHeir);
+        romanceHeir.stress = clamp(romanceHeir.stress + 25, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan' || f.name === 'Pendeta') {
+            f.loyalty = clamp(f.loyalty + 4, 0, 100);
+          }
+        });
+        if (p) p.unrest = clamp(p.unrest + 3, 0, 100);
+        msg = romanceHeir.name + ' dipisahkan dari pujaan hatinya demi ' +
+          'takhta. Bangsawan dan Pendeta puas, tetapi pewaris ' +
+          'menyimpan luka dan stres yang nyata.';
+      } else if (romanceHeir.spouseId) {
+        msg = romanceHeir.name + ' ternyata sudah menikah; istana ' +
+          'membatalkan rencana pernikahan kedua.';
+      } else if (choiceId === 'romanceBless') {
+        payOrCredit(state, k, 55);
+        var beloved = spawnSpouse(state, romanceHeir);
+        beloved.locationKingdomId = k.id;
+        beloved.title = 'Pasangan pewaris';
+        marry(state, romanceHeir, beloved);
+        ensureCharacterDepth(romanceHeir);
+        romanceHeir.stress = clamp(romanceHeir.stress - 20, 0, 100);
+        romanceHeir.prestige += 10;
+        k.legitimacy = clamp(k.legitimacy + 5, 1, 100);
+        k.factions.forEach(function (f) { f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        if (p) { p.unrest = clamp(p.unrest - 6, 0, 100); p.prosperity = clamp(p.prosperity + 3, 5, 100); }
+        msg = 'Istana merestui cinta ' + romanceHeir.name + ' dan ' +
+          beloved.name + '; pesta pernikahan mereka membuat rakyat ' +
+          'ikut berbahagia dan legitimasi takhta naik.';
+      } else {
+        var dowry = Math.round(110 + need * 0.7);
+        k.gold = round1(k.gold + dowry);
+        var nobleSpouse = spawnSpouse(state, romanceHeir);
+        nobleSpouse.locationKingdomId = k.id;
+        nobleSpouse.title = 'Bangsawan asing';
+        marry(state, romanceHeir, nobleSpouse);
+        ensureCharacterDepth(romanceHeir);
+        romanceHeir.stress = clamp(romanceHeir.stress + 12, 0, 100);
+        k.reputation = clamp((k.reputation || 62) + 4, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = romanceHeir.name + ' dinikahkan dengan ' + nobleSpouse.name +
+          ', bangsawan asing bermahar ' + dowry + ' emas. Kas dan ' +
+          'reputasi naik; hati pewaris terluka diam-diam.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'ignore') {
       if (p) p.unrest = clamp(p.unrest + 4, 0, 100);
       msg = 'Istana memilih tidak campur tangan. Kehidupan berjalan, dengan segala akibatnya.';
@@ -9626,6 +9828,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
     if (type === 'demandTribute') {
       if (!target || !target.alive || target.id === k.id) return no('Sasaran upeti tidak valid.');
+      /* Vasal sudah membayar upeti feodal 10% pendapatannya tiap
+       * bulan; menuntut upeti kedua di atasnya adalah pemerasan
+       * ganda. Tuan sendiri juga bukan sasaran tuntutan. */
+      if (target.vassalOf === k.id) return no(target.name +
+        ' adalah vasalmu dan sudah membayar upeti feodal sepersepuluh ' +
+        'pendapatannya tiap bulan; tuntutan kedua akan merusak ikatan itu.');
+      if (k.vassalOf === target.id) return no(target.name +
+        ' adalah tuanmu; vasal tidak menuntut upeti dari tuannya. ' +
+        'Nyatakan kemerdekaan dulu bila ingin berdiri sendiri.');
       if (activeWarBetween(state, k.id, target.id)) return no('Kalian sedang berperang.');
       if (k.tributes[target.id]) return no(target.name + ' sudah membayar upeti kepadamu.');
       if (absMonth(state) - (k.envoyAt['tribute:' + target.id] || -99999) < 12) {
@@ -9753,6 +9964,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
     if (type === 'threaten') {
       if (!target || !target.alive || target.id === k.id) return no('Sasaran ancaman tidak valid.');
+      if (target.vassalOf === k.id) return no(target.name +
+        ' adalah vasalmu yang sudah membayar upeti feodal; mengancamnya ' +
+        'hanya akan mendorongnya memberontak.');
+      if (k.vassalOf === target.id) return no(target.name +
+        ' adalah tuanmu; ancaman dari vasal adalah pemberontakan terbuka.');
       /* Utusan ancaman bukan keran emas: satu ancaman per negeri per tahun. */
       if (absMonth(state) - (k.envoyAt['threaten:' + target.id] || -99999) < 12) {
         return no(target.name + ' sudah diancam tahun ini; kas mereka belum terisi ' +
@@ -10170,7 +10386,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (!k || !k.alive) return;
     (k.factions || []).forEach(function (f) {
       var leader = ch(state, f.leaderId);
-      if (leader && leader.alive) { f.leaderName = leader.name; return; }
+      /* Pemimpin yang dipenjara tidak memimpin dari sel: faksi
+       * mengangkat pengganti sampai ia bebas. */
+      if (leader && leader.alive && !leader.imprisoned) { f.leaderName = leader.name; return; }
       var pool = state.characters.filter(function (c) {
         return c.alive && c.locationKingdomId === k.id && c.id !== k.rulerId &&
           ageOf(state, c) >= 22 && ageOf(state, c) <= 65 && !c.imprisoned &&
@@ -12429,7 +12647,6 @@ CivitasI18N.register('en', 'engine', {
   "Kontra-mata-mata ": "The counter-spies of ",
   "Kontra-mata-mata bekerja": "The counter-spies at work",
   "Kota Pasar": "Market City",
-  "Kreditur baru mau berunding lagi setelah tiga tahun. Pendapatan tetap mengalir; pajak dan pinjaman kecil masih bisa dipakai.": "The creditors will not negotiate again for three years. Income still flows; taxes and small loans can still be used.",
   "Kreditur mengucurkan ": "The creditors advance ",
   "Krisis ekonomi di ": "Economic crisis in ",
   "krisis suksesi": "succession crisis",
@@ -13106,7 +13323,53 @@ CivitasI18N.register('en', 'engine', {
   "Toleransi dua mazhab": "Tolerate both sects",
   "Tunggakan gaji dibayar lunas di ": "Back wages are paid in full in ",
   "Utusan ancamanmu baru saja pulang dari istana lain; beri tiga bulan sebelum mengancam negeri berikutnya, atau seluruh benua akan bersatu melawanmu.": "Your threatening envoy has just returned from another court; wait three months before threatening the next realm, or the whole continent will unite against you.",
-  " kini berbesan denganmu, tetapi jaringan aliansi sudah penuh sehingga janji aliansi menunggu.": " is now kin by marriage, but the alliance network is full so the alliance promise must wait."
+  " kini berbesan denganmu, tetapi jaringan aliansi sudah penuh sehingga janji aliansi menunggu.": " is now kin by marriage, but the alliance network is full so the alliance promise must wait.",
+  " adalah tuanmu; ancaman dari vasal adalah pemberontakan terbuka.": " is your overlord; a threat from a vassal is open rebellion.",
+  " adalah tuanmu; vasal tidak menuntut upeti dari tuannya. Nyatakan kemerdekaan dulu bila ingin berdiri sendiri.": " is your overlord; a vassal does not demand tribute from its lord. Declare independence first if you wish to stand alone.",
+  " adalah vasalmu dan sudah membayar upeti feodal sepersepuluh pendapatannya tiap bulan; tuntutan kedua akan merusak ikatan itu.": " is your vassal and already pays a feudal tribute of a tenth of its income every month; a second demand would break that bond.",
+  " adalah vasalmu yang sudah membayar upeti feodal; mengancamnya hanya akan mendorongnya memberontak.": " is your vassal already paying feudal tribute; threatening it will only push it to rebel.",
+  " dan makar yang sedang disiapkan melawan takhta ikut gagal": " and the plot being prepared against the throne fails with it",
+  " diinterogasi seharga ": " is interrogated for ",
+  " dipisahkan dari pujaan hatinya demi takhta. Bangsawan dan Pendeta puas, tetapi pewaris menyimpan luka dan stres yang nyata.": " is separated from the beloved for the sake of the throne. Nobles and Priests are pleased, but the heir carries a real wound and stress.",
+  " dinikahkan dengan ": " is married to ",
+  " dipenjara. Faksi ": " is imprisoned. The ",
+  " ditukar lewat utusan resmi: tebusan ": " is exchanged through an official envoy: a ransom of ",
+  " emas masuk kas dan nama takhta harum, walau jaringan lawannya tetap utuh.": " gold enters the treasury and the throne's name is sweet, though the enemy network remains intact.",
+  " emas sampai jaringan kurirnya terbongkar": " gold until its courier network is exposed",
+  " emas. Kas dan reputasi naik; hati pewaris terluka diam-diam.": " gold. Treasury and reputation rise; the heir's heart is quietly wounded.",
+  " emas. Kota tenang dan wibawa takhta naik, tetapi istana asing menyebutnya kejam.": " gold. The city is calm and the throne's authority rises, but foreign courts call it cruel.",
+  " murka (kesetiaan turun tajam) dan mengangkat pemimpin baru; tawanan bebas oleh tebusan atau waktu.": " faction is furious (loyalty falls sharply) and raises a new leader; the prisoner goes free by ransom or time.",
+  " terlihat berdansa dan bertukar surat dengan pujaan hatinya; penasihat menuntut keputusan istana.": " has been seen dancing and exchanging letters with a beloved; the advisors demand a court decision.",
+  " ternyata sudah menikah; istana membatalkan rencana pernikahan kedua.": " turns out to be married already; the court cancels the second wedding plan.",
+  ", bangsawan asing bermahar ": ", a foreign noble with a dowry of ",
+  ". Istana asing yang mengirimnya menahan geram.": ". The foreign court that sent the spy holds back its anger.",
+  "; pesta pernikahan mereka membuat rakyat ikut berbahagia dan legitimasi takhta naik.": "; their wedding feast makes the people share the joy and the throne's legitimacy rises.",
+  "Alihkan ke pernikahan politik": "Redirect to a political marriage",
+  "Bangsawan asing": "Foreign noble",
+  "Biarkan gosip berjalan": "Let the gossip run",
+  "Cinta Pewaris Takhta": "The Heir's Love",
+  "Eksekusi terbuka sebagai peringatan: wibawa takhta naik dan kota tenang, tetapi istana asing menyebutnya kejam.": "A public execution as a warning: the throne's authority rises and the city calms, but foreign courts call it cruel.",
+  "Hukum mati di alun-alun": "Execute in the square",
+  "Interogasi dan bongkar jaringannya": "Interrogate and break the network",
+  "Istana merestui cinta ": "The court blesses the love of ",
+  "Istana pura-pura tidak tahu; rakyat membicarakannya dengan senang.": "The court pretends not to know; the people talk about it happily.",
+  "Kreditur baru mau berunding lagi setelah lima tahun. Pendapatan tetap mengalir; pajak dan pinjaman kecil masih bisa dipakai.": "The creditors will only negotiate again after five years. Income keeps flowing; taxes and small loans can still be used.",
+  "Mata-mata asing di ": "The foreign spy in ",
+  "Mata-mata asing dihukum mati di alun-alun ": "The foreign spy is executed in the square of ",
+  "Mata-Mata Asing Tertangkap": "Foreign Spy Captured",
+  "Mata-mata itu dipulangkan lewat utusan resmi dengan tebusan: kas dan reputasi naik, tetapi jaringannya tetap utuh.": "The spy is sent home through an official envoy for a ransom: treasury and reputation rise, but the network remains intact.",
+  "Mata-mata yang tertangkap di ": "The spy captured in ",
+  "Pasangan pewaris": "Heir's spouse",
+  "Pengawal istana menangkap mata-mata asing dengan peta benteng dan daftar gudang di sakunya.": "Court guards catch a foreign spy with fortress maps and warehouse lists in his pocket.",
+  "Pesta pernikahan istana untuk pewaris dan pujaan hatinya: legitimasi dan kesetiaan faksi naik, pewaris bahagia dan berprestise.": "A court wedding feast for the heir and the beloved: legitimacy and faction loyalty rise, the heir is happy and prestigious.",
+  "Pewaris dinikahkan dengan bangsawan asing bermahar besar: kas dan reputasi naik, hati pewaris terluka.": "The heir is married to a foreign noble with a large dowry: treasury and reputation rise, the heir's heart is wounded.",
+  "Pewaris takhta jatuh cinta pada tokoh istana yang bukan pilihan para penasihat; seluruh istana membicarakannya.": "The heir to the throne has fallen in love with a court figure the advisors did not choose; the whole court is talking about it.",
+  "Pewaris yang dibicarakan istana sudah tiada; gosip cinta itu berlalu sendiri.": "The heir the court was discussing is gone; the love gossip passes on its own.",
+  "Pisahkan mereka demi takhta": "Separate them for the throne",
+  "Pujaan hati dijauhkan dari istana: Bangsawan dan Pendeta puas, pewaris menyimpan luka dan stres.": "The beloved is sent away from court: Nobles and Priests are pleased, the heir carries wound and stress.",
+  "Restui dan nikahkan mereka": "Bless and marry them",
+  "Tuan mata-mata istana mengorek nama, sandi, dan jalur kurirnya: jaringan lawan lumpuh dan ilmu istana bertambah, tetapi negeri asal mata-mata itu tersinggung.": "The court spymaster digs out names, ciphers, and courier routes: the enemy network is crippled and court knowledge grows, but the spy's homeland is offended.",
+  "Tukar dengan tawanan dan tebusan": "Exchange for prisoners and ransom"
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -15740,7 +16003,6 @@ CivitasI18N.register('zh', 'engine', {
   "Kontra-mata-mata ": "反间谍行动，属于 ",
   "Kontra-mata-mata bekerja": "反间谍奏效",
   "Kota Pasar": "市场之城",
-  "Kreditur baru mau berunding lagi setelah tiga tahun. Pendapatan tetap mengalir; pajak dan pinjaman kecil masih bisa dipakai.": "债权人三年后才愿意再谈。收入继续流入；税收与小额贷款仍可使用。",
   "Kreditur mengucurkan ": "债权人发放了 ",
   "Krisis ekonomi di ": "经济危机，地点是 ",
   "krisis suksesi": "继承危机",
@@ -16417,7 +16679,53 @@ CivitasI18N.register('zh', 'engine', {
   "Toleransi dua mazhab": "容忍两派并存",
   "Tunggakan gaji dibayar lunas di ": "欠薪已在",
   "Utusan ancamanmu baru saja pulang dari istana lain; beri tiga bulan sebelum mengancam negeri berikutnya, atau seluruh benua akan bersatu melawanmu.": "你的威胁使者刚从另一宫廷返回；等三个月再威胁下一个国家，否则整个大陆将联合起来对付你。",
-  " kini berbesan denganmu, tetapi jaringan aliansi sudah penuh sehingga janji aliansi menunggu.": " 现与你结为姻亲，但联盟网络已满，联盟承诺只能等待。"
+  " kini berbesan denganmu, tetapi jaringan aliansi sudah penuh sehingga janji aliansi menunggu.": " 现与你结为姻亲，但联盟网络已满，联盟承诺只能等待。",
+  " adalah tuanmu; ancaman dari vasal adalah pemberontakan terbuka.": " 是你的宗主；附庸的威胁就是公开叛乱。",
+  " adalah tuanmu; vasal tidak menuntut upeti dari tuannya. Nyatakan kemerdekaan dulu bila ingin berdiri sendiri.": " 是你的宗主；附庸不能向宗主索取贡金。若想独立，先宣布独立。",
+  " adalah vasalmu dan sudah membayar upeti feodal sepersepuluh pendapatannya tiap bulan; tuntutan kedua akan merusak ikatan itu.": " 是你的附庸，每月已缴纳收入十分之一的封建贡金；第二次索取会破坏这层关系。",
+  " adalah vasalmu yang sudah membayar upeti feodal; mengancamnya hanya akan mendorongnya memberontak.": " 是已缴纳封建贡金的附庸；威胁它只会逼它叛乱。",
+  " dan makar yang sedang disiapkan melawan takhta ikut gagal": "，正在筹备的针对王座的阴谋也随之失败",
+  " diinterogasi seharga ": " 被审讯，花费 ",
+  " dipisahkan dari pujaan hatinya demi takhta. Bangsawan dan Pendeta puas, tetapi pewaris menyimpan luka dan stres yang nyata.": " 为王座与心上人分离。贵族与祭司满意，但继承人心中留下真实的伤痛与压力。",
+  " dinikahkan dengan ": " 与",
+  " dipenjara. Faksi ": " 被囚禁。",
+  " ditukar lewat utusan resmi: tebusan ": " 通过正式使节交换：赎金 ",
+  " emas masuk kas dan nama takhta harum, walau jaringan lawannya tetap utuh.": " 金币入国库，王座名声芬芳，尽管敌方网络完好无损。",
+  " emas sampai jaringan kurirnya terbongkar": " 金币，直至其信使网络被揭露",
+  " emas. Kas dan reputasi naik; hati pewaris terluka diam-diam.": " 金币。国库与声誉上升；继承人的心悄悄受伤。",
+  " emas. Kota tenang dan wibawa takhta naik, tetapi istana asing menyebutnya kejam.": " 金币。城市平静，王座威望上升，但外国宫廷称之为残忍。",
+  " murka (kesetiaan turun tajam) dan mengangkat pemimpin baru; tawanan bebas oleh tebusan atau waktu.": " 派系震怒（忠诚骤降）并推举新领袖；囚犯靠赎金或时间获释。",
+  " terlihat berdansa dan bertukar surat dengan pujaan hatinya; penasihat menuntut keputusan istana.": " 被看见与心上人跳舞、互通书信；顾问们要求宫廷作出决定。",
+  " ternyata sudah menikah; istana membatalkan rencana pernikahan kedua.": " 原来已经结婚；宫廷取消了第二次婚礼计划。",
+  ", bangsawan asing bermahar ": "，一位嫁妆丰厚的外国贵族，嫁妆 ",
+  ". Istana asing yang mengirimnya menahan geram.": "。派遣他的外国宫廷强压怒火。",
+  "; pesta pernikahan mereka membuat rakyat ikut berbahagia dan legitimasi takhta naik.": "；他们的婚宴让百姓同喜，王座合法性上升。",
+  "Alihkan ke pernikahan politik": "转向政治联姻",
+  "Bangsawan asing": "外国贵族",
+  "Biarkan gosip berjalan": "任由流言传播",
+  "Cinta Pewaris Takhta": "继承人的爱情",
+  "Eksekusi terbuka sebagai peringatan: wibawa takhta naik dan kota tenang, tetapi istana asing menyebutnya kejam.": "公开处决以示警告：王座威望上升、城市平静，但外国宫廷称之为残忍。",
+  "Hukum mati di alun-alun": "在广场处决",
+  "Interogasi dan bongkar jaringannya": "审讯并摧毁其网络",
+  "Istana merestui cinta ": "宫廷祝福",
+  "Istana pura-pura tidak tahu; rakyat membicarakannya dengan senang.": "宫廷装作不知；百姓乐于谈论。",
+  "Kreditur baru mau berunding lagi setelah lima tahun. Pendapatan tetap mengalir; pajak dan pinjaman kecil masih bisa dipakai.": "债权人五年后才愿再谈判。收入仍在流入；税收与小额贷款仍可使用。",
+  "Mata-mata asing di ": "在",
+  "Mata-mata asing dihukum mati di alun-alun ": "外国间谍在",
+  "Mata-Mata Asing Tertangkap": "外国间谍被捕",
+  "Mata-mata itu dipulangkan lewat utusan resmi dengan tebusan: kas dan reputasi naik, tetapi jaringannya tetap utuh.": "间谍通过正式使节换回赎金遣返：国库与声誉上升，但其网络完好无损。",
+  "Mata-mata yang tertangkap di ": "在",
+  "Pasangan pewaris": "继承人配偶",
+  "Pengawal istana menangkap mata-mata asing dengan peta benteng dan daftar gudang di sakunya.": "宫廷卫兵抓获一名外国间谍，口袋里有堡垒地图与仓库清单。",
+  "Pesta pernikahan istana untuk pewaris dan pujaan hatinya: legitimasi dan kesetiaan faksi naik, pewaris bahagia dan berprestise.": "为继承人与心上人举办宫廷婚宴：合法性与派系忠诚上升，继承人幸福而有威望。",
+  "Pewaris dinikahkan dengan bangsawan asing bermahar besar: kas dan reputasi naik, hati pewaris terluka.": "继承人与嫁妆丰厚的外国贵族结婚：国库与声誉上升，继承人的心受伤。",
+  "Pewaris takhta jatuh cinta pada tokoh istana yang bukan pilihan para penasihat; seluruh istana membicarakannya.": "王座继承人爱上了一位顾问们未选中的宫廷人物；整个宫廷都在议论。",
+  "Pewaris yang dibicarakan istana sudah tiada; gosip cinta itu berlalu sendiri.": "宫廷议论的继承人已不在；爱情流言自行消散。",
+  "Pisahkan mereka demi takhta": "为王座拆散他们",
+  "Pujaan hati dijauhkan dari istana: Bangsawan dan Pendeta puas, pewaris menyimpan luka dan stres.": "心上人被逐出宫廷：贵族与祭司满意，继承人留下伤痛与压力。",
+  "Restui dan nikahkan mereka": "祝福并为他们完婚",
+  "Tuan mata-mata istana mengorek nama, sandi, dan jalur kurirnya: jaringan lawan lumpuh dan ilmu istana bertambah, tetapi negeri asal mata-mata itu tersinggung.": "宫廷间谍头目挖出姓名、密码与信使路线：敌方网络瘫痪，宫廷学识增长，但间谍的故国被冒犯。",
+  "Tukar dengan tawanan dan tebusan": "交换囚犯与赎金"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -25242,6 +25550,7 @@ function throneSituation(d) {
     governorInheritance: 'pemberontakan', cleanWater: 'wabah',
     foreignCaravan: 'diplomasi', ancientRuins: 'pembangunan',
     mercenaryDesertion: 'perang', faithSchism: 'pemberontakan',
+    spyCaught: 'pengkhianatan', heirRomance: 'suksesi',
     heirIllness: 'suksesi', nobleHostage: 'diplomasi',
     diplomacy: 'diplomasi',
     alliance: 'diplomasi', tribute: 'diplomasi', embargo: 'diplomasi',
@@ -25344,7 +25653,14 @@ function throneChoiceVoice(c, situation) {
     mercHunt: ['patroli', 'panglima', 'berat'],
     schismCouncil: ['diplomasi', 'penasihat', 'baik'],
     schismOrthodox: ['tegas', 'penasihat', 'berat'],
-    schismTolerate: ['diplomasi', 'rakyat', 'baik']
+    schismTolerate: ['diplomasi', 'rakyat', 'baik'],
+    /* Event terbaru (mata-mata tertangkap/cinta pewaris). */
+    spyInterrogate: ['tegas', 'penasihat', 'berat'],
+    spyExchange: ['diplomasi', 'bendahara', 'baik'],
+    spyExecute: ['tegas', 'panglima', 'berat'],
+    romanceBless: ['bantu_rakyat', 'rakyat', 'baik'],
+    romancePolitical: ['diplomasi', 'bendahara', 'berat'],
+    romanceForbid: ['tegas', 'penasihat', 'berat']
   };
   if (exact[c.id]) return exact[c.id];
   var t = (String(c.id || '') + ' ' + String(c.label || '')).toLowerCase();
