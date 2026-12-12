@@ -505,7 +505,7 @@ tr.me td{background:rgba(201,162,75,.22)}
 @media(min-width:640px){.scrim{align-items:center; padding:20px}}
 .sheet{width:min(560px,100%); max-height:92svh; overflow:auto; border-radius:10px 10px 0 0;
   animation:rise .2s ease-out; overscroll-behavior:contain;
-  padding-bottom:env(safe-area-inset-bottom)}
+  padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 .clickable:focus-visible{outline:2px solid var(--gold); outline-offset:2px}
 @media(min-width:640px){.sheet{border-radius:7px}}
 .sheet .close-x{position:absolute; right:10px; top:10px; z-index:2; width:40px; height:40px;
@@ -8539,6 +8539,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextGranaryAudience !== 'number') th.nextGranaryAudience = now + 20;
     if (typeof th.nextAdmiralAudience !== 'number') th.nextAdmiralAudience = now + 26;
     if (typeof th.nextRegentAudience !== 'number') th.nextRegentAudience = now + 8;
+    if (typeof th.nextArchiveAudience !== 'number') th.nextArchiveAudience = now + 38;
+    if (typeof th.nextWorkshopAudience !== 'number') th.nextWorkshopAudience = now + 30;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -9514,6 +9516,96 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextRegentAudience = now + 42;
     return true;
   }
+  /* Audiensi Kepala Arsip & Kronik: juru arsip bernama membawa angka
+   * dinasti sungguhan (umur dinasti, catatan sejarah, provinsi puncak,
+   * monumen, prestise). Pilihan membiayai kronik resmi, membuka arsip
+   * untuk cendekiawan, atau menyunting aib dinasti — prestise dari
+   * perbuatan/catatan, bukan hanya batu monumen. */
+  function maybeArchiveDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextArchiveAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'archiveAudience'; })) return false;
+    var dynYears = state.date.year - (state.startYear || state.date.year);
+    if (dynYears < 10) { th.nextArchiveAudience = now + 12; return false; }
+    var archivist = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.id !== k.rulerId &&
+        c.locationKingdomId === k.id && ageOf(state, c) >= 25;
+    }).sort(function (a, b) {
+      return (b.stats.learning || 0) - (a.stats.learning || 0) || a.id - b.id; })[0];
+    var archName = archivist ? archivist.name : 'Kepala arsip istana';
+    var records = (state.history || []).filter(function (h) {
+      return h.dynastyId === state.player.dynastyId; }).length;
+    var text = 'Baginda, dinasti kita sudah berdiri ' + dynYears +
+      ' tahun dan arsip istana menyimpan ' + records +
+      ' catatan atas nama dinasti ini. Provinsi terluas kita pernah ' +
+      (state.counters.peakProvinces || kingdomProvinces(state, k.id).length) +
+      ', monumen kita tingkat ' + (k.monumentLevel || 0) +
+      ', dan prestise negeri kini ' + Math.round(k.prestige || 0) +
+      '. Biayai kronik resmi supaya nama dinasti terukir, buka arsip ' +
+      'untuk para cendekiawan, atau perintahkan saya menyunting ' +
+      'catatan yang memalukan sebelum dibaca orang.';
+    var choices = [
+      { id: 'archiveChronicle', label: 'Biayai kronik resmi dinasti', desc: 'Kas keluar menurut ukuran negeri untuk juru tulis dan perkamen: prestise dan wibawa takhta naik.' },
+      { id: 'archiveOpen', label: 'Buka arsip untuk cendekiawan', desc: 'Catatan lama dipelajari: ilmu bertambah dan Pendeta senang, tetapi aib lama ikut terbaca.' },
+      { id: 'archiveEdit', label: 'Sunting aib dinasti dari arsip', desc: 'Halaman memalukan dicabut: wibawa takhta naik sekarang, Pendeta keberatan atas sejarah yang diubah.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala arsip pulang ke rak perkamennya; arsip dibiarkan apa adanya.' }];
+    var d = addDecision(state, { kind: 'archiveAudience', key: 'archiveAudience',
+      kingdomId: k.id, characterId: archivist ? archivist.id : k.rulerId,
+      icon: '📜', choices: choices,
+      title: 'Audiensi Kepala Arsip ' + archName,
+      text: '"' + text + '" — ' + archName +
+        ', kepala arsip istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextArchiveAudience = now + 3; return false; }
+    th.nextArchiveAudience = now + 60;
+    return true;
+  }
+  /* Audiensi Kepala Bengkel Agung: pengrajin bernama membawa angka
+   * bengkel sungguhan (total tingkat, provinsi terkuat, kualitas
+   * pasukan, kas). Pilihan menempa senjata, membuat perkakas tani,
+   * atau melatih magang istana — bengkel terhubung ke perang,
+   * kemakmuran, dan ilmu, bukan pajangan bangunan. */
+  function maybeWorkshopDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextWorkshopAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'workshopAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var total = provs.reduce(function (a, q) {
+      return a + ((q.buildings && q.buildings.workshop) || 0); }, 0);
+    if (total < 2) { th.nextWorkshopAudience = now + 12; return false; }
+    var best = provs.slice().sort(function (a, b) {
+      return ((b.buildings && b.buildings.workshop) || 0) -
+        ((a.buildings && a.buildings.workshop) || 0) || a.id - b.id; })[0];
+    var master = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.id !== k.rulerId &&
+        c.locationKingdomId === k.id && ageOf(state, c) >= 25;
+    }).sort(function (a, b) {
+      return (b.stats.stewardship || 0) - (a.stats.stewardship || 0) || a.id - b.id; })[0];
+    var wsName = master ? master.name : 'Kepala bengkel istana';
+    var text = 'Baginda, bengkel di seluruh negeri kini berjumlah ' + total +
+      ' tingkat, yang terkuat di ' + best.name + ' tingkat ' +
+      ((best.buildings && best.buildings.workshop) || 0) +
+      '. Kualitas pasukan kita ' + Math.round(k.quality || 0) +
+      ' dan kas istana ' + Math.round(k.gold || 0) +
+      ' emas. Perintahkan kami menempa senjata untuk pasukan, ' +
+      'membuat perkakas untuk petani dan pengrajin, atau melatih ' +
+      'magang istana supaya ilmu bengkel tidak mati bersama kami.';
+    var choices = [
+      { id: 'workshopArms', label: 'Tempa senjata untuk pasukan', desc: 'Kas keluar menurut ukuran negeri: kualitas pasukan dan kesetiaan Bangsawan naik.' },
+      { id: 'workshopTools', label: 'Buat perkakas tani dan pengrajin', desc: 'Kas keluar menurut ukuran negeri: provinsi bengkel terkuat makmur dan Pedagang senang.' },
+      { id: 'workshopApprentice', label: 'Latih magang bengkel istana', desc: 'Anak pengrajin dilatih di istana: ilmu bertambah dan wibawa takhta naik.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala bengkel pulang ke tungkunya; bengkel berjalan apa adanya.' }];
+    var d = addDecision(state, { kind: 'workshopAudience', key: 'workshopAudience',
+      kingdomId: k.id, characterId: master ? master.id : k.rulerId,
+      icon: '🔨', provinceId: best.id, choices: choices,
+      title: 'Audiensi Kepala Bengkel ' + wsName,
+      text: '"' + text + '" — ' + wsName +
+        ', kepala bengkel agung, menghadap langsung di singgasana.' });
+    if (!d) { th.nextWorkshopAudience = now + 3; return false; }
+    th.nextWorkshopAudience = now + 54;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -9538,6 +9630,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeRegentDecision(state, k, th)) return;
     if (maybeAdmiralDecision(state, k, th)) return;
     if (maybeAcademyDecision(state, k, th)) return;
+    if (maybeArchiveDecision(state, k, th)) return;
+    if (maybeWorkshopDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
@@ -11024,8 +11118,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     /* Anggaran syarat: tanah yang sudah jatuh adalah bayaran terbesar,
      * jadi reparasi/upeti menyusut — damai tidak boleh melumpuhkan negeri
      * yang baru kehilangan dua provinsi sampai tidak bisa pulih. */
-    var reparations = Math.round(clamp(25 + (mag - 25) * 1.6 + loserProvs.length * 4 -
-      confirmed.length * 38, 20, 180));
+    /* Reparasi mengikuti skala ekonomi pecundang: plafon absolut lama
+     * (20-180) membuat perang reparasi membayar <setengah bulan
+     * pendapatan negeri biasa. incomeAvg EMA pendapatan bulanan;
+     * save lama tanpa itu ditaksir dari provinsi. */
+    var loserIncome = (typeof loser.incomeAvg === 'number' && loser.incomeAvg > 0)
+      ? loser.incomeAvg : Math.max(30, loserProvs.length * 30);
+    var reparations = Math.round(clamp(
+      loserIncome * (0.55 + (mag - 25) / 55) -
+        confirmed.length * loserIncome * 0.3,
+      40, loserIncome * 3));
     /* Kemenangan telak atas negeri sangat kecil juga menundukkan, walau
      * tujuan awalnya provinsi/reparasi: vasal mempertahankan tanahnya
      * (tidak ada provinsi diserahkan di atas status vasal). Kerajaan
@@ -11060,7 +11162,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       provinceId = cede ? cede.id : null;
     }
     var tribute = (!vassal && mag >= 48 && confirmed.length < 2)
-      ? Math.round(clamp(2 + loserProvs.length * 0.6 + (mag - 48) / 20, 3, 8)) : 0;
+      ? Math.round(clamp(loserIncome * (0.03 + (mag - 48) / 600),
+          3, Math.max(3, loserIncome * 0.10))) : 0;
     var parts = ['reparasi ' + reparations + ' emas dari ' + loser.name];
     if (provinceId) parts.push(prov(state, provinceId).name + ' diserahkan ke ' + winner.name);
     if (confirmed.length) parts.push(confirmed.map(function (id) {
@@ -11279,10 +11382,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var v = {
       expand: provs.length / 11 * 100,
       enrich: clamp(k.gold / 1600 * 100 - k.debt / 30, 0, 110),
-      beloved: k.legitimacy * 0.75 + (100 - avgUnrest) * 0.35,
+      beloved: k.legitimacy * 0.85 + (100 - avgUnrest) * 0.45 - 12,
       scholar: (k.tech ? k.tech.unlocked.length : 0) * 22 + Math.min(24, academies * 3),
-      conqueror: (ruler.prestige || 0) / 6 + provs.length * 4,
-      shadow: (k.spies || 0) * 30 + (k.reputation < 45 ? 10 : 0)
+      conqueror: (ruler.prestige || 0) / 4 + provs.length * 5,
+      shadow: (k.spies || 0) * 34 + (k.reputation < 50 ? 12 : 0)
     }[ruler.ambition];
     return Math.round(clamp(v || 0, 0, 100));
   }
@@ -11360,8 +11463,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             (done ? done.name : ruler.ambition) + '. Prestise dan wibawa naik, ambisi baru lahir.',
             k.id, k.dynastyId);
         }
+        if (!Array.isArray(ruler.ambitionsDone)) ruler.ambitionsDone = [];
+        if (ruler.ambitionsDone.indexOf(ruler.ambition) < 0)
+          ruler.ambitionsDone.push(ruler.ambition);
+        var freshAmb = AMBITIONS.filter(function (x) {
+          return ruler.ambitionsDone.indexOf(x.id) < 0; });
         var idx = AMBITIONS.map(function (x) { return x.id; }).indexOf(ruler.ambition);
-        ruler.ambition = AMBITIONS[(idx + 1 + ruler.id % 3) % AMBITIONS.length].id;
+        ruler.ambition = (freshAmb.length
+          ? freshAmb[(idx + ruler.id) % freshAmb.length]
+          : AMBITIONS[(idx + 1 + ruler.id % 3) % AMBITIONS.length]).id;
         ruler.ambitionProgress = ambitionProgressOf(state, k, ruler);
         if (ruler.ambitionProgress >= 100) ruler.ambitionProgress = 92;
       }
@@ -11683,7 +11793,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         var monCost = monumentCostOf(k);
         if (k.gold > 3500 + monCost && (k.debt || 0) <= 0 &&
             !kingdomAtWar(state, k.id)) buildMonumentFor(state, k, null);
-        if (k.spies < 2 && k.gold > 420 && chance(state, 0.02)) { k.spies++; k.gold = round1(k.gold - 80); }
+        var spyCap = 2, spyRuler = ch(state, k.rulerId);
+        if (spyRuler && spyRuler.ambition === 'shadow') spyCap = 3;
+        if (k.spies < spyCap && k.gold > 420 && chance(state, 0.02)) { k.spies++; k.gold = round1(k.gold - 80); }
         var atWar = kingdomAtWar(state, k.id);
         if (atWar && k.gold > 900 && k.mercenaries.monthsLeft <= 0 && chance(state, 0.16)) {
           k.mercenaries = { count: ri(state, 300, 700), monthsLeft: 12 };
@@ -11876,7 +11988,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (age >= 6) {
         state.pendingDecisions = state.pendingDecisions.filter(function (x) { return x.id !== d.id; });
         var p = prov(state, d.provinceId);
-        var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'regentAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+        var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'regentAudience', 'archiveAudience', 'workshopAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
         if (p && !gentle) p.unrest = clamp(p.unrest + 3, 0, 100);
         addHistory(state, 'keputusan', d.kind === 'diplomacy'
           ? 'Utusan soal "' + d.title + '" pulang tanpa jawaban; tidak ada yang berubah.'
@@ -11894,6 +12006,32 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     checkAchievements(state);
   }
   function tickDepthYearly(state) {
+    /* Tokoh yang tercatat tinggal di kerajaan mati dipindah ke negeri
+     * hidup: pasangan/orang tua yang berlokasi sah, takhta dinastinya,
+     * tuan rumah pengasingan pemain, atau negeri hidup terkuat.
+     * Deterministik tanpa RNG; menutup save lama dalam setahun. */
+    var aliveIds = {}, throneOf = {}, strongest = null, strongestN = -1;
+    state.kingdoms.forEach(function (k) {
+      if (!k.alive) return;
+      aliveIds[k.id] = 1;
+      if (k.dynastyId && !throneOf[k.dynastyId]) throneOf[k.dynastyId] = k.id;
+      var n = kingdomProvinces(state, k.id).length;
+      if (n > strongestN) { strongestN = n; strongest = k.id; }
+    });
+    if (strongest != null) state.characters.forEach(function (c) {
+      if (!c.alive || (c.locationKingdomId != null && aliveIds[c.locationKingdomId]))
+        return;
+      var dest = null;
+      [ch(state, c.spouseId), ch(state, c.fatherId), ch(state, c.motherId)]
+        .forEach(function (rel) {
+          if (!dest && rel && rel.alive && aliveIds[rel.locationKingdomId])
+            dest = rel.locationKingdomId;
+        });
+      if (!dest && c.dynastyId && throneOf[c.dynastyId]) dest = throneOf[c.dynastyId];
+      if (!dest && c.dynastyId === state.player.dynastyId &&
+          aliveIds[state.player.hostKingdomId]) dest = state.player.hostKingdomId;
+      c.locationKingdomId = dest != null ? dest : strongest;
+    });
     state.kingdoms.filter(function (k) { return k.alive; }).forEach(function (k) {
       ensureKingdomV2(state, k);
       var r = economyReport(state, k.id);
@@ -11942,6 +12080,35 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
     state.kingdoms.filter(function (k) { return k.alive; }).forEach(function (k) {
       ensureFactionLeaders(state, k);
+      /* Kekuasaan faksi bergerak menuju keadaan negeri (dulu undian
+       * kelahiran beku 80 tahun): Bangsawan dari pemerintahan/hak
+       * istimewa/provinsi, Pendeta dari akademi/iman, Pedagang dari
+       * pasar/pelabuhan/kebijakan dagang. Deterministik tanpa RNG. */
+      (function () {
+        var provs = kingdomProvinces(state, k.id);
+        if (!provs.length) return;
+        var sumB = function (id) { return provs.reduce(function (a, q) {
+          return a + ((q.buildings && q.buildings[id]) || 0); }, 0); };
+        var pers = k.personality || {}, laws = k.laws || {}, pol = k.policies || {};
+        var targets = {
+          'Bangsawan': 30 + Math.min(18, provs.length * 1.4) +
+            ((k.government === 'feudal' || k.government === 'elective') ? 12
+              : k.government === 'absolutist' ? -8 : 0) +
+            (laws.taxPrivilege === 'tinggi' ? 8 : laws.taxPrivilege === 'rendah' ? -6 : 0) +
+            (laws.council === 'kuat' ? 6 : laws.council === 'lemah' ? -4 : 0),
+          'Pendeta': 22 + Math.min(26, sumB('academy') * 1.7) +
+            (k.faithUnity || 50) / 9 + (pers.piety || 0.5) * 10,
+          'Pedagang': 22 + Math.min(26, (sumB('market') + sumB('port')) * 1.4) +
+            (pol.trade === 'terbuka' ? 8 : pol.trade === 'proteksi' ? -6 : 0) +
+            (pers.economy || 0.5) * 8
+        };
+        (k.factions || []).forEach(function (f) {
+          if (targets[f.name] == null) return;
+          var t = clamp(targets[f.name], 10, 85);
+          f.power = round1(clamp((f.power || 35) +
+            clamp((t - (f.power || 35)) * 0.09, -2.5, 2.5), 10, 85));
+        });
+      })();
       k.epithet = rulerEpithet(state, k);
       var ruler = ch(state, k.rulerId);
       if (ruler) {
@@ -13171,6 +13338,70 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         msg = 'Konvoi pedagang dikawal kapal perang ' + adName +
           ' seharga ' + convoyCost +
           ' emas; Pedagang setia dan wibawa takhta di laut naik.';
+      }
+    } else if (choiceId === 'workshopArms' || choiceId === 'workshopTools' ||
+        choiceId === 'workshopApprentice') {
+      var wsCh = ch(state, d.characterId);
+      var wsName2 = wsCh ? wsCh.name : 'Kepala bengkel istana';
+      var wsCost = clamp(Math.round(70 + kingdomProvinces(state, k.id).length * 14), 70, 460);
+      if (choiceId === 'workshopArms') {
+        payOrCredit(state, k, wsCost);
+        k.quality = clamp((k.quality || 50) + 3, 35, 95);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 3, 0, 100);
+        });
+        msg = 'Bengkel ' + wsName2 + ' menempa senjata seharga ' + wsCost +
+          ' emas; kualitas pasukan naik dan para bangsawan puas.';
+      } else if (choiceId === 'workshopTools') {
+        payOrCredit(state, k, wsCost);
+        var wsProv = prov(state, d.provinceId);
+        if (wsProv && wsProv.ownerId === k.id) {
+          wsProv.prosperity = clamp(wsProv.prosperity + 5, 5, 100);
+          wsProv.unrest = clamp(wsProv.unrest - 4, 0, 100);
+        }
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 5, 0, 100);
+        });
+        msg = 'Perkakas baru dari bengkel ' + wsName2 + ' dibagikan seharga ' +
+          wsCost + ' emas; ' + (wsProv ? wsProv.name : 'ibu kota') +
+          ' makin makmur dan Pedagang senang.';
+      } else {
+        if (!k.tech) k.tech = { points: 0, unlocked: [] };
+        k.tech.points = round1((k.tech.points || 0) + 10);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Magang bengkel istana dilatih di bawah ' + wsName2 +
+          '; ilmu istana bertambah dan wibawa takhta naik.';
+      }
+    } else if (choiceId === 'archiveChronicle' || choiceId === 'archiveOpen' ||
+        choiceId === 'archiveEdit') {
+      var arCh = ch(state, d.characterId);
+      var arName = arCh ? arCh.name : 'Kepala arsip istana';
+      if (choiceId === 'archiveChronicle') {
+        var chronCost = clamp(Math.round(60 + kingdomProvinces(state, k.id).length * 12), 60, 420);
+        payOrCredit(state, k, chronCost);
+        k.prestige = (k.prestige || 0) + 8;
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        msg = 'Kronik resmi dinasti dibiayai ' + chronCost +
+          ' emas di bawah ' + arName + '; nama dinasti terukir rapi dan wibawa takhta naik.';
+      } else if (choiceId === 'archiveOpen') {
+        if (!k.tech) k.tech = { points: 0, unlocked: [] };
+        k.tech.points = round1((k.tech.points || 0) + 12);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 5, 0, 100);
+        });
+        var aib = (state.counters.collapses || 0) > 0;
+        if (aib) k.legitimacy = clamp(k.legitimacy - 2, 1, 100);
+        msg = 'Arsip dibuka untuk cendekiawan atas usul ' + arName +
+          '; ilmu istana bertambah dan Pendeta senang' +
+          (aib ? ', walau catatan keruntuhan lama ikut terbaca dan wibawa takhta sedikit goyah.' : '.');
+      } else {
+        k.legitimacy = clamp(k.legitimacy + 5, 1, 100);
+        k.prestige = (k.prestige || 0) + 4;
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 4, 0, 100);
+        });
+        msg = arName + ' mencabut halaman memalukan dari arsip dinasti; ' +
+          'wibawa takhta naik sekarang, tetapi Pendeta menggerutu soal sejarah yang diubah.';
       }
     } else if (choiceId === 'regentAffirm' || choiceId === 'regentLimit' ||
         choiceId === 'regentHasten') {
@@ -16084,6 +16315,53 @@ observe();
    Fragmen dinamis mengekalkan spasi tepi sumber. Teks baharu WAJIB
    empat bahasa ID/ms-MY/EN/中文. */
 CivitasI18N.register('ms', 'engine', {
+  " dan kas istana ": " dan perbendaharaan istana ",
+  " dibagikan seharga ": " dibahagikan berharga ",
+  " emas. Perintahkan kami menempa senjata untuk pasukan, membuat perkakas untuk petani dan pengrajin, atau melatih magang istana supaya ilmu bengkel tidak mati bersama kami.": " emas. Arahkan kami menempa senjata untuk pasukan, membuat perkakas untuk petani dan tukang, atau melatih perantis istana supaya ilmu bengkel tidak mati bersama kami.",
+  " emas; ": " emas; ",
+  " emas; kualitas pasukan naik dan para bangsawan puas.": " emas; kualiti pasukan naik dan para bangsawan puas.",
+  " makin makmur dan Pedagang senang.": " makin makmur dan Pedagang senang.",
+  " menempa senjata seharga ": " menempa senjata berharga ",
+  " tingkat, yang terkuat di ": " tahap, yang terkuat di ",
+  ", kepala bengkel agung, menghadap langsung di singgasana.": ", ketua bengkel agung, menghadap terus di singgahsana.",
+  ". Kualitas pasukan kita ": ". Kualiti pasukan kita ",
+  "; ilmu istana bertambah dan wibawa takhta naik.": "; ilmu istana bertambah dan kewibawaan takhta naik.",
+  "Anak pengrajin dilatih di istana: ilmu bertambah dan wibawa takhta naik.": "Anak tukang dilatih di istana: ilmu bertambah dan kewibawaan takhta naik.",
+  "Audiensi Kepala Bengkel ": "Audiensi Ketua Bengkel ",
+  "Baginda, bengkel di seluruh negeri kini berjumlah ": "Tuanku, bengkel di seluruh negeri kini berjumlah ",
+  "Bengkel ": "Bengkel ",
+  "Buat perkakas tani dan pengrajin": "Buat perkakas tani dan tukang",
+  "Kas keluar menurut ukuran negeri: kualitas pasukan dan kesetiaan Bangsawan naik.": "Kos dikeluarkan mengikut saiz negeri: kualiti pasukan dan kesetiaan Bangsawan naik.",
+  "Kas keluar menurut ukuran negeri: provinsi bengkel terkuat makmur dan Pedagang senang.": "Kos dikeluarkan mengikut saiz negeri: wilayah bengkel terkuat makmur dan Pedagang senang.",
+  "Kepala bengkel istana": "Ketua bengkel istana",
+  "Kepala bengkel pulang ke tungkunya; bengkel berjalan apa adanya.": "Ketua bengkel pulang ke relau apinya; bengkel berjalan seadanya.",
+  "Latih magang bengkel istana": "Latih perantis bengkel istana",
+  "Magang bengkel istana dilatih di bawah ": "Perantis bengkel istana dilatih di bawah ",
+  "Perkakas baru dari bengkel ": "Perkakas baharu dari bengkel ",
+  "Tempa senjata untuk pasukan": "Tempa senjata untuk pasukan",
+  " catatan atas nama dinasti ini. Provinsi terluas kita pernah ": " catatan atas nama dinasti ini. Wilayah terluas kita pernah ",
+  " emas di bawah ": " emas di bawah ",
+  " mencabut halaman memalukan dari arsip dinasti; wibawa takhta naik sekarang, tetapi Pendeta menggerutu soal sejarah yang diubah.": " mencabut halaman memalukan daripada arkib dinasti; kewibawaan takhta naik sekarang, tetapi Pendeta menggerutu soal sejarah yang diubah.",
+  " tahun dan arsip istana menyimpan ": " tahun dan arkib istana menyimpan ",
+  ", dan prestise negeri kini ": ", dan prestij negeri kini ",
+  ", kepala arsip istana, menghadap langsung di singgasana.": ", ketua arkib istana, menghadap terus di singgahsana.",
+  ", monumen kita tingkat ": ", monumen kita tahap ",
+  ", walau catatan keruntuhan lama ikut terbaca dan wibawa takhta sedikit goyah.": ", walaupun catatan keruntuhan lama ikut dibaca dan kewibawaan takhta sedikit goyah.",
+  ". Biayai kronik resmi supaya nama dinasti terukir, buka arsip untuk para cendekiawan, atau perintahkan saya menyunting catatan yang memalukan sebelum dibaca orang.": ". Biayai kronik rasmi supaya nama dinasti terukir, buka arkib untuk para cendekiawan, atau arahkan saya menyunting catatan yang memalukan sebelum dibaca orang.",
+  "; ilmu istana bertambah dan Pendeta senang": "; ilmu istana bertambah dan Pendeta senang",
+  "; nama dinasti terukir rapi dan wibawa takhta naik.": "; nama dinasti terukir rapi dan kewibawaan takhta naik.",
+  "Arsip dibuka untuk cendekiawan atas usul ": "Arkib dibuka untuk cendekiawan atas usul ",
+  "Audiensi Kepala Arsip ": "Audiensi Ketua Arkib ",
+  "Baginda, dinasti kita sudah berdiri ": "Tuanku, dinasti kita sudah berdiri ",
+  "Biayai kronik resmi dinasti": "Biayai kronik rasmi dinasti",
+  "Buka arsip untuk cendekiawan": "Buka arkib untuk cendekiawan",
+  "Catatan lama dipelajari: ilmu bertambah dan Pendeta senang, tetapi aib lama ikut terbaca.": "Catatan lama dipelajari: ilmu bertambah dan Pendeta senang, tetapi aib lama ikut dibaca.",
+  "Halaman memalukan dicabut: wibawa takhta naik sekarang, Pendeta keberatan atas sejarah yang diubah.": "Halaman memalukan dicabut: kewibawaan takhta naik sekarang, Pendeta keberatan atas sejarah yang diubah.",
+  "Kas keluar menurut ukuran negeri untuk juru tulis dan perkamen: prestise dan wibawa takhta naik.": "Kos dikeluarkan mengikut saiz negeri untuk jurutulis dan perkamen: prestij dan kewibawaan takhta naik.",
+  "Kepala arsip istana": "Ketua arkib istana",
+  "Kepala arsip pulang ke rak perkamennya; arsip dibiarkan apa adanya.": "Ketua arkib pulang ke rak perkamennya; arkib dibiarkan seadanya.",
+  "Kronik resmi dinasti dibiayai ": "Kronik rasmi dinasti dibiayai ",
+  "Sunting aib dinasti dari arsip": "Sunting aib dinasti daripada arkib",
   " (Dinasti ": " (Dinasti ",
   " (kekuatan ": " (kekuatan ",
   " (menggantikan wali sebelumnya).": " (menggantikan wali sebelumnya).",
@@ -16126,7 +16404,6 @@ CivitasI18N.register('ms', 'engine', {
   " bukan anggota dinastimu.": " bukan ahli dinasti anda.",
   " bukan anggota dinastimu; pernikahannya bukan urusan istanamu dan maharnya bukan milikmu.": " bukan ahli dinasti anda; perkahwinannya bukan urusan istana anda dan maharnya bukan milik anda.",
   " bulan (keamanan pangan rata-rata ": " bulan (keselamatan makanan purata ",
-  " bulan, skor ": " bulan, skor ",
   " butuh ": " memerlukan ",
   " cukup umur; regensi ": " cukup umur; perwalian takhta ",
   " dan ganti rugi air dibayar seharga ": " dan ganti rugi air dibayar dengan kos ",
@@ -18224,6 +18501,30 @@ CivitasI18N.register('ms', 'engine', {
    Fragmen dinamis mengekalkan spasi tepi sumber. Teks baharu WAJIB
    empat bahasa ID/ms-MY/EN/中文. */
 CivitasI18N.register('ms', 'ui', {
+  "benteng terlemah ": "kubu terlemah ",
+  "Lanjutkan — Simpanan Otomatis, ": "Teruskan — Simpanan Automatik, ",
+  "Lanjutkan — Slot Manual, ": "Teruskan — Slot Manual, ",
+  "Meja Perbatasan": "Meja Sempadan",
+  "Perbatasan: ": "Sempadan: ",
+  "Slot Manual Terakhir — ": "Slot Manual Terakhir — ",
+  "Tetangga darat, provinsi perbatasanmu, dan benteng terlemah di tiap sisi — yang paling rawan di atas.": "Jiran darat, wilayah sempadanmu, dan kubu terlemah di setiap sisi — yang paling terdedah di atas.",
+  "Tidak ada tetangga darat. Laut dan tanah merdeka mengelilingi negeri ini.": "Tiada jiran darat. Laut dan tanah merdeka mengelilingi negeri ini.",
+  " bulan dan skor ": " bulan dan skor ",
+  " bulan lagi (perang 18 bulan), atau dengan membayar damai lewat Rapat di Singgasana.": " bulan lagi (perang 18 bulan), atau dengan membayar damai melalui Mesyuarat di Singgahsana.",
+  " bulan, skor ": " bulan, skor ",
+  " perang lain berjalan di benua ini.": " perang lain sedang berlangsung di benua ini.",
+  " — perlu skor 25 ke arah mana pun atau perang 18 bulan.": " — perlu skor 25 ke mana-mana arah atau perang 18 bulan.",
+  ". Damai bisa disegel bila skor mencapai 25 ke arah mana pun, sesudah ": ". Damai boleh dimeterai apabila skor mencapai 25 ke mana-mana arah, selepas ",
+  "Arsip Masa Pemerintahan": "Arkib Tempoh Pemerintahan",
+  "Belum ada penguasa dinasti yang tercatat bertakhta.": "Belum ada penguasa dinasti yang tercatat bertakhta.",
+  "Catatan masa pemerintahan sebelum ini tidak tersimpan di save lama.": "Catatan tempoh pemerintahan sebelum ini tidak tersimpan dalam simpanan lama.",
+  "Damai belum bisa disegel: perang ": "Damai belum boleh dimeterai: perang ",
+  "memerintah ": "memerintah ",
+  "Musuh belum mau damai status quo: perang baru ": "Musuh belum mahu damai status quo: perang baru ",
+  "Penguasa dinastimu yang pernah bertakhta, dari catatan suksesi Buku Sejarah.": "Penguasa dinastimu yang pernah bertakhta, daripada catatan pewarisan takhta Buku Sejarah.",
+  "sedang memerintah": "sedang memerintah",
+  "sedang memerintah — tahun ke-": "sedang memerintah — tahun ke-",
+  "tahun naik takhta tidak tercatat": "tahun naik takhta tidak tercatat",
   "\nAkun: ": "\nAkaun: ",
   "\nDinasti: ": "\nDinasti: ",
   "\nMohon info pembayaran manualnya. Terima kasih!": "\nMohon maklumat pembayaran manualnya. Terima kasih!",
@@ -19239,7 +19540,6 @@ CivitasI18N.register('ms', 'ui', {
   "Lanjut": "Teruskan",
   "Lanjut Bermain": "Teruskan Bermain",
   "Lanjutkan sesuai rencana": "Teruskan mengikut rancangan",
-  "Lanjutkan — ": "Teruskan — ",
   "Laporan intel di Ikhtisar dan Diplomasi memperingatkan sebagian rencana gelap. Danai mata-mata untuk membuka peluang mencegahnya. Reputasi dan casus belli (alasan sah berperang) terlihat di Diplomasi, bersama embargo, upeti, hadiah, ancaman, dan koalisi.": "Laporan perisikan di Ringkasan dan Diplomasi memberi amaran tentang sebahagian rancangan gelap. Danai pengintip untuk membuka peluang mencegahnya. Reputasi dan casus belli (sebab sah berperang) kelihatan di Diplomasi, bersama sekatan perdagangan, ufti, hadiah, ancaman dan gabungan.",
   "Laporan Mata-mata": "Laporan Pengintip",
   "Latar peta dunia": "Latar peta dunia",
@@ -20308,6 +20608,53 @@ CivitasI18N.register('ms', 'map', {
    CivitasI18N.registerPatterns() di dasar berkas ini (lihat src/i18n.js).
    Selesai bila test/i18n-coverage.js hijau. */
 CivitasI18N.register('en', 'engine', {
+  " dan kas istana ": " and the palace treasury holds ",
+  " dibagikan seharga ": " are handed out for ",
+  " emas. Perintahkan kami menempa senjata untuk pasukan, membuat perkakas untuk petani dan pengrajin, atau melatih magang istana supaya ilmu bengkel tidak mati bersama kami.": " gold. Order us to forge weapons for the army, make tools for farmers and craftsmen, or train palace apprentices so the workshop's craft does not die with us.",
+  " emas; ": " gold; ",
+  " emas; kualitas pasukan naik dan para bangsawan puas.": " gold; army quality rises and the nobles are pleased.",
+  " makin makmur dan Pedagang senang.": " grows more prosperous and the Merchants are pleased.",
+  " menempa senjata seharga ": " forges weapons for ",
+  " tingkat, yang terkuat di ": " levels in all, the strongest in ",
+  ", kepala bengkel agung, menghadap langsung di singgasana.": ", master of the great workshop, stands before the throne in person.",
+  ". Kualitas pasukan kita ": ". Our army quality is ",
+  "; ilmu istana bertambah dan wibawa takhta naik.": "; the court's learning grows and the throne's authority rises.",
+  "Anak pengrajin dilatih di istana: ilmu bertambah dan wibawa takhta naik.": "Craftsmen's children are trained at court: learning grows and the throne's authority rises.",
+  "Audiensi Kepala Bengkel ": "Audience with Workshop Master ",
+  "Baginda, bengkel di seluruh negeri kini berjumlah ": "Your Majesty, the realm's workshops now total ",
+  "Bengkel ": "The workshop of ",
+  "Buat perkakas tani dan pengrajin": "Make tools for farmers and craftsmen",
+  "Kas keluar menurut ukuran negeri: kualitas pasukan dan kesetiaan Bangsawan naik.": "Gold is spent according to the realm's size: army quality and Noble loyalty rise.",
+  "Kas keluar menurut ukuran negeri: provinsi bengkel terkuat makmur dan Pedagang senang.": "Gold is spent according to the realm's size: the strongest workshop province prospers and the Merchants are pleased.",
+  "Kepala bengkel istana": "Master of the palace workshop",
+  "Kepala bengkel pulang ke tungkunya; bengkel berjalan apa adanya.": "The workshop master returns to the forge; the workshops carry on as they are.",
+  "Latih magang bengkel istana": "Train palace workshop apprentices",
+  "Magang bengkel istana dilatih di bawah ": "Palace workshop apprentices are trained under ",
+  "Perkakas baru dari bengkel ": "New tools from the workshop of ",
+  "Tempa senjata untuk pasukan": "Forge weapons for the army",
+  " catatan atas nama dinasti ini. Provinsi terluas kita pernah ": " records in this dynasty's name. Our widest extent was ",
+  " emas di bawah ": " gold under ",
+  " mencabut halaman memalukan dari arsip dinasti; wibawa takhta naik sekarang, tetapi Pendeta menggerutu soal sejarah yang diubah.": " tears the shameful pages from the dynasty archive; the throne's authority rises now, but the Clergy grumble about altered history.",
+  " tahun dan arsip istana menyimpan ": " years, and the palace archive holds ",
+  ", dan prestise negeri kini ": ", and the realm's prestige now stands at ",
+  ", kepala arsip istana, menghadap langsung di singgasana.": ", keeper of the palace archive, stands before the throne in person.",
+  ", monumen kita tingkat ": ", our monument is level ",
+  ", walau catatan keruntuhan lama ikut terbaca dan wibawa takhta sedikit goyah.": ", though the old records of collapse are read too and the throne's authority wavers a little.",
+  ". Biayai kronik resmi supaya nama dinasti terukir, buka arsip untuk para cendekiawan, atau perintahkan saya menyunting catatan yang memalukan sebelum dibaca orang.": ". Fund an official chronicle so the dynasty's name is carved in stone, open the archive to scholars, or order me to edit the shameful records before anyone reads them.",
+  "; ilmu istana bertambah dan Pendeta senang": "; the court's learning grows and the Clergy are pleased",
+  "; nama dinasti terukir rapi dan wibawa takhta naik.": "; the dynasty's name is neatly carved and the throne's authority rises.",
+  "Arsip dibuka untuk cendekiawan atas usul ": "The archive is opened to scholars at the suggestion of ",
+  "Audiensi Kepala Arsip ": "Audience with Archive Keeper ",
+  "Baginda, dinasti kita sudah berdiri ": "Your Majesty, our dynasty has stood for ",
+  "Biayai kronik resmi dinasti": "Fund the dynasty's official chronicle",
+  "Buka arsip untuk cendekiawan": "Open the archive to scholars",
+  "Catatan lama dipelajari: ilmu bertambah dan Pendeta senang, tetapi aib lama ikut terbaca.": "Old records are studied: learning grows and the Clergy are pleased, but old disgraces are read as well.",
+  "Halaman memalukan dicabut: wibawa takhta naik sekarang, Pendeta keberatan atas sejarah yang diubah.": "Shameful pages are torn out: the throne's authority rises now, and the Clergy object to altered history.",
+  "Kas keluar menurut ukuran negeri untuk juru tulis dan perkamen: prestise dan wibawa takhta naik.": "Gold is spent according to the realm's size on scribes and parchment: prestige and the throne's authority rise.",
+  "Kepala arsip istana": "Keeper of the palace archive",
+  "Kepala arsip pulang ke rak perkamennya; arsip dibiarkan apa adanya.": "The archive keeper returns to the parchment shelves; the archive is left as it is.",
+  "Kronik resmi dinasti dibiayai ": "The dynasty's official chronicle is funded with ",
+  "Sunting aib dinasti dari arsip": "Edit the dynasty's disgraces out of the archive",
   " dan memeras ": " and extorts ",
   " dengan hadiah dan piagam kehormatan seharga ": " with gifts and a charter of honour worth ",
   " dengan obat terbaik seharga ": " with the finest medicines for ",
@@ -20390,7 +20737,6 @@ CivitasI18N.register('en', 'engine', {
   " besar berdiri": ", greatly built, now stands",
   " bukan anggota dinastimu.": " is not a member of your dynasty.",
   " bulan (keamanan pangan rata-rata ": " months (average food security ",
-  " bulan, skor ": " months old, score ",
   " butuh ": " needs ",
   " cukup umur; regensi ": " came of age; the regency of ",
   " dan kini punya alasan perang terhadapmu.": " and now has a cause for war against you.",
@@ -22512,6 +22858,30 @@ CivitasI18N.registerPatterns('en', [
    dan utang), " di bawah " = " under " (guru dan kerajaan). Tiga
    tabrakan arti yang tidak bisa netral ditangani pola di dasar berkas. */
 CivitasI18N.register('en', 'ui', {
+  "benteng terlemah ": "weakest fort ",
+  "Lanjutkan — Simpanan Otomatis, ": "Continue — Autosave, ",
+  "Lanjutkan — Slot Manual, ": "Continue — Manual Slot, ",
+  "Meja Perbatasan": "Border Desk",
+  "Perbatasan: ": "Border: ",
+  "Slot Manual Terakhir — ": "Latest Manual Slot — ",
+  "Tetangga darat, provinsi perbatasanmu, dan benteng terlemah di tiap sisi — yang paling rawan di atas.": "Land neighbours, your border provinces, and the weakest fort on each side — the most exposed first.",
+  "Tidak ada tetangga darat. Laut dan tanah merdeka mengelilingi negeri ini.": "No land neighbours. Sea and free lands surround this realm.",
+  " bulan dan skor ": " months old and the score is ",
+  " bulan lagi (perang 18 bulan), atau dengan membayar damai lewat Rapat di Singgasana.": " more months (an 18-month war), or by paying for peace through the Throne Council.",
+  " bulan, skor ": " months old, score ",
+  " perang lain berjalan di benua ini.": " other wars are being fought across the continent.",
+  " — perlu skor 25 ke arah mana pun atau perang 18 bulan.": " — it needs a score of 25 either way or an 18-month war.",
+  ". Damai bisa disegel bila skor mencapai 25 ke arah mana pun, sesudah ": ". Peace can be sealed once the score reaches 25 either way, after ",
+  "Arsip Masa Pemerintahan": "Reign Archive",
+  "Belum ada penguasa dinasti yang tercatat bertakhta.": "No ruler of your dynasty is recorded as having taken the throne yet.",
+  "Catatan masa pemerintahan sebelum ini tidak tersimpan di save lama.": "Records of earlier reigns were not kept in this old save.",
+  "Damai belum bisa disegel: perang ": "Peace cannot be sealed yet: the war is ",
+  "memerintah ": "reigned ",
+  "Musuh belum mau damai status quo: perang baru ": "The enemy will not accept a status-quo peace yet: the war is only ",
+  "Penguasa dinastimu yang pernah bertakhta, dari catatan suksesi Buku Sejarah.": "Rulers of your dynasty who have taken the throne, from the succession records in the Book of History.",
+  "sedang memerintah": "now reigning",
+  "sedang memerintah — tahun ke-": "now reigning — year ",
+  "tahun naik takhta tidak tercatat": "accession year not recorded",
   " Pengeluaran terbesar: ": " Largest expense: ",
   " emas untuk bangunan ini.": " gold for this building.",
   " emas/bulan).": " gold/month).",
@@ -22777,7 +23147,6 @@ CivitasI18N.register('en', 'ui', {
   "Masuk sebagai ": "Signed in as ",
   "Profil tamu: ": "Guest profile: ",
   " · offline": " · offline",
-  "Lanjutkan — ": "Continue — ",
   ", tahun ": ", year ",
   "Main sebagai Tamu": "Play as a Guest",
   "Dinasti Baru": "New Dynasty",
@@ -24655,6 +25024,53 @@ CivitasI18N.register('en', 'map', {
    CivitasI18N.registerPatterns() di dasar berkas ini (lihat src/i18n.js).
    Selesai bila test/i18n-coverage.js hijau. */
 CivitasI18N.register('zh', 'engine', {
+  " dan kas istana ": "，王宫金库有 ",
+  " dibagikan seharga ": " 分发下去，花费 ",
+  " emas. Perintahkan kami menempa senjata untuk pasukan, membuat perkakas untuk petani dan pengrajin, atau melatih magang istana supaya ilmu bengkel tidak mati bersama kami.": " 金币。请命我们为军队锻造兵器、为农夫与工匠打造工具，或训练宫廷学徒，让工坊技艺不随我们消亡。",
+  " emas; ": " 金币；",
+  " emas; kualitas pasukan naik dan para bangsawan puas.": " 金币；军队素质提升，贵族们颇为满意。",
+  " makin makmur dan Pedagang senang.": " 愈发繁荣，商人们颇为满意。",
+  " menempa senjata seharga ": " 锻造兵器，花费 ",
+  " tingkat, yang terkuat di ": " 级，最强的一处在 ",
+  ", kepala bengkel agung, menghadap langsung di singgasana.": "，大工坊总管，亲自来到御前觐见。",
+  ". Kualitas pasukan kita ": "。我军素质为 ",
+  "; ilmu istana bertambah dan wibawa takhta naik.": "；宫廷学识增长，王座威望上升。",
+  "Anak pengrajin dilatih di istana: ilmu bertambah dan wibawa takhta naik.": "工匠子弟在宫中受训：学识增长，王座威望上升。",
+  "Audiensi Kepala Bengkel ": "工坊总管觐见：",
+  "Baginda, bengkel di seluruh negeri kini berjumlah ": "陛下，全国工坊如今共有 ",
+  "Bengkel ": "工坊总管",
+  "Buat perkakas tani dan pengrajin": "为农夫与工匠打造工具",
+  "Kas keluar menurut ukuran negeri: kualitas pasukan dan kesetiaan Bangsawan naik.": "按王国规模支出金币：军队素质与贵族忠诚上升。",
+  "Kas keluar menurut ukuran negeri: provinsi bengkel terkuat makmur dan Pedagang senang.": "按王国规模支出金币：最强工坊省份繁荣，商人们满意。",
+  "Kepala bengkel istana": "王宫工坊总管",
+  "Kepala bengkel pulang ke tungkunya; bengkel berjalan apa adanya.": "工坊总管回到熔炉旁；工坊维持原样。",
+  "Latih magang bengkel istana": "训练宫廷工坊学徒",
+  "Magang bengkel istana dilatih di bawah ": "宫廷工坊学徒在",
+  "Perkakas baru dari bengkel ": "来自工坊总管",
+  "Tempa senjata untuk pasukan": "为军队锻造兵器",
+  " catatan atas nama dinasti ini. Provinsi terluas kita pernah ": " 份以本王朝名义保存的记录。我们版图最广时曾有 ",
+  " emas di bawah ": " 金币，由 ",
+  " mencabut halaman memalukan dari arsip dinasti; wibawa takhta naik sekarang, tetapi Pendeta menggerutu soal sejarah yang diubah.": " 从王朝档案中撕去了丢脸的篇页；王座威望当下上升，但祭司们对篡改历史颇有怨言。",
+  " tahun dan arsip istana menyimpan ": " 年，王宫档案中保存着 ",
+  ", dan prestise negeri kini ": "，王国声望如今为 ",
+  ", kepala arsip istana, menghadap langsung di singgasana.": "，王宫档案长，亲自来到御前觐见。",
+  ", monumen kita tingkat ": "，我们的纪念碑为第 ",
+  ", walau catatan keruntuhan lama ikut terbaca dan wibawa takhta sedikit goyah.": "，尽管旧日的崩塌记录也被读到，王座威望略有动摇。",
+  ". Biayai kronik resmi supaya nama dinasti terukir, buka arsip untuk para cendekiawan, atau perintahkan saya menyunting catatan yang memalukan sebelum dibaca orang.": "。请出资编修官方编年史，让王朝之名铭刻于世；或向学者开放档案；或命我赶在被人读到之前，删改那些丢脸的记录。",
+  "; ilmu istana bertambah dan Pendeta senang": "；宫廷学识增长，祭司们颇为满意",
+  "; nama dinasti terukir rapi dan wibawa takhta naik.": "；王朝之名被工整铭刻，王座威望随之上升。",
+  "Arsip dibuka untuk cendekiawan atas usul ": "档案应",
+  "Audiensi Kepala Arsip ": "档案长觐见：",
+  "Baginda, dinasti kita sudah berdiri ": "陛下，我们的王朝已经屹立 ",
+  "Biayai kronik resmi dinasti": "出资编修王朝官方编年史",
+  "Buka arsip untuk cendekiawan": "向学者开放档案",
+  "Catatan lama dipelajari: ilmu bertambah dan Pendeta senang, tetapi aib lama ikut terbaca.": "旧记录被研读：学识增长，祭司满意，但旧日的耻辱也会被读到。",
+  "Halaman memalukan dicabut: wibawa takhta naik sekarang, Pendeta keberatan atas sejarah yang diubah.": "丢脸的篇页被撕去：王座威望当下上升，祭司们反对篡改历史。",
+  "Kas keluar menurut ukuran negeri untuk juru tulis dan perkamen: prestise dan wibawa takhta naik.": "按王国规模支出金币，用于书吏与羊皮纸：声望与王座威望上升。",
+  "Kepala arsip istana": "王宫档案长",
+  "Kepala arsip pulang ke rak perkamennya; arsip dibiarkan apa adanya.": "档案长回到羊皮纸架旁；档案维持原样。",
+  "Kronik resmi dinasti dibiayai ": "王朝官方编年史获拨 ",
+  "Sunting aib dinasti dari arsip": "从档案中删改王朝的耻辱",
   " dan memeras ": " 并勒索",
   " dengan hadiah dan piagam kehormatan seharga ": "，附带价值",
   " dengan obat terbaik seharga ": "，花费",
@@ -24737,7 +25153,6 @@ CivitasI18N.register('zh', 'engine', {
   " besar berdiri": " 大型工程落成",
   " bukan anggota dinastimu.": " 不是你的王朝成员。",
   " bulan (keamanan pangan rata-rata ": " 个月（平均粮食安全 ",
-  " bulan, skor ": " 个月，战况分数 ",
   " butuh ": " 需要 ",
   " cukup umur; regensi ": " 已经成年；摄政 ",
   " dan kini punya alasan perang terhadapmu.": "，如今对你有了开战理由。",
@@ -26833,6 +27248,30 @@ CivitasI18N.registerPatterns('zh', [
    CivitasI18N.registerPatterns() di dasar berkas ini (lihat src/i18n.js).
    Selesai bila test/i18n-coverage.js hijau. */
 CivitasI18N.register('zh', 'ui', {
+  "benteng terlemah ": "最弱要塞 ",
+  "Lanjutkan — Simpanan Otomatis, ": "继续 — 自动存档，",
+  "Lanjutkan — Slot Manual, ": "继续 — 手动存档，",
+  "Meja Perbatasan": "边境案",
+  "Perbatasan: ": "边境：",
+  "Slot Manual Terakhir — ": "最新手动存档 — ",
+  "Tetangga darat, provinsi perbatasanmu, dan benteng terlemah di tiap sisi — yang paling rawan di atas.": "陆上邻国、你的边境省份，以及每侧最弱的要塞——最脆弱的排在最前。",
+  "Tidak ada tetangga darat. Laut dan tanah merdeka mengelilingi negeri ini.": "没有陆上邻国。海洋与自由之地环绕着这个王国。",
+  " bulan dan skor ": " 个月，战况分数为 ",
+  " bulan lagi (perang 18 bulan), atau dengan membayar damai lewat Rapat di Singgasana.": " 个月（战争满 18 个月），或通过御前会议出资求和时，才能缔结和平。",
+  " bulan, skor ": " 个月，战况分数 ",
+  " perang lain berjalan di benua ini.": " 场战争正在进行。",
+  " — perlu skor 25 ke arah mana pun atau perang 18 bulan.": " —— 需要分数任一方向达到 25，或战争满 18 个月。",
+  ". Damai bisa disegel bila skor mencapai 25 ke arah mana pun, sesudah ": "。当分数任一方向达到 25、再过 ",
+  "Arsip Masa Pemerintahan": "在位档案",
+  "Belum ada penguasa dinasti yang tercatat bertakhta.": "尚无本王朝统治者登基的记录。",
+  "Catatan masa pemerintahan sebelum ini tidak tersimpan di save lama.": "此前的在位记录未保存在旧存档中。",
+  "Damai belum bisa disegel: perang ": "和平尚不能缔结：战争才打了 ",
+  "memerintah ": "在位 ",
+  "Musuh belum mau damai status quo: perang baru ": "敌方尚不接受维持现状的和平：战争才打了 ",
+  "Penguasa dinastimu yang pernah bertakhta, dari catatan suksesi Buku Sejarah.": "本王朝历代登基的统治者，源自《史书》中的继位记录。",
+  "sedang memerintah": "正在统治",
+  "sedang memerintah — tahun ke-": "正在统治 — 第 ",
+  "tahun naik takhta tidak tercatat": "登基年份无记录",
   " Pengeluaran terbesar: ": "最大支出：",
   " emas untuk bangunan ini.": "黄金才能建造此建筑。",
   " emas/bulan).": "黄金/月）。",
@@ -27767,7 +28206,6 @@ CivitasI18N.register('zh', 'ui', {
   "Langsung ke Pilihan": "直接前往选项",
   "Lanjut": "继续",
   "Lanjut Bermain": "继续游玩",
-  "Lanjutkan — ": "继续 — ",
   "Laporan intel di Ikhtisar dan Diplomasi memperingatkan sebagian rencana gelap. Danai mata-mata untuk membuka peluang mencegahnya. Reputasi dan casus belli (alasan sah berperang) terlihat di Diplomasi, bersama embargo, upeti, hadiah, ancaman, dan koalisi.": "总览和外交中的情报报告会警告部分阴暗计划。资助间谍，以获得阻止它们的机会。声誉和宣战借口（合法的开战理由）可见于外交，还有禁运、贡金、礼物、威胁和联盟。",
   "Laporan Mata-mata": "间谍报告",
   "Latar peta dunia": "世界地图背景",
@@ -33828,8 +34266,15 @@ function renderHome() {
   stopClock(); stopDubbing(); screen = 'home';
   externalNameContext(protectableNames(profileKeeps()).concat(saveKeeps(homeSaves)));
   var who = profile();
-  var latest = (homeSaves || []).filter(function (r) { return !saveProblem(r.state); })
-    .sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); })[0];
+  var validSaves = (homeSaves || []).filter(function (r) { return !saveProblem(r.state); })
+    .sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
+  var autoSave = validSaves.filter(function (r) { return r.id === 'autosave'; })[0];
+  var manualSave = validSaves.filter(function (r) { return r.id !== 'autosave'; })[0];
+  var latest = autoSave || manualSave;
+  var saveWhen = function (r) {
+    return r && r.savedAt
+      ? ' · disimpan ' + new Date(r.savedAt).toLocaleString(I18N.locale) : '';
+  };
   app.innerHTML =
   '<section class="hero' + (asset('hero') ? ' has-asset' : '') + '">' +
     '<div class="hero-art">' + castleSilhouette() + '</div>' +
@@ -33845,10 +34290,16 @@ function renderHome() {
         '<b>' + profileNameHTML(who) + '</b>' +
         (navigator.onLine ? '' : ' · offline') + '</p>' : '') +
       (latest ? '<button class="btn primary" data-act="continue" data-id="' + esc(latest.id) + '">' +
-        icon('crown') + 'Lanjutkan — ' + ((latest.meta && latest.meta.dynasty)
+        icon('crown') + (autoSave ? 'Lanjutkan — Simpanan Otomatis, ' : 'Lanjutkan — Slot Manual, ') +
+        ((latest.meta && latest.meta.dynasty)
           ? metaNameHTML(latest, 'dynasty', latest.meta.dynasty)
           : exactHTML(latest.name)) +
-        ', tahun ' + esc(latest.meta ? latest.meta.year : '') + '</button>' : '') +
+        ', tahun ' + esc(latest.meta ? latest.meta.year : '') + esc(saveWhen(latest)) + '</button>' : '') +
+      (autoSave && manualSave && (manualSave.savedAt || 0) > (autoSave.savedAt || 0)
+        ? '<button class="btn" data-act="continue" data-id="' + esc(manualSave.id) + '">' +
+          'Slot Manual Terakhir — ' + exactHTML(manualSave.name || 'Save') +
+          ', tahun ' + esc(manualSave.meta ? manualSave.meta.year : '') +
+          esc(saveWhen(manualSave)) + '</button>' : '') +
       /* Label jujur: yang sudah berprofil (tamu/akun) tidak lagi
        * ditawari "Main sebagai Tamu" yang diam-diam mendirikan
        * dinasti atas profilnya sendiri. */
@@ -35871,7 +36322,7 @@ function decisionMonthsLeft(d) {
 }
 function decisionExpiryHTML(d) {
   var left = decisionMonthsLeft(d);
-  var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'regentAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+  var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'regentAudience', 'archiveAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
   return '<p class="small decision-expiry"><span class="chip' +
     (left <= 1 ? ' red' : '') + '">' +
     'Sisa ' + left + ' bulan</span> ' +
@@ -37666,6 +38117,10 @@ function peaceSheet(warId) {
       ' tahun (sampai tahun ' + (S.date.year + Number(t.truceYears)) + ')</dd>';
     detail = '<dl class="kv">' + rows + '</dl>';
   }
+  var warMonths = (S.date.year - w.startYear) * 12 +
+    (S.date.month - (w.startMonth || 1));
+  var tooYoung = Math.abs(w.score || 0) < 25 && warMonths < 18;
+  var waitLeft = Math.max(0, 18 - warMonths);
   openSheet('<h2>Syarat Damai</h2>' +
     '<p><b>' + esc(kingdomName(w.attackerId)) + '</b> melawan <b>' +
     esc(kingdomName(w.defenderId)) + '</b> <span class="muted">sejak ' + w.startYear +
@@ -37675,11 +38130,18 @@ function peaceSheet(warId) {
       : '<div class="note warn">Pratinjau syarat belum bisa dihitung; ' +
         'istana tetap bisa mengajukan damai dan syaratnya ditetapkan saat itu juga.</div>') +
     detail +
-    '<p class="small muted">Ini syarat pada skor perang sekarang. Batal tidak mengubah apa pun; ' +
-    'berperang lebih lama bisa memperbaikinya — atau membalikkannya.</p>' +
+    (tooYoung
+      ? '<div class="note warn">Musuh belum mau damai status quo: perang baru ' +
+        num(Math.max(0, warMonths)) + ' bulan dan skor ' + signed(w.score) +
+        '. Damai bisa disegel bila skor mencapai 25 ke arah mana pun, sesudah ' +
+        num(waitLeft) + ' bulan lagi (perang 18 bulan), atau dengan membayar ' +
+        'damai lewat Rapat di Singgasana.</div>'
+      : '<p class="small muted">Ini syarat pada skor perang sekarang. Batal tidak mengubah apa pun; ' +
+        'berperang lebih lama bisa memperbaikinya — atau membalikkannya.</p>') +
     '<div class="btn-row"><button class="btn light" data-act="close-dialog">Batal, Terus Berperang</button>' +
-    '<button class="btn primary" data-act="peace-confirm" data-id="' + esc(w.id) +
-    '">Segel Damai Ini</button></div>');
+    '<button class="btn primary" data-act="peace-confirm" data-id="' + esc(w.id) + '"' +
+    (tooYoung ? ' disabled aria-disabled="true"' : '') +
+    '>Segel Damai Ini</button></div>');
 }
 function faithMapSupported() {
   return !!(window.CivitasMap && arrOf(CivitasMap.modes).indexOf('faith') >= 0);
@@ -39430,7 +39892,14 @@ function warHTML(w) {
       esc(w.capturedProvinceIds.map(function (id) {
         return (byId(S.provinces, id) || {}).name || id;
       }).join(', ')) + '</div>' : '') +
-    (warTerms && warTerms.text
+    (mine && Math.abs(w.score || 0) < 25 &&
+        (S.date.year - w.startYear) * 12 + (S.date.month - (w.startMonth || 1)) < 18
+      ? '<div class="note warn">Damai belum bisa disegel: perang ' +
+        num(Math.max(0, (S.date.year - w.startYear) * 12 +
+          (S.date.month - (w.startMonth || 1)))) +
+        ' bulan, skor ' + signed(w.score) +
+        ' — perlu skor 25 ke arah mana pun atau perang 18 bulan.</div>'
+      : warTerms && warTerms.text
       ? '<div class="note peace-terms"><b>Damai sekarang:</b> ' + esc(warTerms.text) + '</div>' : '') +
     '<div class="bar red" style="margin-top:6px"><i style="width:' +
     clamp(50 + (Number(w.score) || 0) / 2, 2, 98) + '%"></i></div>' +
@@ -39531,6 +40000,46 @@ function warBookHTML(k) {
     (rows || '<p class="small muted">Tidak ada perang, gencatan, upeti, atau casus belli yang tercatat atas negerimu. Buku ini kosong dan jujur.</p>') +
     '<div class="btn-row"><button class="btn light" data-act="tab" data-v="diplomacy">Urusan Damai &amp; Perang di Diplomasi</button></div></div>';
 }
+/* Meja Perbatasan: tiap negeri tetangga darat dengan provinsi
+ * perbatasanmu, benteng terlemah di sisi itu, dan status hubungan —
+ * titik rawan terbaca sebelum perang, bukan sesudahnya. */
+function borderDeskHTML(k) {
+  if (!k) return '';
+  var mine = provsOf(k.id), byOwner = {};
+  mine.forEach(function (p) {
+    (p.neighbors || []).forEach(function (nid) {
+      var q = byId(S.provinces, nid);
+      if (!q || q.ownerId == null || String(q.ownerId) === String(k.id)) return;
+      var o = byId(S.kingdoms, q.ownerId);
+      if (!o || o.alive === false) return;
+      if (!byOwner[o.id]) byOwner[o.id] = { o: o, provs: {}, fort: 99 };
+      byOwner[o.id].provs[p.id] = p;
+      var fort = (p.fort || 0) + ((p.buildings && p.buildings.fort) || 0);
+      if (fort < byOwner[o.id].fort) byOwner[o.id].fort = fort;
+    });
+  });
+  var rows = Object.keys(byOwner).map(function (id) { return byOwner[id]; })
+    .sort(function (a, b) { return a.fort - b.fort || a.o.name.localeCompare(b.o.name); });
+  return '<div class="panel" id="border-desk"><h2>Meja Perbatasan</h2>' +
+    '<p class="small muted">Tetangga darat, provinsi perbatasanmu, dan benteng terlemah di tiap sisi — yang paling rawan di atas.</p>' +
+    (rows.length ? rows.slice(0, 8).map(function (r) {
+      var war = S.wars.some(function (w) { return w.active !== false &&
+        ((String(w.attackerId) === String(k.id) && String(w.defenderId) === String(r.o.id)) ||
+         (String(w.defenderId) === String(k.id) && String(w.attackerId) === String(r.o.id))); });
+      var status = war ? 'berperang'
+        : (k.alliances || []).some(function (i) { return String(i) === String(r.o.id); }) ? 'aliansi'
+        : String(r.o.vassalOf) === String(k.id) ? 'vasalmu'
+        : String(k.vassalOf) === String(r.o.id) ? 'tuanmu' : 'damai';
+      var names = Object.keys(r.provs).map(function (id) { return r.provs[id].name; });
+      return '<div class="row-item"><div class="grow"><b>' + esc(r.o.name) + '</b>' +
+        '<div class="small muted">Perbatasan: ' + esc(names.slice(0, 3).join(', ')) +
+        (names.length > 3 ? ' +' + num(names.length - 3) + ' lagi' : '') + '</div></div>' +
+        '<span class="chip' + (war ? ' red' : '') + '">' + esc(status) + '</span>' +
+        '<span class="chip">benteng terlemah ' + num(r.fort === 99 ? 0 : r.fort) + '</span></div>';
+    }).join('')
+    : '<div class="empty">Tidak ada tetangga darat. Laut dan tanah merdeka mengelilingi negeri ini.</div>') +
+    '</div>';
+}
 function viewMilitary() {
   var k = myKingdom(); if (!k) return noKingdomPanel('Barak Pasukan');
   var icons = { infantry: 'shield', archers: 'bow', cavalry: 'horse',
@@ -39541,6 +40050,10 @@ function viewMilitary() {
   var wars = S.wars.filter(function (w) { return w.active !== false; });
   var myWars = wars.filter(function (w) {
     return String(w.attackerId) === String(k.id) || String(w.defenderId) === String(k.id);
+  });
+  var worldWars = wars.filter(function (w) {
+    return String(w.attackerId) !== String(k.id) &&
+      String(w.defenderId) !== String(k.id);
   });
   return '<div class="stack">' + wayOutHTML() + rebellionsHTML(k) + '<div class="cols"><div class="stack">' +
     '<div class="panel">' + (asset('battle') ? '<img class="banner-img" alt="" src="' + esc(asset('battle')) + '">' : '') +
@@ -39570,9 +40083,13 @@ function viewMilitary() {
     (myWars.length ? myWars.map(warHTML).join('')
       : '<p class="small muted">Panji sedang dilipat. Nyatakan perang dari Diplomasi bila perbatasan terasa sempit.</p>') +
     '<div class="btn-row"><button class="btn wine" data-act="tab" data-v="diplomacy">Pilih Lawan di Diplomasi</button></div></div>' +
-    warBookHTML(k) + peaceObligationsHTML(k) + blockadesHTML() + mercenaryHTML(k) +
-    '<div class="panel"><h2>Perang di Dunia (' + wars.length + ')</h2>' +
-    (wars.length ? wars.slice(0, 8).map(warHTML).join('') : '<div class="empty">Dunia sedang damai.</div>') +
+    borderDeskHTML(k) + warBookHTML(k) + peaceObligationsHTML(k) + blockadesHTML() + mercenaryHTML(k) +
+    '<div class="panel"><h2>Perang di Dunia (' + worldWars.length + ')</h2>' +
+    (worldWars.length ? worldWars.slice(0, 8).map(warHTML).join('') +
+      (worldWars.length > 8
+        ? '<p class="small muted">Dan ' + num(worldWars.length - 8) +
+          ' perang lain berjalan di benua ini.</p>' : '')
+      : '<div class="empty">Dunia sedang damai.</div>') +
     '</div></div></div></div>';
 }
 
@@ -39865,9 +40382,62 @@ function yearbookHTML() {
       : '<div class="empty">Belum ada tahun yang tercatat. Jalankan waktu.</div>') +
     '</div>';
 }
+/* Arsip Masa Pemerintahan: penguasa dinasti pemain yang pernah
+ * bertakhta (everRuled), tahun naik dari entri suksesi Buku Sejarah
+ * bila tercatat, akhir dari tahun wafat; yang tidak terbukti tidak
+ * dikarang. */
+function reignArchiveHTML() {
+  var dynId = S.player && S.player.dynastyId;
+  var rulers = (S.characters || []).filter(function (c) {
+    return c.dynastyId === dynId &&
+      (c.everRuled === true ||
+        (c.everRuled === undefined && /^(Raja|Ratu|Penguasa)/.test(c.title || '')));
+  });
+  var acceded = {};
+  (S.history || []).forEach(function (h) {
+    if (h.type !== 'suksesi' || h.dynastyId !== dynId) return;
+    rulers.forEach(function (c) {
+      if (acceded[c.id] == null && h.text &&
+          h.text.indexOf(c.name) === 0) acceded[c.id] = h.year;
+    });
+  });
+  var curId = null;
+  var mk = myKingdom();
+  if (mk) curId = mk.rulerId;
+  rulers.sort(function (a, b) {
+    return (acceded[a.id] != null ? acceded[a.id] : a.birthYear) -
+      (acceded[b.id] != null ? acceded[b.id] : b.birthYear) || a.id - b.id;
+  });
+  var unrecorded = rulers.some(function (c) {
+    return acceded[c.id] == null && c.id !== curId; });
+  var rows = rulers.map(function (c) {
+    var start = acceded[c.id];
+    var end = c.alive ? S.date.year : (c.deathYear || S.date.year);
+    var span = start != null
+      ? start + '–' + (c.id === curId ? S.date.year : end) +
+        ' · ' + (c.id === curId
+          ? 'sedang memerintah — tahun ke-' + Math.max(1, S.date.year - start + 1)
+          : 'memerintah ' + Math.max(0, end - start) + ' tahun')
+      : (c.id === curId
+          ? 'sedang memerintah'
+          : 'tahun naik takhta tidak tercatat') +
+        (c.deathYear ? ' · wafat ' + c.deathYear : '');
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(c.name) + (c.epithet ? ' <span class="muted">' + esc(c.epithet) + '</span>' : '') +
+      '</div><div class="small muted">' + span + '</div></div>' +
+      '<button class="btn light sm" data-act="char" data-id="' + esc(c.id) +
+      '">Lembar</button></div>';
+  }).join('');
+  return '<div class="panel" id="reign-archive"><h2>Arsip Masa Pemerintahan</h2>' +
+    '<p class="small muted">Penguasa dinastimu yang pernah bertakhta, dari catatan suksesi Buku Sejarah.</p>' +
+    (rows || '<div class="empty">Belum ada penguasa dinasti yang tercatat bertakhta.</div>') +
+    (unrecorded
+      ? '<p class="small muted">Catatan masa pemerintahan sebelum ini tidak tersimpan di save lama.</p>'
+      : '') + '</div>';
+}
 function viewHistory() {
   var scan = histScan(); /* hitungan saringan + baris: satu pindaian */
-  return '<div class="stack" style="max-width:860px;margin:0 auto">' + yearbookHTML() + chronicleHTML(false) +
+  return '<div class="stack" style="max-width:860px;margin:0 auto">' + reignArchiveHTML() + yearbookHTML() + chronicleHTML(false) +
     '<div class="panel">' +
     (asset('castle') ? '<img class="banner-img" style="height:130px;object-position:center 38%" alt="" src="' + esc(asset('castle')) + '">' : '') +
     '<div class="eyebrow center" style="color:#6b501e">Corinth Interactive</div>' +
