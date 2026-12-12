@@ -1481,7 +1481,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'governorInheritance', name: 'Sengketa Warisan Gubernur', icon: '📜', desc: 'Gubernur wafat dan dua kerabatnya sama-sama mengklaim tanah, gelar, dan gudang provinsi.' },
     { id: 'cleanWater', name: 'Sumur Kota Tercemar', icon: '🪣', desc: 'Sumur-sumur kota berbau busuk dan warga jatuh sakit; air bersih jadi barang langka.' },
     { id: 'foreignCaravan', name: 'Kafilah Dagang Asing', icon: '🐪', desc: 'Kafilah besar dari negeri jauh singgah membawa rempah, kaca, dan kabar istana asing.' },
-    { id: 'ancientRuins', name: 'Reruntuhan Kuno Ditemukan', icon: '🏛', desc: 'Pekerja menemukan gerbang batu dan ruang bawah tanah peninggalan kerajaan yang telah lama hilang.' }
+    { id: 'ancientRuins', name: 'Reruntuhan Kuno Ditemukan', icon: '🏛', desc: 'Pekerja menemukan gerbang batu dan ruang bawah tanah peninggalan kerajaan yang telah lama hilang.' },
+    { id: 'mercenaryDesertion', name: 'Desersi Tentara Bayaran', icon: '🏳', desc: 'Kompi bayaran yang gajinya menunggak meninggalkan barak dan mulai menjarah jalanan.' },
+    { id: 'faithSchism', name: 'Perpecahan Iman', icon: '🕊', desc: 'Dua mazhab pendeta saling mengutuk dari mimbar; rakyat bingung harus mengikuti siapa.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2391,7 +2393,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     bandits: 0.7, pirates: 0.75, scandal: 0.45, counterfeit: 0.6,
     livestockPlague: 0.85, guildStrike: 0.7, borderDispute: 0.65,
     heirIllness: 0.45, nobleHostage: 0.55, riverDam: 0.7,
-    governorInheritance: 0.65, cleanWater: 0.8 };
+    governorInheritance: 0.65, cleanWater: 0.8,
+    mercenaryDesertion: 0.6, faithSchism: 0.55 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -2459,6 +2462,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         desc: 'Pengawal menutup sumur tercemar dan tabib menyaring air dengan arang dan kapur: lebih murah, kota bernapas lagi.' },
       waterCart: { label: 'Gerobak air dari sungai',
         desc: 'Gerobak dan perahu mengangkut air sungai bersih ke tiap kampung: pasokan berjalan selama sumur belum pulih.' },
+      mercPay: { label: 'Bayar tunggakan gaji bayaran',
+        desc: 'Kas istana melunasi tunggakan dan memberi bonus: kompi bayaran kembali ke barak dan kontrak berjalan lagi.' },
+      mercDisband: { label: 'Bubarkan kompi dengan pesangon',
+        desc: 'Kontrak diputus resmi dengan pesangon kecil: pasukan menyusut, tetapi jalanan aman dari desersi.' },
+      mercHunt: { label: 'Buru para desersi',
+        desc: 'Pengawal istana memburu gerombolan desersi: lebih murah, tetapi sebagian bayaran hilang dan kota tegang.' },
+      schismCouncil: { label: 'Musyawarah para pendeta',
+        desc: 'Kedua mazhab dipertemukan di istana dengan hadiah dan piagam: kesatuan iman pulih, kas berkurang.' },
+      schismOrthodox: { label: 'Tegakkan ajaran resmi takhta',
+        desc: 'Mazhab resmi dinyatakan satu-satunya ajaran: kesatuan iman naik cepat, tetapi mazhab kalah menyimpan dendam.' },
+      schismTolerate: { label: 'Toleransi dua mazhab',
+        desc: 'Kedua mazhab dibiarkan berdampingan dengan aturan istana: murah dan tenang, kesatuan iman pulih perlahan.' },
       ignore: { label: 'Abaikan',
         desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
     };
@@ -2991,6 +3006,26 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         plan('waterCart', { relief: 0.55,
           cost: 28 + labor * 0.5 * sev }),
         ignore];
+    } else if (e.type === 'mercenaryDesertion') {
+      var mercCount = (k.mercenaries && k.mercenaries.monthsLeft > 0)
+        ? k.mercenaries.count : 0;
+      plans = [plan('mercPay', { relief: 1, ends: true,
+          cost: 30 + mercCount * 0.09 * sev }),
+        plan('mercDisband', { relief: 1, ends: true,
+          cost: 15 + mercCount * 0.04 * sev }),
+        plan('mercHunt', { relief: 0.85, ends: true,
+          cost: 20 + labor * 0.4 * sev }),
+        ignore];
+    } else if (e.type === 'faithSchism') {
+      /* Musyawarah pendeta berbulan-bulan: perkiraan berentang +
+       * pembengkakan berlaku seperti kebijakan berjalan lain. */
+      plans = [plan('schismCouncil', { relief: 0.68,
+          cost: 35 + labor * 0.55 * sev }),
+        plan('schismOrthodox', { relief: 1, ends: true,
+          cost: 20 + labor * 0.35 * sev }),
+        plan('schismTolerate', { relief: 0.5,
+          cost: 12 + labor * 0.2 * sev }),
+        ignore];
     } else {
       plans = [plan('rebuild', { relief: 0.65, cost: 30 + labor * sev,
           mutate: function (p) {
@@ -3405,6 +3440,90 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = 'Gerobak dan perahu air sungai bersih berkeliling ' + names +
         ' seharga ' + pl.cost + ' emas. Tiap kampung kebagian air dan ' +
         'biaya krisis kini ' + pl.monthlyAfter + ' emas sebulan.';
+    } else if (pl.id === 'mercPay') {
+      ensureKingdomV2(state, k);
+      if (k.mercenaries && k.mercenaries.count > 0) {
+        k.mercenaries.monthsLeft = Math.max(k.mercenaries.monthsLeft || 0, 6);
+      }
+      k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+      provs.forEach(function (p) {
+        p.unrest = clamp(p.unrest - 8, 0, 100);
+        p.prosperity = clamp(p.prosperity + 3, 5, 100);
+      });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Tunggakan gaji dibayar lunas di ' + names + ' seharga ' +
+        pl.cost + ' emas. Kompi bayaran kembali ke barak, kaptennya ' +
+        'bersumpah setia lagi, dan jalanan aman.';
+    } else if (pl.id === 'mercDisband') {
+      ensureKingdomV2(state, k);
+      var disbanded = (k.mercenaries && k.mercenaries.monthsLeft > 0)
+        ? k.mercenaries.count : 0;
+      k.mercenaries = { count: 0, monthsLeft: 0 };
+      k.reputation = clamp((k.reputation || 62) + 3, 0, 100);
+      provs.forEach(function (p) { p.unrest = clamp(p.unrest - 6, 0, 100); });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = disbanded + ' tentara bayaran dibubarkan resmi di ' + names +
+        ' dengan pesangon ' + pl.cost + ' emas. Pasukan menyusut, ' +
+        'tetapi tidak ada lagi gerombolan bersenjata di jalanan.';
+    } else if (pl.id === 'mercHunt') {
+      ensureKingdomV2(state, k);
+      if (k.mercenaries && k.mercenaries.count > 0) {
+        k.mercenaries.count = Math.round(k.mercenaries.count * 0.55);
+        if (k.mercenaries.count < 30) k.mercenaries = { count: 0, monthsLeft: 0 };
+      }
+      k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+      provs.forEach(function (p) {
+        p.unrest = clamp(p.unrest + 4, 0, 100);
+        p.prosperity = clamp(p.prosperity - 2, 5, 100);
+      });
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      msg = 'Pengawal istana memburu desersi di sekitar ' + names +
+        ' seharga ' + pl.cost + ' emas. Gerombolan bubar, tetapi ' +
+        'sebagian kompi bayaran hilang selamanya dan kota masih tegang.';
+    } else if (pl.id === 'schismCouncil' || pl.id === 'schismOrthodox' ||
+        pl.id === 'schismTolerate') {
+      var faithGain = pl.id === 'schismOrthodox' ? 9
+        : pl.id === 'schismCouncil' ? 6 : 3;
+      provs.forEach(function (p) {
+        ensureProvinceIdentity(state, p);
+        if (p.faithShares && k.faith) {
+          p.faithShares[k.faith] = clamp((p.faithShares[k.faith] || 0) +
+            faithGain, 0, 96);
+          p.faithShares = normalizeShares(p.faithShares);
+        }
+        p.unrest = clamp(p.unrest - (pl.id === 'schismOrthodox' ? 2 : 7), 0, 100);
+        if (pl.id === 'schismCouncil') p.prosperity = clamp(p.prosperity + 2, 5, 100);
+      });
+      updateKingdomUnity(state, k);
+      if (pl.id === 'schismCouncil') {
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 10, 0, 100);
+        });
+        msg = 'Musyawarah para pendeta di ' + names + ' seharga ' +
+          pl.cost + ' emas menyatukan dua mazhab dalam satu piagam. ' +
+          'Mimbar kembali satu suara dan biaya krisis kini ' +
+          pl.monthlyAfter + ' emas sebulan.';
+      } else if (pl.id === 'schismOrthodox') {
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.reputation = clamp((k.reputation || 62) - 3, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 6, 0, 100);
+        });
+        state.events = state.events.filter(function (x) { return x.id !== e.id; });
+        msg = 'Ajaran resmi takhta ditegakkan di ' + names + ' seharga ' +
+          pl.cost + ' emas. Kesatuan iman naik cepat, tetapi mazhab ' +
+          'yang kalah berdakwah diam-diam dan menyimpan dendam.';
+      } else {
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 3, 0, 100);
+        });
+        msg = 'Dua mazhab di ' + names + ' dibiarkan berdampingan ' +
+          'dengan aturan istana seharga ' + pl.cost + ' emas. Kota ' +
+          'tenang, kesatuan iman pulih perlahan, dan biaya krisis kini ' +
+          pl.monthlyAfter + ' emas sebulan.';
+      }
     } else if (pl.id === 'huntForgers') {
       k.inflation = clamp((k.inflation || 0) * 0.7, 0, 0.85);
       k.reputation = clamp((k.reputation || 62) + 3, 0, 100);
@@ -3499,6 +3618,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if ((pers.aggression || 0.5) >= 0.65 && afford(by.heirAppoint, 40)) choice = 'heirAppoint';
       else if (afford(by.heirRecognize, 30)) choice = 'heirRecognize';
       else if (afford(by.heirDivide, 60)) choice = 'heirDivide';
+    } else if (e.type === 'mercenaryDesertion') {
+      /* Kaya membayar tunggakan; kejam/agresif memburu; miskin
+       * membubarkan kompi daripada dijarah desersi sendiri. */
+      if (k.gold > 600 && afford(by.mercPay, 80)) choice = 'mercPay';
+      else if ((cruel || (pers.aggression || 0.5) >= 0.68) &&
+          afford(by.mercHunt, 40)) choice = 'mercHunt';
+      else if (afford(by.mercDisband, 20)) choice = 'mercDisband';
+    } else if (e.type === 'faithSchism') {
+      if (((pers.piety || 0.5) >= 0.65 || kind) &&
+          afford(by.schismCouncil, 60)) choice = 'schismCouncil';
+      else if ((cruel || (pers.aggression || 0.5) >= 0.68) &&
+          afford(by.schismOrthodox, 40)) choice = 'schismOrthodox';
+      else if (afford(by.schismTolerate, 30)) choice = 'schismTolerate';
     } else if (e.type === 'cleanWater') {
       if (afford(by.aqueduct, 120) && ((pers.economy || 0.5) >= 0.5 || kind)) choice = 'aqueduct';
       else if (afford(by.waterCart, 50)) choice = 'waterCart';
@@ -5110,6 +5242,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (!target || !target.alive || target.id === k.id) return no('Sasaran aliansi tidak valid.');
         if (activeWarBetween(state, k.id, target.id)) return no('Kalian sedang berperang.');
         if (k.alliances.indexOf(target.id) >= 0) return no('Kalian sudah beraliansi.');
+        /* Plafon jaringan janji dua pihak: dulu hanya sisi sasaran
+         * yang dicek sehingga pemain bisa mengikat 12-14 aliansi
+         * hari pertama. */
+        if (k.alliances.length >= 4) {
+          return no('Jaringan aliansimu sudah penuh (4). Putuskan janji lama dulu sebelum mengikat yang baru.');
+        }
         if (target.alliances.length >= 4) {
           return no(target.name + ' sudah terikat ' + target.alliances.length +
             ' aliansi dan tidak mau menambah janji. Tunggu jaringan mereka meluruh.');
@@ -5315,6 +5453,17 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           return no(c.name + ' berada di luar negerimu dan bukan ' +
             'anggota dinastimu; angkat kerabat atau tokoh istanamu sendiri.');
         }
+        /* Satu orang satu provinsi: dulu penguasa sendiri bisa
+         * diklon jadi gubernur semua provinsi (pajak +44%). Mengangkat
+         * orang yang sama memindahkannya, provinsi lama kosong. */
+        if (c.id === k.rulerId || c.id === pc.id) {
+          return no('Penguasa tidak memerintah provinsi sebagai gubernurnya sendiri; angkat kerabat atau tokoh istana.');
+        }
+        Object.keys(k.governors).forEach(function (pid) {
+          if (k.governors[pid] === c.id && String(pid) !== String(p.id)) {
+            delete k.governors[pid];
+          }
+        });
         k.governors[p.id] = c.id; c.title = 'Gubernur'; c.locationKingdomId = k.id;
         return ok(c.name + ' diangkat menjadi Gubernur ' + p.name + '.');
       }
@@ -5614,6 +5763,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   }
   function hasTech(k, id) { return !!(k && k.tech && k.tech.unlocked && k.tech.unlocked.indexOf(id) >= 0); }
   function addClaim(c, kingdomId) {
+    /* Klaim alami (leluhur/terguling) menimpa tanda fabrikasi:
+     * klaim sungguhan tidak ikut kedaluwarsa. grantClaim memasang
+     * tandanya SESUDAH memanggil addClaim. */
+    if (c && c.fabricatedClaims) delete c.fabricatedClaims[kingdomId];
     if (!c || !kingdomId) return;
     if (!c.claims) c.claims = [];
     if (c.claims.indexOf(kingdomId) < 0) c.claims.push(kingdomId);
@@ -5851,6 +6004,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   function hasThroneClaim(state, c, kingdomId) {
     if (!state || kingdomId == null) return false;
     var character = (c && typeof c === 'object') ? c : ch(state, c);
+    /* Klaim fabrikasi kedaluwarsa 10 tahun: ahli silsilah bayaran
+     * tidak menciptakan hak permanen atas semua takhta. */
+    if (character && character.fabricatedClaims &&
+        character.fabricatedClaims[kingdomId] != null &&
+        absMonth(state) >= character.fabricatedClaims[kingdomId]) {
+      delete character.fabricatedClaims[kingdomId];
+      if (Array.isArray(character.claims)) {
+        character.claims = character.claims.filter(function (id) {
+          return String(id) !== String(kingdomId);
+        });
+      }
+    }
     if (character && Array.isArray(character.claims) &&
         character.claims.some(function (id) { return String(id) === String(kingdomId); })) {
       return true;
@@ -6362,12 +6527,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     livestockPlague: 5, guildStrike: 4, borderDispute: 4, pilgrimage: 3,
     heirIllness: 5, nobleHostage: 4, riverDam: 5, shipwreck: 2,
     governorInheritance: 4, cleanWater: 4, foreignCaravan: 3,
-    ancientRuins: 4 };
+    ancientRuins: 4, mercenaryDesertion: 4, faithSchism: 5 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
     'heirIllness', 'nobleHostage', 'riverDam', 'governorInheritance',
-    'cleanWater'];
+    'cleanWater', 'mercenaryDesertion', 'faithSchism'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -6410,6 +6575,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (kind === 'governorInheritance') return ['heirRecognize', 'heirAppoint', 'heirDivide', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'cleanWater') return ['aqueduct', 'wellsGuard', 'waterCart', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'mercenaryDesertion') return ['mercPay', 'mercDisband', 'mercHunt', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'faithSchism') return ['schismCouncil', 'schismOrthodox', 'schismTolerate', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'shipwreck') return [
       { id: 'wreckSalvage', label: 'Klaim salvase untuk istana', desc: 'Muatan kapal karam disita sebagai hak salvase takhta: emas besar masuk, Pedagang dan pemilik asing marah.' },
@@ -6858,6 +7027,23 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (p.terrain === 'hills' || p.terrain === 'mountains' ||
         p.terrain === 'forest') add('ancientRuins', 1);
     if (p.capital && p.population > 30000) add('cleanWater', 1);
+    /* Desersi hanya lahir di negeri yang sungguh menyewa kompi
+     * bayaran besar, apalagi kasnya tipis; perpecahan iman di negeri
+     * yang kesatuan imannya rendah atau Pendetanya gelisah. Syarat
+     * keduanya langka (terukur 1-3% bulan-kerajaan) sehingga bobotnya
+     * besar saat syarat terpenuhi — bobot kecil membuat frekuensi
+     * nol dalam 3 seed x 100 tahun. */
+    if (ownerK && ownerK.alive && ownerK.mercenaries &&
+        ownerK.mercenaries.monthsLeft > 0 && ownerK.mercenaries.count >= 250) {
+      add('mercenaryDesertion', ownerK.gold < 250 ? 26 : 18);
+    }
+    if (ownerK && ownerK.alive) {
+      var priestFac = (ownerK.factions || []).filter(function (f) {
+        return f.name === 'Pendeta';
+      })[0];
+      if ((ownerK.faithUnity || 0) < 65 ||
+          (priestFac && priestFac.loyalty < 52)) add('faithSchism', 7);
+    }
     if (ownerK && ownerK.alive) {
       var nobleFac = (ownerK.factions || []).filter(function (f) {
         return f.name === 'Bangsawan';
@@ -6910,6 +7096,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'cleanWater' && commodity === 'goods') mod *= 1 - 0.06 * s;
       else if (e.type === 'foreignCaravan' && (commodity === 'goods' || commodity === 'spices')) mod *= 1 + 0.12 * s;
       else if (e.type === 'ancientRuins' && commodity === 'stone') mod *= 1 + 0.08 * s;
+      else if (e.type === 'mercenaryDesertion' && (commodity === 'goods' || commodity === 'grain')) mod *= 1 - 0.07 * s;
+      else if (e.type === 'faithSchism' && commodity === 'goods') mod *= 1 - 0.05 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
     });
     if (mod < 1 && k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) {
@@ -7125,6 +7313,36 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.prosperity = clamp(p.prosperity + 0.9 * s, 5, 100);
           p.unrest = clamp(p.unrest - 0.8 * s, 0, 100);
           if (k && k.alive) k.tech.points = round1(k.tech.points + 0.4 * s);
+        } else if (e.type === 'mercenaryDesertion') {
+          /* Diabaikan, kompi menyusut tiap bulan karena desersi dan
+           * gerombolannya menjarah jalan; dibayar/dibubarkan/diburu
+           * event-nya sudah ditutup kebijakan. */
+          p.unrest = clamp(p.unrest + 2.4 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 1.2 * s, 5, 100);
+          p.stocks.goods = Math.max(0, p.stocks.goods * (1 - 0.05 * s));
+          if (k && k.alive && k.mercenaries && k.mercenaries.count > 0 &&
+              (!e.response || e.response === 'ignore' || e.responseCancelled)) {
+            k.mercenaries.count = Math.max(0, Math.round(
+              k.mercenaries.count * (1 - 0.06 * s)));
+            if (k.mercenaries.count < 30) k.mercenaries = { count: 0, monthsLeft: 0 };
+          }
+        } else if (e.type === 'faithSchism') {
+          p.unrest = clamp(p.unrest + 1.9 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.7 * s, 5, 100);
+          if (k && k.alive) {
+            k.legitimacy = clamp(k.legitimacy - 0.5 * s, 1, 100);
+            k.factions.forEach(function (f) {
+              if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 1.3 * s, 0, 100);
+            });
+            if (e.response === 'schismCouncil' || e.response === 'schismTolerate') {
+              ensureProvinceIdentity(state, p);
+              if (p.faithShares && k.faith) {
+                p.faithShares[k.faith] = clamp((p.faithShares[k.faith] || 0) +
+                  (e.response === 'schismCouncil' ? 1.2 : 0.7) * s, 0, 96);
+                p.faithShares = normalizeShares(p.faithShares);
+              }
+            }
+          }
         } else if (e.type === 'shipwreck') {
           p.prosperity = clamp(p.prosperity + 1.0 * s, 5, 100);
           p.unrest = clamp(p.unrest - 1.0 * s, 0, 100);
@@ -9239,20 +9457,36 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       marry(state, me, spouse);
       setRelation(me, spouse, 45);
       spouse.locationKingdomId = k ? k.id : me.locationKingdomId;
-      if (k) k.gold = round1(k.gold + cand.dowry);
-      else state.player.personalGold = (state.player.personalGold || 0) + cand.dowry;
-      var allied = '';
       var homeK = cand.kingdomId ? kg(state, cand.kingdomId) : null;
+      /* Mahar bangsawan dibayar kas istana asalnya, bukan tercipta
+       * dari udara; istana miskin membayar semampunya. */
+      var dowryPaid = cand.dowry;
+      if (homeK && homeK.alive && cand.royal && homeK.id !== (k && k.id)) {
+        dowryPaid = Math.min(Math.max(0, Math.floor(homeK.gold)), cand.dowry);
+        homeK.gold = round1(homeK.gold - dowryPaid);
+      }
+      if (k) k.gold = round1(k.gold + dowryPaid);
+      else state.player.personalGold = (state.player.personalGold || 0) + dowryPaid;
+      var allied = '';
       if (k && homeK && homeK.alive && homeK.id !== k.id && cand.royal &&
           !activeWarBetween(state, k.id, homeK.id)) {
         ensureKingdomV2(state, homeK);
-        if (k.alliances.indexOf(homeK.id) < 0) { k.alliances.push(homeK.id); homeK.alliances.push(k.id); }
+        /* Pernikahan bukan jalan belakang plafon aliansi (maks 4 dua
+         * pihak, sama seperti pernikahan politik). */
+        if (k.alliances.indexOf(homeK.id) >= 0) {
+          allied = ' ' + homeK.name + ' kini berbesan dan beraliansi denganmu.';
+        } else if (k.alliances.length < 4 && homeK.alliances.length < 4) {
+          k.alliances.push(homeK.id); homeK.alliances.push(k.id);
+          allied = ' ' + homeK.name + ' kini berbesan dan beraliansi denganmu.';
+        } else {
+          allied = ' ' + homeK.name + ' kini berbesan denganmu, tetapi ' +
+            'jaringan aliansi sudah penuh sehingga janji aliansi menunggu.';
+        }
         setRelation(pc, ch(state, homeK.rulerId), 30);
-        allied = ' ' + homeK.name + ' kini berbesan dan beraliansi denganmu.';
       }
       return ok(me.name + ' menikah dengan ' + spouse.name +
         (cand.dynastyName ? ' dari Dinasti ' + cand.dynastyName : '') +
-        '. Mahar ' + cand.dowry + ' emas masuk.' + allied);
+        '. Mahar ' + dowryPaid + ' emas masuk.' + allied);
     }
     if (type === 'educateHeir') {
       /* Pendidikan pewaris 3 tahun di bawah guru bernama terbaik di istana.
@@ -9503,11 +9737,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (k.gold < 80) return no('Hadiah istana yang pantas butuh 80 emas.');
       k.envoyAt['gift:' + target.id] = absMonth(state);
       k.gold = round1(k.gold - 80); target.gold = round1(target.gold + 65);
-      k.reputation = clamp(k.reputation + 5, 0, 100);
-      delete target.casusBelli[k.id];
+      /* Ancam lalu hadiah bukan mesin reputasi: negeri yang diancam
+       * dalam dua tahun terakhir menerima emasnya, tetapi dendam
+       * (casus belli) tidak padam dan reputasi hanya naik sedikit. */
+      var recentlyThreatened = absMonth(state) -
+        (k.envoyAt['threaten:' + target.id] || -99999) < 24;
+      k.reputation = clamp(k.reputation + (recentlyThreatened ? 2 : 5), 0, 100);
+      if (!recentlyThreatened) delete target.casusBelli[k.id];
       var tr = ch(state, target.rulerId);
       if (tr) { if (!pc.relations) pc.relations = {}; pc.relations[tr.id] = clamp((pc.relations[tr.id] || 0) + 22, -100, 100); }
-      return ok('Hadiah emas dan rempah dikirim ke ' + target.name + '. Reputasi naik, dendam lama padam.');
+      return ok(recentlyThreatened
+        ? 'Hadiah emas dan rempah dikirim ke ' + target.name +
+          ', tetapi mereka belum lupa ancamanmu: dendam lama belum padam.'
+        : 'Hadiah emas dan rempah dikirim ke ' + target.name + '. Reputasi naik, dendam lama padam.');
     }
     if (type === 'threaten') {
       if (!target || !target.alive || target.id === k.id) return no('Sasaran ancaman tidak valid.');
@@ -9516,7 +9758,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         return no(target.name + ' sudah diancam tahun ini; kas mereka belum terisi ' +
           'lagi dan utusan kedua hanya akan ditertawakan.');
       }
+      /* Ancaman bukan tur keliling istana: utusan ancaman berangkat
+       * paling sering sekali per tiga bulan ke negeri mana pun —
+       * memeras 15 negeri dalam sehari tidak lagi bisa. */
+      if (absMonth(state) - (k.envoyAt.threatenAny || -99999) < 3) {
+        return no('Utusan ancamanmu baru saja pulang dari istana lain; ' +
+          'beri tiga bulan sebelum mengancam negeri berikutnya, atau ' +
+          'seluruh benua akan bersatu melawanmu.');
+      }
       k.envoyAt['threaten:' + target.id] = absMonth(state);
+      k.envoyAt.threatenAny = absMonth(state);
       var ratio2 = armyPower(state, k, null, false) / Math.max(1, armyPower(state, target, null, true));
       k.reputation = clamp(k.reputation - 6, 0, 100);
       if (ratio2 > 1.2) {
@@ -9577,11 +9828,29 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (!target || !target.alive || (k && target.id === k.id)) return no('Takhta yang diklaim tidak valid.');
       if (hasThroneClaim(state, c, target.id)) return no(c.name + ' sudah memegang klaim atas ' + target.name + '.');
       /* Mengarang klaim itu pekerjaan ahli silsilah dan juru tulis,
-       * bukan ketukan gratis. */
-      if (!k || k.gold < 250) return no('Menyusun klaim resmi butuh 250 emas untuk ahli silsilah dan juru tulis.');
-      k.gold = round1(k.gold - 250);
+       * bukan ketukan gratis — dan bukan hak permanen atas semua
+       * takhta: maks 2 klaim fabrikasi aktif per dinasti, biaya naik
+       * untuk yang kedua, dan keduanya kedaluwarsa dalam 10 tahun. */
+      var fabricatedActive = 0;
+      state.characters.forEach(function (x) {
+        if (!x.alive || x.dynastyId !== state.player.dynastyId ||
+            !x.fabricatedClaims) return;
+        Object.keys(x.fabricatedClaims).forEach(function (kid) {
+          if (absMonth(state) < x.fabricatedClaims[kid]) fabricatedActive++;
+        });
+      });
+      if (fabricatedActive >= 2) {
+        return no('Ahli silsilah istana sudah menyusun 2 klaim fabrikasi yang masih berlaku; ' +
+          'tuntut salah satunya atau tunggu kedaluwarsanya dalam 10 tahun sebelum mengarang yang baru.');
+      }
+      var claimCost = 250 * (fabricatedActive + 1);
+      if (!k || k.gold < claimCost) return no('Menyusun klaim resmi butuh ' + claimCost + ' emas untuk ahli silsilah dan juru tulis.');
+      k.gold = round1(k.gold - claimCost);
       addClaim(c, target.id);
-      return ok(c.name + ' kini memegang klaim resmi atas ' + target.name + ' (250 emas).');
+      if (!c.fabricatedClaims) c.fabricatedClaims = {};
+      c.fabricatedClaims[target.id] = absMonth(state) + 120;
+      return ok(c.name + ' kini memegang klaim resmi atas ' + target.name +
+        ' (' + claimCost + ' emas, berlaku 10 tahun).');
     }
     if (type === 'pressClaim') {
       if (!target || !target.alive) return no('Takhta sasaran tidak ada.');
@@ -9610,6 +9879,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
        * pakta dalam sehari tidak lagi membuatmu tak tersentuh. */
       if ((k.defensivePacts || []).length >= 4) {
         return no('Jaringan pakta pertahananmu sudah penuh (4). Lepaskan satu dulu sebelum mengikat yang baru.');
+      }
+      if ((target.defensivePacts || []).length >= 4) {
+        return no(target.name + ' sudah terikat ' + target.defensivePacts.length +
+          ' pakta pertahanan dan tidak mau menambah janji.');
       }
       if (absMonth(state) - (k.envoyAt.pact || -99999) < 3) {
         return no('Utusan pakta baru saja berangkat; tunggu tiga bulan sebelum menawarkan pakta berikutnya.');
@@ -11568,7 +11841,6 @@ CivitasI18N.register('en', 'engine', {
   "Lumbung baru saja dibuka untuk rakyat; pembagian besar berikutnya menunggu enam bulan.": "The granary was only just opened for the people; the next great distribution waits six months.",
   "Pasar tentara bayaran sudah habis untuk negeri sebesar ini (": "The mercenary market is exhausted for a realm of this size (",
   "Pertempuran laut di lepas pantai ": "Naval battle off the coast of ",
-  " (250 emas).": " (250 gold).",
   " (Dinasti ": " (Dynasty ",
   " (kekuatan ": " (power ",
   " (menggantikan wali sebelumnya).": " (replacing the previous regent).",
@@ -12215,7 +12487,6 @@ CivitasI18N.register('en', 'engine', {
   "Menuntut klaim takhta": "Pressing a claim to the throne",
   "menuntut klaim takhta dinasti": "pressing the dynasty's claim to the throne",
   "Menuntut reparasi": "Demanding reparations",
-  "Menyusun klaim resmi butuh 250 emas untuk ahli silsilah dan juru tulis.": "Drawing up a formal claim needs 250 gold for genealogists and scribes.",
   "merebut kembali takhta leluhur": "reclaimed the ancestral throne of",
   "merebut kembali takhta leluhur dari penguasa pengganti": "reclaimed the ancestral throne from the usurping ruler of",
   "Merebut provinsi perbatasan": "Seizing a border province",
@@ -12795,7 +13066,47 @@ CivitasI18N.register('en', 'engine', {
   "Sambut kafilah sebagai tamu istana": "Welcome the caravan as court guests",
   "Setiap unta dan peti membayar bea gerbang: kas terisi, pedagang asing dan faksi Pedagang tersinggung.": "Every camel and crate pays the gate toll: the treasury fills, but foreign merchants and the Merchant faction take offence.",
   "Tukang dan pemahat masih menyelesaikan tahap monumen terakhir; tahap berikutnya menunggu dua tahun.": "Masons and carvers are still finishing the last monument tier; the next waits two years.",
-  "Tutup kembali gerbangnya": "Seal the gate again"
+  "Tutup kembali gerbangnya": "Seal the gate again",
+  " dengan pesangon ": " with a severance of ",
+  " dibiarkan berdampingan dengan aturan istana seharga ": " are left side by side under court rules for ",
+  " emas menyatukan dua mazhab dalam satu piagam. Mimbar kembali satu suara dan biaya krisis kini ": " gold unites the two sects in one charter. The pulpits speak with one voice again and the crisis now costs ",
+  " emas untuk ahli silsilah dan juru tulis.": " gold for genealogists and scribes.",
+  " emas, berlaku 10 tahun).": " gold, valid for 10 years).",
+  " emas. Gerombolan bubar, tetapi sebagian kompi bayaran hilang selamanya dan kota masih tegang.": " gold. The bands scatter, but part of the mercenary company is lost forever and the city remains tense.",
+  " emas. Kesatuan iman naik cepat, tetapi mazhab yang kalah berdakwah diam-diam dan menyimpan dendam.": " gold. Faith unity rises swiftly, but the defeated sect preaches in secret and nurses a grudge.",
+  " emas. Kompi bayaran kembali ke barak, kaptennya bersumpah setia lagi, dan jalanan aman.": " gold. The mercenary company returns to barracks, its captain swears loyalty again, and the roads are safe.",
+  " emas. Kota tenang, kesatuan iman pulih perlahan, dan biaya krisis kini ": " gold. The city is calm, faith unity slowly recovers, and the crisis now costs ",
+  " emas. Pasukan menyusut, tetapi tidak ada lagi gerombolan bersenjata di jalanan.": " gold. The army shrinks, but no armed bands roam the roads any longer.",
+  " pakta pertahanan dan tidak mau menambah janji.": " defensive pacts and will not add another promise.",
+  " tentara bayaran dibubarkan resmi di ": " mercenaries are officially disbanded in ",
+  ", tetapi mereka belum lupa ancamanmu: dendam lama belum padam.": ", but they have not forgotten your threat: the old grudge has not faded.",
+  "Ahli silsilah istana sudah menyusun 2 klaim fabrikasi yang masih berlaku; tuntut salah satunya atau tunggu kedaluwarsanya dalam 10 tahun sebelum mengarang yang baru.": "The court genealogists have already fabricated 2 claims still in force; press one of them or wait for it to expire within 10 years before inventing a new one.",
+  "Ajaran resmi takhta ditegakkan di ": "The throne's official doctrine is enforced in ",
+  "Bayar tunggakan gaji bayaran": "Pay the mercenaries' back wages",
+  "Bubarkan kompi dengan pesangon": "Disband the company with severance",
+  "Buru para desersi": "Hunt down the deserters",
+  "Desersi Tentara Bayaran": "Mercenary Desertion",
+  "Dua mazhab di ": "The two sects in ",
+  "Dua mazhab pendeta saling mengutuk dari mimbar; rakyat bingung harus mengikuti siapa.": "Two priestly sects curse each other from the pulpit; the people no longer know whom to follow.",
+  "Jaringan aliansimu sudah penuh (4). Putuskan janji lama dulu sebelum mengikat yang baru.": "Your alliance network is already full (4). Break an old promise before binding a new one.",
+  "Kas istana melunasi tunggakan dan memberi bonus: kompi bayaran kembali ke barak dan kontrak berjalan lagi.": "The treasury settles the arrears with a bonus: the mercenary company returns to barracks and the contract runs again.",
+  "Kedua mazhab dibiarkan berdampingan dengan aturan istana: murah dan tenang, kesatuan iman pulih perlahan.": "Both sects are left side by side under court rules: cheap and calm, faith unity slowly recovers.",
+  "Kedua mazhab dipertemukan di istana dengan hadiah dan piagam: kesatuan iman pulih, kas berkurang.": "Both sects are brought together at court with gifts and a charter: faith unity recovers, the treasury pays.",
+  "Kompi bayaran yang gajinya menunggak meninggalkan barak dan mulai menjarah jalanan.": "A mercenary company whose wages are in arrears abandons its barracks and begins looting the roads.",
+  "Kontrak diputus resmi dengan pesangon kecil: pasukan menyusut, tetapi jalanan aman dari desersi.": "The contract is formally ended with a small severance: the army shrinks, but the roads are safe from deserters.",
+  "Mazhab resmi dinyatakan satu-satunya ajaran: kesatuan iman naik cepat, tetapi mazhab kalah menyimpan dendam.": "The official sect is declared the only doctrine: faith unity rises swiftly, but the defeated sect nurses a grudge.",
+  "Menyusun klaim resmi butuh ": "Fabricating an official claim needs ",
+  "Musyawarah para pendeta": "Council of the priests",
+  "Musyawarah para pendeta di ": "The council of priests in ",
+  "Pengawal istana memburu desersi di sekitar ": "Court guards hunt deserters around ",
+  "Pengawal istana memburu gerombolan desersi: lebih murah, tetapi sebagian bayaran hilang dan kota tegang.": "Court guards hunt the deserter bands: cheaper, but part of the company is lost and the city stays tense.",
+  "Penguasa tidak memerintah provinsi sebagai gubernurnya sendiri; angkat kerabat atau tokoh istana.": "A ruler does not govern a province as its own governor; appoint a relative or a court figure.",
+  "Perpecahan Iman": "Schism of the Faith",
+  "Tegakkan ajaran resmi takhta": "Enforce the throne's official doctrine",
+  "Toleransi dua mazhab": "Tolerate both sects",
+  "Tunggakan gaji dibayar lunas di ": "Back wages are paid in full in ",
+  "Utusan ancamanmu baru saja pulang dari istana lain; beri tiga bulan sebelum mengancam negeri berikutnya, atau seluruh benua akan bersatu melawanmu.": "Your threatening envoy has just returned from another court; wait three months before threatening the next realm, or the whole continent will unite against you.",
+  " kini berbesan denganmu, tetapi jaringan aliansi sudah penuh sehingga janji aliansi menunggu.": " is now kin by marriage, but the alliance network is full so the alliance promise must wait."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -14580,7 +14891,6 @@ CivitasI18N.register('en', 'ui', {
   "data kerajaan hilang": "kingdom data is missing",
   "Klaim dinastimu atas ": "Your dynasty's claim to ",
   "klaim takhtamu": "your throne claim",
-  "Susun Klaim · 250 emas": "Draw Up Claim · 250 gold",
   "Tuntut dengan Senjata": "Press It by Force of Arms",
   "Tuntut Klaim Takhta": "Press Throne Claim",
   "Tuntut Klaim Takhta?": "Press the Throne Claim?",
@@ -14697,7 +15007,8 @@ CivitasI18N.register('en', 'ui', {
   "Bangun Monumen Dinasti": "Build a Dynastic Monument",
   "Monumen Dinasti": "Dynastic Monument",
   "Monumen tingkat ": "Monument tier ",
-  "Tukar 20 Poin Ilmu Jadi Prestise": "Trade 20 Learning Points for Prestige"
+  "Tukar 20 Poin Ilmu Jadi Prestise": "Trade 20 Learning Points for Prestige",
+  "Susun Klaim · 250–500 emas": "Fabricate Claim · 250–500 gold"
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -14841,7 +15152,6 @@ CivitasI18N.register('zh', 'engine', {
   "Lumbung baru saja dibuka untuk rakyat; pembagian besar berikutnya menunggu enam bulan.": "粮仓刚刚为百姓打开过；下一次大规模发放要等六个月。",
   "Pasar tentara bayaran sudah habis untuk negeri sebesar ini (": "对这样规模的王国来说，雇佣兵市场已经枯竭（",
   "Pertempuran laut di lepas pantai ": "海战发生在",
-  " (250 emas).": "（250黄金）。",
   " (Dinasti ": "（王朝 ",
   " (kekuatan ": "（力量 ",
   " (menggantikan wali sebelumnya).": "（接替前任摄政）。",
@@ -15488,7 +15798,6 @@ CivitasI18N.register('zh', 'engine', {
   "Menuntut klaim takhta": "索取王座宣称",
   "menuntut klaim takhta dinasti": "索取王朝王座宣称",
   "Menuntut reparasi": "索取赔偿",
-  "Menyusun klaim resmi butuh 250 emas untuk ahli silsilah dan juru tulis.": "拟定正式宣称需要250黄金，付给谱系专家与书记。",
   "merebut kembali takhta leluhur": "夺回祖先王座",
   "merebut kembali takhta leluhur dari penguasa pengganti": "从继任君主手中夺回祖先王座",
   "Merebut provinsi perbatasan": "夺取边境省份",
@@ -16068,7 +16377,47 @@ CivitasI18N.register('zh', 'engine', {
   "Sambut kafilah sebagai tamu istana": "迎商队为宫廷贵宾",
   "Setiap unta dan peti membayar bea gerbang: kas terisi, pedagang asing dan faksi Pedagang tersinggung.": "每匹骆驼与每箱货物都要缴入城税：国库充盈，但外国商人与商人派系心生不满。",
   "Tukang dan pemahat masih menyelesaikan tahap monumen terakhir; tahap berikutnya menunggu dua tahun.": "工匠与雕刻师仍在完成上一阶段纪念碑；下一阶段需等两年。",
-  "Tutup kembali gerbangnya": "重新封闭石门"
+  "Tutup kembali gerbangnya": "重新封闭石门",
+  " dengan pesangon ": "，遣散费 ",
+  " dibiarkan berdampingan dengan aturan istana seharga ": " 在宫廷规则下并存，花费 ",
+  " emas menyatukan dua mazhab dalam satu piagam. Mimbar kembali satu suara dan biaya krisis kini ": " 金币使两派归于一份敕令。讲坛重归一音，危机现每月花费 ",
+  " emas untuk ahli silsilah dan juru tulis.": " 金币支付谱系学者与书记官。",
+  " emas, berlaku 10 tahun).": " 金币，有效期 10 年）。",
+  " emas. Gerombolan bubar, tetapi sebagian kompi bayaran hilang selamanya dan kota masih tegang.": " 金币。匪帮四散，但一部分雇佣兵团永远消失，城市仍旧紧张。",
+  " emas. Kesatuan iman naik cepat, tetapi mazhab yang kalah berdakwah diam-diam dan menyimpan dendam.": " 金币。信仰统一迅速上升，但落败的一派暗中传教并怀恨在心。",
+  " emas. Kompi bayaran kembali ke barak, kaptennya bersumpah setia lagi, dan jalanan aman.": " 金币。雇佣兵团返回营房，团长重新宣誓效忠，道路恢复安全。",
+  " emas. Kota tenang, kesatuan iman pulih perlahan, dan biaya krisis kini ": " 金币。城市平静，信仰统一缓缓恢复，危机现每月花费 ",
+  " emas. Pasukan menyusut, tetapi tidak ada lagi gerombolan bersenjata di jalanan.": " 金币。军队缩减，但道路上再无武装匪帮。",
+  " pakta pertahanan dan tidak mau menambah janji.": " 份防御协定，不愿再添承诺。",
+  " tentara bayaran dibubarkan resmi di ": " 名雇佣兵在",
+  ", tetapi mereka belum lupa ancamanmu: dendam lama belum padam.": "，但他们没有忘记你的威胁：旧恨未消。",
+  "Ahli silsilah istana sudah menyusun 2 klaim fabrikasi yang masih berlaku; tuntut salah satunya atau tunggu kedaluwarsanya dalam 10 tahun sebelum mengarang yang baru.": "宫廷谱系学者已编造 2 份仍有效的宣称；请行使其中一份，或等其在 10 年内过期后再编造新的。",
+  "Ajaran resmi takhta ditegakkan di ": "王座的官方教义在",
+  "Bayar tunggakan gaji bayaran": "支付雇佣兵欠薪",
+  "Bubarkan kompi dengan pesangon": "发遣散费解散兵团",
+  "Buru para desersi": "追捕逃兵",
+  "Desersi Tentara Bayaran": "雇佣兵逃亡",
+  "Dua mazhab di ": "两派在",
+  "Dua mazhab pendeta saling mengutuk dari mimbar; rakyat bingung harus mengikuti siapa.": "两派祭司在讲坛上互相诅咒；百姓不知该追随谁。",
+  "Jaringan aliansimu sudah penuh (4). Putuskan janji lama dulu sebelum mengikat yang baru.": "你的联盟网络已满（4）。先解除旧承诺，再缔结新的。",
+  "Kas istana melunasi tunggakan dan memberi bonus: kompi bayaran kembali ke barak dan kontrak berjalan lagi.": "国库结清欠薪并加发奖金：雇佣兵团返回营房，契约继续生效。",
+  "Kedua mazhab dibiarkan berdampingan dengan aturan istana: murah dan tenang, kesatuan iman pulih perlahan.": "让两派在宫廷规则下并存：便宜而平静，信仰统一缓缓恢复。",
+  "Kedua mazhab dipertemukan di istana dengan hadiah dan piagam: kesatuan iman pulih, kas berkurang.": "以礼物与敕令将两派召至宫廷：信仰统一恢复，国库支出。",
+  "Kompi bayaran yang gajinya menunggak meninggalkan barak dan mulai menjarah jalanan.": "一支被拖欠军饷的雇佣兵团离开营房，开始劫掠道路。",
+  "Kontrak diputus resmi dengan pesangon kecil: pasukan menyusut, tetapi jalanan aman dari desersi.": "正式终止契约并付少量遣散费：军队缩减，但道路免于逃兵之扰。",
+  "Mazhab resmi dinyatakan satu-satunya ajaran: kesatuan iman naik cepat, tetapi mazhab kalah menyimpan dendam.": "宣布官方派别为唯一教义：信仰统一迅速上升，但落败派怀恨在心。",
+  "Menyusun klaim resmi butuh ": "编造官方宣称需要 ",
+  "Musyawarah para pendeta": "祭司会议",
+  "Musyawarah para pendeta di ": "祭司会议在",
+  "Pengawal istana memburu desersi di sekitar ": "宫廷卫队在",
+  "Pengawal istana memburu gerombolan desersi: lebih murah, tetapi sebagian bayaran hilang dan kota tegang.": "宫廷卫队追捕逃兵匪帮：更便宜，但一部分兵团消失，城市仍旧紧张。",
+  "Penguasa tidak memerintah provinsi sebagai gubernurnya sendiri; angkat kerabat atau tokoh istana.": "君主不能亲自担任省份总督；请任命亲属或宫廷人物。",
+  "Perpecahan Iman": "信仰分裂",
+  "Tegakkan ajaran resmi takhta": "推行王座官方教义",
+  "Toleransi dua mazhab": "容忍两派并存",
+  "Tunggakan gaji dibayar lunas di ": "欠薪已在",
+  "Utusan ancamanmu baru saja pulang dari istana lain; beri tiga bulan sebelum mengancam negeri berikutnya, atau seluruh benua akan bersatu melawanmu.": "你的威胁使者刚从另一宫廷返回；等三个月再威胁下一个国家，否则整个大陆将联合起来对付你。",
+  " kini berbesan denganmu, tetapi jaringan aliansi sudah penuh sehingga janji aliansi menunggu.": " 现与你结为姻亲，但联盟网络已满，联盟承诺只能等待。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -17827,7 +18176,6 @@ CivitasI18N.register('zh', 'ui', {
   "data kerajaan hilang": "王国数据缺失",
   "Klaim dinastimu atas ": "你的王朝对",
   "klaim takhtamu": "你的王座宣称",
-  "Susun Klaim · 250 emas": "拟定宣称 · 250黄金",
   "Tuntut dengan Senjata": "以武力主张",
   "Tuntut Klaim Takhta": "主张王座宣称",
   "Tuntut Klaim Takhta?": "主张王座宣称？",
@@ -17944,7 +18292,8 @@ CivitasI18N.register('zh', 'ui', {
   "Bangun Monumen Dinasti": "建造王朝纪念碑",
   "Monumen Dinasti": "王朝纪念碑",
   "Monumen tingkat ": "纪念碑等级 ",
-  "Tukar 20 Poin Ilmu Jadi Prestise": "以 20 点学术换威望"
+  "Tukar 20 Poin Ilmu Jadi Prestise": "以 20 点学术换威望",
+  "Susun Klaim · 250–500 emas": "编造宣称 · 250–500 金币"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -24892,6 +25241,7 @@ function throneSituation(d) {
     riverDam: 'diplomasi', shipwreck: 'diplomasi',
     governorInheritance: 'pemberontakan', cleanWater: 'wabah',
     foreignCaravan: 'diplomasi', ancientRuins: 'pembangunan',
+    mercenaryDesertion: 'perang', faithSchism: 'pemberontakan',
     heirIllness: 'suksesi', nobleHostage: 'diplomasi',
     diplomacy: 'diplomasi',
     alliance: 'diplomasi', tribute: 'diplomasi', embargo: 'diplomasi',
@@ -24987,7 +25337,14 @@ function throneChoiceVoice(c, situation) {
     caravanTax: ['pajak_darurat', 'bendahara', 'berat'],
     ruinsExcavate: ['bangun', 'penasihat', 'baik'],
     ruinsShrine: ['bantu_rakyat', 'penasihat', 'baik'],
-    ruinsLoot: ['tegas', 'penasihat', 'berat']
+    ruinsLoot: ['tegas', 'penasihat', 'berat'],
+    /* Event terbaru (desersi bayaran/perpecahan iman). */
+    mercPay: ['bantu_rakyat', 'bendahara', 'berat'],
+    mercDisband: ['damai', 'panglima', 'berat'],
+    mercHunt: ['patroli', 'panglima', 'berat'],
+    schismCouncil: ['diplomasi', 'penasihat', 'baik'],
+    schismOrthodox: ['tegas', 'penasihat', 'berat'],
+    schismTolerate: ['diplomasi', 'rakyat', 'baik']
   };
   if (exact[c.id]) return exact[c.id];
   var t = (String(c.id || '') + ' ' + String(c.label || '')).toLowerCase();
@@ -26008,7 +26365,7 @@ function dipExtraHTML(k, x) {
       (warBetweenUI(k.id, x.id) ? ''
         : '<button class="btn wine sm" data-act="press-claim" data-id="' + esc(x.id) +
           '" data-name="' + esc(x.name) + '">Tuntut Klaim Takhta</button>')
-    : b('grantClaim', 'Susun Klaim · 250 emas');
+    : b('grantClaim', 'Susun Klaim · 250–500 emas');
   return (pact ? b('breakPact', 'Putus Pakta Pertahanan')
       : warBetweenUI(k.id, x.id) ? '' : b('defensivePact', 'Usulkan Pakta Pertahanan')) +
     b('sendGift', 'Kirim Hadiah') + b('threaten', 'Ancam') +
