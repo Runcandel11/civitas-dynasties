@@ -495,10 +495,13 @@ tr.me td{background:rgba(201,162,75,.22)}
 .toast .wax{width:28px;height:28px;font-size:13px;flex:0 0 auto}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1}}
 .scrim{position:fixed; inset:0; z-index:80; background:rgba(8,5,2,.72);
-  display:flex; align-items:flex-end; justify-content:center; padding:0}
+  display:flex; align-items:flex-end; justify-content:center; padding:0;
+  overscroll-behavior:contain}
 @media(min-width:640px){.scrim{align-items:center; padding:20px}}
 .sheet{width:min(560px,100%); max-height:92svh; overflow:auto; border-radius:10px 10px 0 0;
-  animation:rise .2s ease-out}
+  animation:rise .2s ease-out; overscroll-behavior:contain;
+  padding-bottom:env(safe-area-inset-bottom)}
+.clickable:focus-visible{outline:2px solid var(--gold); outline-offset:2px}
 @media(min-width:640px){.sheet{border-radius:7px}}
 .sheet .close-x{position:absolute; right:10px; top:10px; z-index:2; width:40px; height:40px;
   border-radius:50%; border:1px solid #9a7a3e; background:rgba(255,246,220,.9);
@@ -1476,7 +1479,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'riverDam', name: 'Sungai Dibendung Tetangga', icon: '🏞', desc: 'Negeri hulu membendung sungai bersama; ladang dan penggilingan di hilir mulai kering.' },
     { id: 'shipwreck', name: 'Kapal Karam di Pesisir', icon: '🚢', desc: 'Kapal dagang asing karam di karang; muatannya mengapung dan nelayan sudah berkerumun.' },
     { id: 'governorInheritance', name: 'Sengketa Warisan Gubernur', icon: '📜', desc: 'Gubernur wafat dan dua kerabatnya sama-sama mengklaim tanah, gelar, dan gudang provinsi.' },
-    { id: 'cleanWater', name: 'Sumur Kota Tercemar', icon: '🪣', desc: 'Sumur-sumur kota berbau busuk dan warga jatuh sakit; air bersih jadi barang langka.' }
+    { id: 'cleanWater', name: 'Sumur Kota Tercemar', icon: '🪣', desc: 'Sumur-sumur kota berbau busuk dan warga jatuh sakit; air bersih jadi barang langka.' },
+    { id: 'foreignCaravan', name: 'Kafilah Dagang Asing', icon: '🐪', desc: 'Kafilah besar dari negeri jauh singgah membawa rempah, kaca, dan kabar istana asing.' },
+    { id: 'ancientRuins', name: 'Reruntuhan Kuno Ditemukan', icon: '🏛', desc: 'Pekerja menemukan gerbang batu dan ruang bawah tanah peninggalan kerajaan yang telah lama hilang.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -3582,6 +3587,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     });
     var govMult = k.government === 'empire' ? 1.18 : 1.0;
     local *= govMult; maintenance *= govMult;
+    /* Monumen prestise dirawat nyata tiap bulan (tukang, penjaga,
+     * upacara) — sink kas akhir yang terlihat di baris pemeliharaan. */
+    maintenance += Math.pow(k.monumentLevel || 0, 2) * 1.2;
     var court = 4 + Object.keys(k.governors).length * 0.4 +
       (k.fiscal ? k.fiscal.relief * provs.length * 0.7 : 0) + (k.spies || 0) * 1.2 +
       /* Istana yang duduk di atas timbunan emas jadi boros dan bocor:
@@ -3764,7 +3772,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var gov = govOf(k), laws = lawEffects(k);
       var academy = provs.reduce(function (s, p) { return s + (p.buildings.academy || 0); }, 0);
       k.legitimacy = clamp(k.legitimacy + (60 - k.legitimacy) * 0.030 + gov.legitimacyMod +
-        laws.legitimacy + Math.min(0.12, academy * 0.03) -
+        laws.legitimacy + Math.min(0.12, academy * 0.03) +
+        Math.min(0.10, (k.monumentLevel || 0) * 0.02) -
         (k.debt > 1500 ? 0.25 : 0) - k.warExhaustion * 0.004, 0, 100);
       k.warExhaustion = Math.max(0, k.warExhaustion - 0.6);
       k.morale = clamp(k.morale + (68 - k.morale) * 0.03, 20, 100);
@@ -5573,6 +5582,36 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
    * ===================================================================== */
 
   function round2(v) { return Math.round(v * 100) / 100; }
+  /* Monumen prestise: sink kas akhir yang bermakna, bukan bocor diam.
+   * Biaya naik 1,6x per tingkat, prestise yang didapat menurun, rawat
+   * bulanan kuadratik, drift legitimasi berbatas +0,10/bulan, tanpa
+   * bonus ekonomi/militer — murni kemegahan yang dibayar mahal. */
+  function monumentCostOf(k) {
+    return Math.round(1500 * Math.pow(1.6, (k && k.monumentLevel) || 0) *
+      (1 + ((k && k.inflation) || 0)));
+  }
+  function buildMonumentFor(state, k, pc) {
+    ensureKingdomV2(state, k);
+    if ((k.monumentLevel || 0) >= 10)
+      return no('Monumen dinasti sudah mencapai kemegahan tertinggi yang bisa dibangun manusia.');
+    if (absMonth(state) - (k.monumentAt || -99999) < 24)
+      return no('Tukang dan pemahat masih menyelesaikan tahap monumen terakhir; tahap berikutnya menunggu dua tahun.');
+    var cost = monumentCostOf(k);
+    if (k.gold < cost)
+      return no('Monumen tahap berikutnya butuh ' + cost + ' emas tunai; kas tidak cukup dan monumen tidak dibangun dengan utang.');
+    k.gold = round1(k.gold - cost);
+    var gain = Math.round(40 / (1 + 0.3 * (k.monumentLevel || 0)));
+    k.monumentLevel = (k.monumentLevel || 0) + 1;
+    k.monumentAt = absMonth(state);
+    k.prestige = (k.prestige || 0) + gain;
+    k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+    if (pc) pc.prestige += Math.round(gain / 2);
+    addHistory(state, 'pembangunan', k.name + ' meresmikan monumen dinasti tingkat ' +
+      k.monumentLevel + ' seharga ' + cost + ' emas; nama dinasti terukir untuk abad-abad berikutnya.',
+      k.id, k.dynastyId);
+    return ok('Monumen dinasti tingkat ' + k.monumentLevel + ' berdiri seharga ' + cost +
+      ' emas. Prestise naik ' + gain + ', legitimasi menguat, dan biaya rawatnya berjalan tiap bulan.');
+  }
   function hasTech(k, id) { return !!(k && k.tech && k.tech.unlocked && k.tech.unlocked.indexOf(id) >= 0); }
   function addClaim(c, kingdomId) {
     if (!c || !kingdomId) return;
@@ -5626,6 +5665,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (!k.tech) k.tech = { points: 0, unlocked: [] };
     if (!k.tech.unlocked) k.tech.unlocked = [];
     if (typeof k.tech.points !== 'number') k.tech.points = 0;
+    if (typeof k.monumentLevel !== 'number') k.monumentLevel = 0;
+    if (typeof k.monumentAt !== 'number') k.monumentAt = -99999;
+    if (typeof k.techPrestige !== 'number') k.techPrestige = 0;
     if (!k.faith) k.faith = FAITHS[(k.id * 2 + 1) % FAITHS.length];
     if (!k.culture) k.culture = CULTURES[(k.id * 3 + 2) % CULTURES.length];
     if (!k.mercenaries) k.mercenaries = { count: 0, monthsLeft: 0 };
@@ -6319,7 +6361,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     bandits: 5, pirates: 5, comet: 2, counterfeit: 5,
     livestockPlague: 5, guildStrike: 4, borderDispute: 4, pilgrimage: 3,
     heirIllness: 5, nobleHostage: 4, riverDam: 5, shipwreck: 2,
-    governorInheritance: 4, cleanWater: 4 };
+    governorInheritance: 4, cleanWater: 4, foreignCaravan: 3,
+    ancientRuins: 4 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -6376,6 +6419,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'sponsorPilgrims', label: 'Sponsori ziarah dari kas istana', desc: 'Penginapan, dapur umum, dan pengawalan peziarah: legitimasi dan kesetiaan Pendeta naik, pasar ramai.' },
       { id: 'pilgrimTax', label: 'Pungut bea peziarah', desc: 'Setiap rombongan membayar bea masuk kota: kas terisi, Pendeta dan peziarah tersinggung.' },
       { id: 'ignore', label: 'Biarkan peziarah lewat', desc: 'Ziarah berjalan sendiri; kota tetap ramai tanpa campur tangan istana.' }];
+    if (kind === 'foreignCaravan') return [
+      { id: 'caravanWelcome', label: 'Sambut kafilah sebagai tamu istana', desc: 'Pengawalan, gudang, dan pesta pasar: reputasi dan faksi Pedagang naik, rute dagang hidup.' },
+      { id: 'caravanTax', label: 'Pungut bea masuk kafilah', desc: 'Setiap unta dan peti membayar bea gerbang: kas terisi, pedagang asing dan faksi Pedagang tersinggung.' },
+      { id: 'ignore', label: 'Biarkan kafilah berdagang sendiri', desc: 'Pasar tetap ramai tanpa campur tangan istana.' }];
+    if (kind === 'ancientRuins') return [
+      { id: 'ruinsExcavate', label: 'Danai penggalian para cendekiawan', desc: 'Cendekiawan istana menggali dan mencatat reruntuhan: poin teknologi dan prestise naik.' },
+      { id: 'ruinsShrine', label: 'Jadikan tempat suci dan ziarah', desc: 'Pendeta menyucikan gerbang kuno: legitimasi dan kesetiaan Pendeta naik, peziarah berdatangan.' },
+      { id: 'ruinsLoot', label: 'Ambil harta karunnya untuk kas', desc: 'Emas dan permata ruang bawah tanah disita istana: kas besar, Pendeta dan rakyat menyebutnya penjarahan makam.' },
+      { id: 'ignore', label: 'Tutup kembali gerbangnya', desc: 'Reruntuhan dibiarkan tidur; tidak ada yang diganggu.' }];
     if (kind === 'comet') return [
       { id: 'omen', label: 'Upacara pertanda baik', desc: 'Pendeta menafsirkan komet sebagai restu langit: legitimasi dan kesetiaan Pendeta naik, dibayar dari kas.' },
       { id: 'starScholars', label: 'Danai pengamat bintang', desc: 'Cendekiawan istana mencatat lintasan komet: poin teknologi naik, Pendeta tersinggung.' },
@@ -6799,6 +6851,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       add('governorInheritance', p.unrest >= 35 ? 2 : 1);
     }
     if (p.population > 38000) add('cleanWater', 1);
+    /* Kafilah singgah di kota pasar/pelabuhan besar; reruntuhan lahir
+     * di perbukitan, pegunungan, dan hutan tua. */
+    if (p.buildings && ((p.buildings.market || 0) >= 2 ||
+        (p.buildings.port || 0) >= 2)) add('foreignCaravan', 1);
+    if (p.terrain === 'hills' || p.terrain === 'mountains' ||
+        p.terrain === 'forest') add('ancientRuins', 1);
     if (p.capital && p.population > 30000) add('cleanWater', 1);
     if (ownerK && ownerK.alive) {
       var nobleFac = (ownerK.factions || []).filter(function (f) {
@@ -6850,6 +6908,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'shipwreck' && commodity === 'goods') mod *= 1 + 0.08 * s;
       else if (e.type === 'governorInheritance' && (commodity === 'grain' || commodity === 'goods')) mod *= 1 - 0.07 * s;
       else if (e.type === 'cleanWater' && commodity === 'goods') mod *= 1 - 0.06 * s;
+      else if (e.type === 'foreignCaravan' && (commodity === 'goods' || commodity === 'spices')) mod *= 1 + 0.12 * s;
+      else if (e.type === 'ancientRuins' && commodity === 'stone') mod *= 1 + 0.08 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
     });
     if (mod < 1 && k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) {
@@ -7056,6 +7116,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.unrest = clamp(p.unrest + 2.4 * s, 0, 100);
           p.prosperity = clamp(p.prosperity - 1.2 * s, 5, 100);
           p.foodSecurity = clamp((p.foodSecurity || 60) - 2.5 * s, 0, 100);
+        } else if (e.type === 'foreignCaravan') {
+          p.prosperity = clamp(p.prosperity + 1.3 * s, 5, 100);
+          p.unrest = clamp(p.unrest - 1.2 * s, 0, 100);
+          p.stocks.spices = p.stocks.spices * (1 + 0.05 * s);
+          if (k && k.alive) k.gold = round1(k.gold + 2.5 * s);
+        } else if (e.type === 'ancientRuins') {
+          p.prosperity = clamp(p.prosperity + 0.9 * s, 5, 100);
+          p.unrest = clamp(p.unrest - 0.8 * s, 0, 100);
+          if (k && k.alive) k.tech.points = round1(k.tech.points + 0.4 * s);
         } else if (e.type === 'shipwreck') {
           p.prosperity = clamp(p.prosperity + 1.0 * s, 5, 100);
           p.unrest = clamp(p.unrest - 1.0 * s, 0, 100);
@@ -8384,6 +8453,20 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             break;
           }
         }
+        /* Negeri kaya membelanjakan timbunan: monumen prestise bila
+         * kas jauh di atas biaya, tanpa utang dan tanpa perang; poin
+         * teknologi sesudah semua teknologi dikuasai ditukar prestise
+         * berbatas, sama seperti pemain. */
+        ensureKingdomV2(state, k);
+        if (k.tech.unlocked.length >= TECHNOLOGIES.length &&
+            k.tech.points >= 20 && (k.techPrestige || 0) < 200) {
+          k.tech.points = round1(k.tech.points - 20);
+          k.techPrestige = Math.min(200, (k.techPrestige || 0) + 6);
+          k.prestige = (k.prestige || 0) + 6;
+        }
+        var monCost = monumentCostOf(k);
+        if (k.gold > 3500 + monCost && (k.debt || 0) <= 0 &&
+            !kingdomAtWar(state, k.id)) buildMonumentFor(state, k, null);
         if (k.spies < 2 && k.gold > 420 && chance(state, 0.02)) { k.spies++; k.gold = round1(k.gold - 80); }
         var atWar = kingdomAtWar(state, k.id);
         if (atWar && k.gold > 520 && k.mercenaries.monthsLeft <= 0 && chance(state, 0.16)) {
@@ -8446,7 +8529,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       /* Ronde 1: AI menguasai 7/8 teknologi dalam 30 tahun. Sekarang ilmu
        * berjalan puluhan tahun per terobosan tanpa akademi, dan menyebar
        * dari tetangga yang lebih maju (difusi di bawah, sesudah peta tetangga). */
-      k.tech.points = round1(k.tech.points + 0.050 + Math.min(7, academies) * 0.022 +
+      /* Akademi 1-7 penuh, 8-12 separuh: membangun akademi kedelapan
+       * tidak lagi sia-sia, tetapi tidak meledakkan laju ilmu. */
+      k.tech.points = round1(k.tech.points + 0.050 +
+        Math.min(7, academies) * 0.022 +
+        Math.max(0, Math.min(12, academies) - 7) * 0.011 +
         (ruler ? ruler.stats.learning / 420 : 0));
       k.granary = round1((k.granary || 0) * 0.992);
       if (k.austerityMonths > 0) k.austerityMonths--;
@@ -9022,6 +9109,56 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = 'Awak kapal karam diselamatkan dan muatannya dikembalikan; ' +
         'pemilik kapal membayar hadiah ' + wreckReward +
         ' emas dan nama takhta harum di pelabuhan asing.';
+    } else if (choiceId === 'caravanWelcome') {
+      payOrCredit(state, k, 60);
+      k.reputation = clamp((k.reputation || 62) + 5, 0, 100);
+      k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 8, 0, 100);
+      });
+      if (p) { p.prosperity = clamp(p.prosperity + 5, 5, 100); p.unrest = clamp(p.unrest - 5, 0, 100); }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      refreshTradeRoutes(state);
+      msg = 'Kafilah asing disambut sebagai tamu istana; pasar penuh rempah dan kaca, dan nama takhta harum di negeri jauh.';
+    } else if (choiceId === 'caravanTax') {
+      var caravanGold = Math.round(70 + need * 0.6);
+      k.gold = round1(k.gold + caravanGold);
+      k.reputation = clamp((k.reputation || 62) - 4, 0, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 9, 0, 100);
+      });
+      if (p) p.unrest = clamp(p.unrest + 4, 0, 100);
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      msg = 'Bea gerbang kafilah mengumpulkan ' + caravanGold + ' emas. Kas terisi, tetapi para pedagang asing bersumpah tidak kembali.';
+    } else if (choiceId === 'ruinsExcavate') {
+      payOrCredit(state, k, 70);
+      ensureKingdomV2(state, k);
+      k.tech.points = round1(k.tech.points + 22);
+      k.prestige = (k.prestige || 0) + 10;
+      pc.prestige += 8;
+      if (p) p.prosperity = clamp(p.prosperity + 4, 5, 100);
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      msg = 'Penggalian reruntuhan kuno menemukan prasasti dan teknik bangunan lama; poin teknologi dan prestise dinasti naik.';
+    } else if (choiceId === 'ruinsShrine') {
+      payOrCredit(state, k, 45);
+      k.legitimacy = clamp(k.legitimacy + 6, 1, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 10, 0, 100);
+      });
+      if (p) { p.prosperity = clamp(p.prosperity + 4, 5, 100); p.unrest = clamp(p.unrest - 6, 0, 100); }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      msg = 'Gerbang kuno disucikan menjadi tempat ziarah; Pendeta memuji takhta dan peziarah menghidupkan jalan menuju reruntuhan.';
+    } else if (choiceId === 'ruinsLoot') {
+      var lootGold = Math.round(110 + need * 0.8);
+      k.gold = round1(k.gold + lootGold);
+      k.legitimacy = clamp(k.legitimacy - 4, 1, 100);
+      k.reputation = clamp((k.reputation || 62) - 5, 0, 100);
+      k.factions.forEach(function (f) {
+        if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 11, 0, 100);
+      });
+      if (p) p.unrest = clamp(p.unrest + 6, 0, 100);
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+      msg = 'Harta ruang bawah tanah reruntuhan disita untuk kas: ' + lootGold + ' emas masuk. Pendeta menyebutnya penjarahan makam leluhur.';
     } else if (choiceId === 'ignore') {
       if (p) p.unrest = clamp(p.unrest + 4, 0, 100);
       msg = 'Istana memilih tidak campur tangan. Kehidupan berjalan, dengan segala akibatnya.';
@@ -9036,7 +9173,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var known = ['resolveDecision', 'crisisPolicy', 'crisisOverrun', 'setFiscal', 'buyGrain', 'openGranary', 'embargo',
       'liftEmbargo', 'demandTribute', 'fundSpies', 'counterSpy', 'hireMercenaries',
       'research', 'sendGift', 'threaten', 'formCoalition', 'grantClaim', 'pressClaim',
-      'defensivePact', 'breakPact', 'setPolicy', 'courtFaction', 'marryCandidate', 'educateHeir'];
+      'defensivePact', 'breakPact', 'setPolicy', 'courtFaction', 'marryCandidate', 'educateHeir',
+      'buildMonument', 'convertTechPrestige'];
     if (known.indexOf(type) < 0) return null;
     if (k) ensureKingdomV2(state, k);
     if (target) ensureKingdomV2(state, target);
@@ -9340,6 +9478,20 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       k.tech.unlocked.push(t.id);
       addHistory(state, 'teknologi', k.name + ' menguasai ' + t.name + '.', k.id, k.dynastyId);
       return ok(t.name + ' dikuasai. ' + t.desc);
+    }
+    if (type === 'buildMonument') return buildMonumentFor(state, k, pc);
+    if (type === 'convertTechPrestige') {
+      if (k.tech.unlocked.length < TECHNOLOGIES.length)
+        return no('Poin teknologi masih dibutuhkan untuk meneliti teknologi yang belum dikuasai.');
+      if ((k.techPrestige || 0) >= 200)
+        return no('Kemasyhuran ilmu dinasti sudah mencapai batasnya; cendekiawan negeri jauh pun sudah mengenal namamu.');
+      if (k.tech.points < 20)
+        return no('Menukar kemasyhuran ilmu butuh 20 poin teknologi; tersedia ' + Math.floor(k.tech.points) + '.');
+      k.tech.points = round1(k.tech.points - 20);
+      k.techPrestige = Math.min(200, (k.techPrestige || 0) + 6);
+      k.prestige = (k.prestige || 0) + 6;
+      pc.prestige += 3;
+      return ok('Karya para cendekiawan istana diterbitkan ke negeri jauh: 20 poin teknologi menjadi 6 prestise.');
     }
     if (type === 'sendGift') {
       if (!target || !target.alive || target.id === k.id) return no('Sasaran hadiah tidak valid.');
@@ -9910,7 +10062,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     AMBITIONS: AMBITIONS, EDUCATION_FOCUSES: EDUCATION_FOCUSES,
     FAITHS: FAITHS, CULTURES: CULTURES,
     localPrice: localPrice, provincePrices: provincePrices,
-    peaceTermsPreview: peaceTermsPreview, effectiveRuler: effectiveRuler
+    peaceTermsPreview: peaceTermsPreview, effectiveRuler: effectiveRuler,
+    monumentCostOf: monumentCostOf
   };
 });
 
@@ -12603,7 +12756,46 @@ CivitasI18N.register('en', 'engine', {
   "Sumur tercemar di ": "The fouled wells of ",
   "Sumur-sumur kota berbau busuk dan warga jatuh sakit; air bersih jadi barang langka.": "The city wells reek and townsfolk fall ill; clean water becomes a scarce good.",
   "Tidak ada pakta pertahanan dengan ": "There is no defensive pact with ",
-  "Utusan perkawinan ke ": "The marriage envoy to "
+  "Utusan perkawinan ke ": "The marriage envoy to ",
+  " berdiri seharga ": " stands, built for ",
+  " emas masuk. Pendeta menyebutnya penjarahan makam leluhur.": " gold enters the treasury. The priests call it plundering an ancestral tomb.",
+  " emas tunai; kas tidak cukup dan monumen tidak dibangun dengan utang.": " gold in cash; the treasury falls short and a monument is not built on debt.",
+  " emas. Kas terisi, tetapi para pedagang asing bersumpah tidak kembali.": " gold. The treasury fills, but the foreign merchants swear never to return.",
+  " emas. Prestise naik ": " gold. Prestige rises by ",
+  " emas; nama dinasti terukir untuk abad-abad berikutnya.": " gold; the dynasty's name is carved for the centuries to come.",
+  " meresmikan monumen dinasti tingkat ": " inaugurates a dynastic monument of tier ",
+  ", legitimasi menguat, dan biaya rawatnya berjalan tiap bulan.": ", legitimacy strengthens, and its upkeep runs every month.",
+  "Ambil harta karunnya untuk kas": "Take its treasure for the treasury",
+  "Bea gerbang kafilah mengumpulkan ": "The caravan gate toll collects ",
+  "Biarkan kafilah berdagang sendiri": "Let the caravan trade on its own",
+  "Cendekiawan istana menggali dan mencatat reruntuhan: poin teknologi dan prestise naik.": "Court scholars excavate and record the ruins: technology points and prestige rise.",
+  "Danai penggalian para cendekiawan": "Fund the scholars' excavation",
+  "Emas dan permata ruang bawah tanah disita istana: kas besar, Pendeta dan rakyat menyebutnya penjarahan makam.": "The vault's gold and gems are seized by the court: a great sum, but priests and people call it tomb-plundering.",
+  "Gerbang kuno disucikan menjadi tempat ziarah; Pendeta memuji takhta dan peziarah menghidupkan jalan menuju reruntuhan.": "The ancient gate is consecrated as a pilgrimage site; the priests praise the throne and pilgrims enliven the road to the ruins.",
+  "Harta ruang bawah tanah reruntuhan disita untuk kas: ": "The ruins' vault treasure is seized for the treasury: ",
+  "Jadikan tempat suci dan ziarah": "Make it a holy pilgrimage site",
+  "Kafilah asing disambut sebagai tamu istana; pasar penuh rempah dan kaca, dan nama takhta harum di negeri jauh.": "The foreign caravan is welcomed as guests of the court; the market fills with spices and glass, and the throne's name is praised in distant lands.",
+  "Kafilah besar dari negeri jauh singgah membawa rempah, kaca, dan kabar istana asing.": "A great caravan from a distant land stops by, carrying spices, glass and news of foreign courts.",
+  "Kafilah Dagang Asing": "A Foreign Trade Caravan",
+  "Karya para cendekiawan istana diterbitkan ke negeri jauh: 20 poin teknologi menjadi 6 prestise.": "The court scholars' works are published in distant lands: 20 technology points become 6 prestige.",
+  "Kemasyhuran ilmu dinasti sudah mencapai batasnya; cendekiawan negeri jauh pun sudah mengenal namamu.": "The dynasty's fame for learning has reached its limit; even scholars in distant lands know your name.",
+  "Menukar kemasyhuran ilmu butuh 20 poin teknologi; tersedia ": "Trading fame for learning needs 20 technology points; available: ",
+  "Monumen dinasti sudah mencapai kemegahan tertinggi yang bisa dibangun manusia.": "The dynastic monument has reached the greatest splendour human hands can build.",
+  "Monumen dinasti tingkat ": "Dynastic monument tier ",
+  "Monumen tahap berikutnya butuh ": "The next monument tier needs ",
+  "Pasar tetap ramai tanpa campur tangan istana.": "The market stays lively without the court's interference.",
+  "Pekerja menemukan gerbang batu dan ruang bawah tanah peninggalan kerajaan yang telah lama hilang.": "Workers uncover a stone gate and vaults left by a kingdom long vanished.",
+  "Pendeta menyucikan gerbang kuno: legitimasi dan kesetiaan Pendeta naik, peziarah berdatangan.": "The priests consecrate the ancient gate: legitimacy and priestly loyalty rise, and pilgrims arrive.",
+  "Pengawalan, gudang, dan pesta pasar: reputasi dan faksi Pedagang naik, rute dagang hidup.": "Escorts, warehouses and a market feast: reputation and the Merchant faction rise, and trade routes come alive.",
+  "Penggalian reruntuhan kuno menemukan prasasti dan teknik bangunan lama; poin teknologi dan prestise dinasti naik.": "Excavating the ancient ruins uncovers inscriptions and old building techniques; technology points and dynastic prestige rise.",
+  "Poin teknologi masih dibutuhkan untuk meneliti teknologi yang belum dikuasai.": "Technology points are still needed to research technologies not yet mastered.",
+  "Pungut bea masuk kafilah": "Levy a caravan entry toll",
+  "Reruntuhan dibiarkan tidur; tidak ada yang diganggu.": "The ruins are left to sleep; nothing is disturbed.",
+  "Reruntuhan Kuno Ditemukan": "Ancient Ruins Discovered",
+  "Sambut kafilah sebagai tamu istana": "Welcome the caravan as court guests",
+  "Setiap unta dan peti membayar bea gerbang: kas terisi, pedagang asing dan faksi Pedagang tersinggung.": "Every camel and crate pays the gate toll: the treasury fills, but foreign merchants and the Merchant faction take offence.",
+  "Tukang dan pemahat masih menyelesaikan tahap monumen terakhir; tahap berikutnya menunggu dua tahun.": "Masons and carvers are still finishing the last monument tier; the next waits two years.",
+  "Tutup kembali gerbangnya": "Seal the gate again"
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -14499,7 +14691,13 @@ CivitasI18N.register('en', 'ui', {
   "Di pasar, harga pangan dan kabar jalan lebih cepat sampai daripada laporan resmi, Baginda. Dengarkan juga suara dari bawah.": "At the market, food prices and road news arrive faster than official reports, Your Majesty. Listen to voices from below as well.",
   "Tidak ada ancaman besar yang terlihat, Baginda, tetapi justru saat tenang inilah jaringan asing paling berani bergerak.": "No great threat is visible, Your Majesty, but quiet times are exactly when foreign networks dare to move most.",
   "Tinjau keputusan bulan lalu sebelum membuat yang baru, Baginda. Kerajaan yang belajar dari catatannya jarang mengulang kesalahan.": "Review last month's decisions before making new ones, Your Majesty. A kingdom that learns from its records rarely repeats its mistakes.",
-  "Putus Pakta Pertahanan": "Break Defensive Pact"
+  "Putus Pakta Pertahanan": "Break Defensive Pact",
+  " berdiri untuk nama dinasti. Tahap berikutnya ": " stands for the dynasty's name. The next tier costs ",
+  " emas tunai, prestise naik, legitimasi menguat perlahan, dan biaya rawatnya berjalan tiap bulan. Kas melimpah lebih baik terukir di batu daripada membusuk di gudang.": " gold in cash; prestige rises, legitimacy slowly strengthens, and upkeep runs every month. An overflowing treasury is better carved in stone than rotting in a warehouse.",
+  "Bangun Monumen Dinasti": "Build a Dynastic Monument",
+  "Monumen Dinasti": "Dynastic Monument",
+  "Monumen tingkat ": "Monument tier ",
+  "Tukar 20 Poin Ilmu Jadi Prestise": "Trade 20 Learning Points for Prestige"
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -15831,7 +16029,46 @@ CivitasI18N.register('zh', 'engine', {
   "Sumur tercemar di ": "被污染的水井位于",
   "Sumur-sumur kota berbau busuk dan warga jatuh sakit; air bersih jadi barang langka.": "城市水井恶臭，市民病倒；清洁水成了稀缺品。",
   "Tidak ada pakta pertahanan dengan ": "与",
-  "Utusan perkawinan ke ": "前往"
+  "Utusan perkawinan ke ": "前往",
+  " berdiri seharga ": " 已落成，花费 ",
+  " emas masuk. Pendeta menyebutnya penjarahan makam leluhur.": " 金币入库。祭司称之为盗掘祖坟。",
+  " emas tunai; kas tidak cukup dan monumen tidak dibangun dengan utang.": " 金币现金；国库不足，而纪念碑不能靠借债建造。",
+  " emas. Kas terisi, tetapi para pedagang asing bersumpah tidak kembali.": " 金币。国库充盈，但外国商人发誓永不再来。",
+  " emas. Prestise naik ": " 金币。威望上升 ",
+  " emas; nama dinasti terukir untuk abad-abad berikutnya.": " 金币；王朝之名将镌刻数百年。",
+  " meresmikan monumen dinasti tingkat ": " 为第",
+  ", legitimasi menguat, dan biaya rawatnya berjalan tiap bulan.": "，合法性增强，维护费用每月支出。",
+  "Ambil harta karunnya untuk kas": "取其宝藏充入国库",
+  "Bea gerbang kafilah mengumpulkan ": "商队入城税共收 ",
+  "Biarkan kafilah berdagang sendiri": "让商队自行贸易",
+  "Cendekiawan istana menggali dan mencatat reruntuhan: poin teknologi dan prestise naik.": "宫廷学者发掘并记录遗迹：科技点与威望上升。",
+  "Danai penggalian para cendekiawan": "资助学者发掘",
+  "Emas dan permata ruang bawah tanah disita istana: kas besar, Pendeta dan rakyat menyebutnya penjarahan makam.": "地窖中的金银珠宝被宫廷没收：数额巨大，但祭司与百姓称之为盗墓。",
+  "Gerbang kuno disucikan menjadi tempat ziarah; Pendeta memuji takhta dan peziarah menghidupkan jalan menuju reruntuhan.": "古门被祝圣为朝圣之地；祭司赞颂王座，朝圣者使通往遗迹的道路热闹起来。",
+  "Harta ruang bawah tanah reruntuhan disita untuk kas: ": "遗迹地窖宝藏被没收充入国库：",
+  "Jadikan tempat suci dan ziarah": "将其设为圣地与朝圣地",
+  "Kafilah asing disambut sebagai tamu istana; pasar penuh rempah dan kaca, dan nama takhta harum di negeri jauh.": "外国商队被迎为宫廷贵宾；市场满是香料与玻璃，王座之名远播异邦。",
+  "Kafilah besar dari negeri jauh singgah membawa rempah, kaca, dan kabar istana asing.": "一支来自远方的庞大商队停驻，带来香料、玻璃与异邦宫廷的消息。",
+  "Kafilah Dagang Asing": "外国贸易商队",
+  "Karya para cendekiawan istana diterbitkan ke negeri jauh: 20 poin teknologi menjadi 6 prestise.": "宫廷学者的著作传遍远方：20 点科技化为 6 点威望。",
+  "Kemasyhuran ilmu dinasti sudah mencapai batasnya; cendekiawan negeri jauh pun sudah mengenal namamu.": "王朝的学术声望已达极限；连远方学者都知晓你的名字。",
+  "Menukar kemasyhuran ilmu butuh 20 poin teknologi; tersedia ": "以学术换声望需要 20 点科技；现有 ",
+  "Monumen dinasti sudah mencapai kemegahan tertinggi yang bisa dibangun manusia.": "王朝纪念碑已达人力所能建造的极致辉煌。",
+  "Monumen dinasti tingkat ": "王朝纪念碑第 ",
+  "Monumen tahap berikutnya butuh ": "下一阶段纪念碑需要 ",
+  "Pasar tetap ramai tanpa campur tangan istana.": "没有宫廷干预，市场依然热闹。",
+  "Pekerja menemukan gerbang batu dan ruang bawah tanah peninggalan kerajaan yang telah lama hilang.": "工人们发现了早已消失的王国留下的石门与地窖。",
+  "Pendeta menyucikan gerbang kuno: legitimasi dan kesetiaan Pendeta naik, peziarah berdatangan.": "祭司祝圣古门：合法性与祭司忠诚上升，朝圣者纷至沓来。",
+  "Pengawalan, gudang, dan pesta pasar: reputasi dan faksi Pedagang naik, rute dagang hidup.": "护卫、仓库与市场盛宴：声誉与商人派系上升，商路活跃起来。",
+  "Penggalian reruntuhan kuno menemukan prasasti dan teknik bangunan lama; poin teknologi dan prestise dinasti naik.": "发掘古代遗迹发现了铭文与古老的建筑技艺；科技点与王朝威望上升。",
+  "Poin teknologi masih dibutuhkan untuk meneliti teknologi yang belum dikuasai.": "科技点仍需用于研究尚未掌握的技术。",
+  "Pungut bea masuk kafilah": "征收商队入城税",
+  "Reruntuhan dibiarkan tidur; tidak ada yang diganggu.": "遗迹继续沉睡，无人打扰。",
+  "Reruntuhan Kuno Ditemukan": "发现古代遗迹",
+  "Sambut kafilah sebagai tamu istana": "迎商队为宫廷贵宾",
+  "Setiap unta dan peti membayar bea gerbang: kas terisi, pedagang asing dan faksi Pedagang tersinggung.": "每匹骆驼与每箱货物都要缴入城税：国库充盈，但外国商人与商人派系心生不满。",
+  "Tukang dan pemahat masih menyelesaikan tahap monumen terakhir; tahap berikutnya menunggu dua tahun.": "工匠与雕刻师仍在完成上一阶段纪念碑；下一阶段需等两年。",
+  "Tutup kembali gerbangnya": "重新封闭石门"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -17701,7 +17938,13 @@ CivitasI18N.register('zh', 'ui', {
   "Di pasar, harga pangan dan kabar jalan lebih cepat sampai daripada laporan resmi, Baginda. Dengarkan juga suara dari bawah.": "陛下，在市场上，粮价和道路消息比官方报告到得更快。也请听听来自下层的声音。",
   "Tidak ada ancaman besar yang terlihat, Baginda, tetapi justru saat tenang inilah jaringan asing paling berani bergerak.": "陛下，眼下看不到重大威胁，但恰恰是这种平静时候，外国网络最敢行动。",
   "Tinjau keputusan bulan lalu sebelum membuat yang baru, Baginda. Kerajaan yang belajar dari catatannya jarang mengulang kesalahan.": "陛下，在做新决定之前，请先回顾上个月的决定。从记录中学习的王国很少重蹈覆辙。",
-  "Putus Pakta Pertahanan": "撕毁防御条约"
+  "Putus Pakta Pertahanan": "撕毁防御条约",
+  " berdiri untuk nama dinasti. Tahap berikutnya ": " 为王朝之名而立。下一阶段需要 ",
+  " emas tunai, prestise naik, legitimasi menguat perlahan, dan biaya rawatnya berjalan tiap bulan. Kas melimpah lebih baik terukir di batu daripada membusuk di gudang.": " 金币现金；威望上升，合法性缓缓增强，维护费用每月支出。满溢的国库与其在仓库中腐朽，不如镌刻于石。",
+  "Bangun Monumen Dinasti": "建造王朝纪念碑",
+  "Monumen Dinasti": "王朝纪念碑",
+  "Monumen tingkat ": "纪念碑等级 ",
+  "Tukar 20 Poin Ilmu Jadi Prestise": "以 20 点学术换威望"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -24001,7 +24244,7 @@ function wayOutHTML() {
 
 function personLine(c, note) {
   if (!c) return '<p class="muted">—</p>';
-  return '<div class="row-item clickable" data-act="char" data-id="' + esc(c.id) + '">' + portrait(c) +
+  return '<div class="row-item clickable" tabindex="0" role="button" data-act="char" data-id="' + esc(c.id) + '">' + portrait(c) +
     '<div class="grow"><div class="t">' + esc(c.name) +
     (c.epithet ? ' <span class="chip epithet-chip">' + esc(c.epithet) + '</span>' : '') +
     '</div><div class="small muted">' +
@@ -24648,6 +24891,7 @@ function throneSituation(d) {
     bumper: 'rapat', festival: 'rapat', prodigy: 'rapat',
     riverDam: 'diplomasi', shipwreck: 'diplomasi',
     governorInheritance: 'pemberontakan', cleanWater: 'wabah',
+    foreignCaravan: 'diplomasi', ancientRuins: 'pembangunan',
     heirIllness: 'suksesi', nobleHostage: 'diplomasi',
     diplomacy: 'diplomasi',
     alliance: 'diplomasi', tribute: 'diplomasi', embargo: 'diplomasi',
@@ -24670,7 +24914,8 @@ function throneSituation(d) {
 }
 function throneImportant(d) {
   var kind = String((d && (d.kind || d.type)) || '');
-  if (['festival', 'bumper', 'mine', 'prodigy', 'migrants'].indexOf(kind) >= 0) return false;
+  if (['festival', 'bumper', 'mine', 'prodigy', 'migrants',
+    'foreignCaravan', 'ancientRuins'].indexOf(kind) >= 0) return false;
   return true;   /* bencana, perang, makar, krisis, faksi, dan jenis baru mesin */
 }
 /* Pilihan mesin -> klip titah baku + siapa yang bereaksi, baik atau berat. */
@@ -24736,7 +24981,13 @@ function throneChoiceVoice(c, situation) {
     heirDivide: ['diplomasi', 'bendahara', 'baik'],
     aqueduct: ['bangun', 'rakyat', 'baik'],
     wellsGuard: ['patroli', 'rakyat', 'baik'],
-    waterCart: ['bantu_rakyat', 'rakyat', 'baik']
+    waterCart: ['bantu_rakyat', 'rakyat', 'baik'],
+    /* Event positif terbaru (kafilah asing/reruntuhan kuno). */
+    caravanWelcome: ['diplomasi', 'bendahara', 'baik'],
+    caravanTax: ['pajak_darurat', 'bendahara', 'berat'],
+    ruinsExcavate: ['bangun', 'penasihat', 'baik'],
+    ruinsShrine: ['bantu_rakyat', 'penasihat', 'baik'],
+    ruinsLoot: ['tegas', 'penasihat', 'berat']
   };
   if (exact[c.id]) return exact[c.id];
   var t = (String(c.id || '') + ' ' + String(c.label || '')).toLowerCase();
@@ -25667,6 +25918,15 @@ function economySprintHTML(k) {
     '</div><div class="k">Poin teknologi</div></div>' +
     '<div class="stat"><div class="v">' + unlocked.length + (techs.length ? ' / ' + techs.length : '') +
     '</div><div class="k">Sudah diteliti</div></div></div>' +
+    '<h3>Monumen Dinasti</h3>' +
+    '<p class="small muted">Monumen tingkat ' + num(k.monumentLevel || 0) +
+    ' berdiri untuk nama dinasti. Tahap berikutnya ' +
+    (E.monumentCostOf ? num(E.monumentCostOf(k)) : '—') +
+    ' emas tunai, prestise naik, legitimasi menguat perlahan, dan biaya rawatnya berjalan tiap bulan. Kas melimpah lebih baik terukir di batu daripada membusuk di gudang.</p>' +
+    '<div class="btn-row"><button class="btn primary" data-act="engine" data-type="buildMonument">Bangun Monumen Dinasti</button>' +
+    (unlocked.length >= techs.length && techs.length
+      ? '<button class="btn light" data-act="engine" data-type="convertTechPrestige">Tukar 20 Poin Ilmu Jadi Prestise</button>' : '') +
+    '</div>' +
     (techs.length ? techs.map(function (t) {
       var done = unlocked.some(function (x) { return String(x) === String(t.id); });
       return '<div class="row-item"><span class="ev-glyph">' + icon(done ? 'star' : 'book') + '</span><div class="grow">' +
@@ -26399,7 +26659,7 @@ function chronicleHTML(showEntries) {
     (rulers.length ? rulers.map(function (r) {
         var person = byId(S.characters, r.characterId);
         return '<div class="row-item' + (person ? ' clickable' : '') + '"' +
-          (person ? ' data-act="char" data-id="' + esc(person.id) + '"' : '') + '>' +
+          (person ? ' tabindex="0" role="button" data-act="char" data-id="' + esc(person.id) + '"' : '') + '>' +
           (person ? portrait(person) : '') +
           '<div class="grow"><div class="t">' + esc(r.name) + epithetChip(r.epithet) +
           (r.alive ? ' <span class="chip green">hidup</span>' : '') + '</div>' +
@@ -26641,7 +26901,7 @@ function viewKingdom() {
     '<div class="panel"><h2>Provinsi Kerajaan</h2><div class="table-wrap"><table>' +
     '<thead><tr><th>Provinsi</th><th>Tanah</th><th class="num">Penduduk</th><th class="num">Makmur</th><th class="num">Resah</th></tr></thead><tbody>' +
     provs.map(function (p) {
-      return '<tr class="clickable" data-act="goto-province" data-id="' + esc(p.id) + '"><td><b>' + esc(p.name) + '</b>' +
+      return '<tr class="clickable" tabindex="0" role="button" data-act="goto-province" data-id="' + esc(p.id) + '"><td><b>' + esc(p.name) + '</b>' +
         (p.capital ? ' <span class="chip">ibu kota</span>' : '') +
         '<div class="small muted">' + esc(cityTierInfo(p).name) + '</div></td><td>' +
         esc(constName(E.TERRAIN, p.terrain, TERRAIN_ID)) + '<div class="small muted">' +
@@ -27139,7 +27399,7 @@ function viewDynasty() {
     (k ? '<p class="small muted">Menurut ' + esc(constName(E.SUCCESSION, k.succession)) +
       '. Yang dipenjara atau dicabut hak warisnya dilewati.</p>' +
       (order.length ? order.slice(0, 12).map(function (c, i) {
-        return '<div class="row-item clickable" data-act="char" data-id="' + esc(c.id) + '">' +
+        return '<div class="row-item clickable" tabindex="0" role="button" data-act="char" data-id="' + esc(c.id) + '">' +
           '<span class="rank">' + (i + 1) + '</span>' + portrait(c) +
           '<div class="grow"><div class="t">' + esc(c.name) + '</div><div class="small muted">' +
           age(c) + ' tahun · kesehatan ' + num(c.health) + '</div></div></div>';
@@ -27566,7 +27826,7 @@ function viewPolitics() {
     '<p class="small muted">Pejabat terkuat yang hidup di istanamu menurut bidangnya. Ketuk untuk lembarnya.</p>' +
     council.map(function (r) {
       var c = best(r[1]);
-      return c ? '<div class="row-item clickable" data-act="char" data-id="' + esc(c.id) + '">' + portrait(c) +
+      return c ? '<div class="row-item clickable" tabindex="0" role="button" data-act="char" data-id="' + esc(c.id) + '">' + portrait(c) +
         '<div class="grow"><div class="small muted" style="letter-spacing:.12em;text-transform:uppercase">' + r[0] +
         '</div><div class="t">' + esc(c.name) + '</div><div class="small muted">' + STAT_ID[r[1]] + ' ' +
         num((c.stats || {})[r[1]]) + ' · ' + age(c) + ' tahun</div></div></div>' : '';
@@ -27827,6 +28087,13 @@ document.addEventListener('keydown', function (ev) {
 });
 window.addEventListener('scroll', function () { if (tour) positionTour(); }, { passive: true });
 
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  var el = ev.target.closest ? ev.target.closest('.clickable[data-act]') : null;
+  if (!el || /BUTTON|INPUT|SELECT|TEXTAREA|A/.test(el.tagName)) return;
+  ev.preventDefault();
+  el.click();
+});
 document.addEventListener('click', function (ev) {
   var el = ev.target.closest('[data-act]');
   if (!el) return;
