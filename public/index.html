@@ -1525,7 +1525,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'totalEclipse', name: 'Gerhana Matahari Total', icon: '🌑', desc: 'Siang menjadi malam di atas ibu kota; burung pulang ke sarang dan rakyat membaca pertanda pada langit yang gelap.' },
     { id: 'landslide', name: 'Tanah Longsor', icon: '⛰', desc: 'Lereng basah runtuh menimbun jalan, tambang, dan kampung di kaki bukit; karavan berhenti dan debu menutup lembah.' },
     { id: 'heatwave', name: 'Gelombang Panas', icon: '☀', desc: 'Panas menyengat berminggu-minggu: sumur menyusut, ladang retak, dan pekerja kota tumbang di jalanan.' },
-    { id: 'sandstorm', name: 'Badai Pasir', icon: '🏜', desc: 'Angin gurun menimbun jalan dagang, sumur, dan pasar dengan pasir; karavan hilang di antara bukit pasir.' }
+    { id: 'sandstorm', name: 'Badai Pasir', icon: '🏜', desc: 'Angin gurun menimbun jalan dagang, sumur, dan pasar dengan pasir; karavan hilang di antara bukit pasir.' },
+    { id: 'tsunami', name: 'Tsunami', icon: '🌊', desc: 'Gelombang raksasa menyapu pelabuhan dan perkampungan nelayan; perahu, gudang ikan, dan jalan pesisir porak-poranda.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2858,7 +2859,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     nobleDuel: 0.45, feudalLevyRefusal: 0.6, royalHuntAccident: 0.5,
     monasteryLandDispute: 0.45, saltCrisis: 0.5,
     twinHeirs: 0.5, merchantBankRun: 0.55, forestFire: 0.7, frozenRiver: 0.55,
-    totalEclipse: 0.4, landslide: 0.75, heatwave: 0.8, sandstorm: 0.75 };
+    totalEclipse: 0.4, landslide: 0.75, heatwave: 0.8, sandstorm: 0.75,
+    tsunami: 0.9 };
   function crisisPolicyText(id, food) {
     var texts = {
       granary: { label: 'Buka lumbung kerajaan',
@@ -3023,6 +3025,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       sandClear: { label: 'Kerahkan regu pembersih jalan dan sumur', desc: 'Regu istana menggali jalan, sumur, dan pasar dari timbunan pasir: rute dagang pulih cepat, dibayar dari kas.' },
       sandOasis: { label: 'Pindahkan pasar ke oasis terdekat', desc: 'Pasar dan karavan dialihkan ke oasis: dagang turun sementara, tetapi rakyat bernapas dan keresahan mereda.' },
       sandWait: { label: 'Tunggu angin reda sendiri', desc: 'Tanpa biaya istana pasir dibiarkan menimbun: jalan dan sumur seret lebih lama, kemakmuran provinsi turun.' },
+      tsunamiDike: { label: 'Bangun tanggul dan pindah pasar ke tanah tinggi', desc: 'Tanggul batu dan pasar baru di tanah tinggi melindungi pelabuhan: infrastruktur pulih, keresahan turun, kas membayar besar.' },
+      tsunamiEvacuate: { label: 'Evakuasi armada dan kampung nelayan', desc: 'Kapal ditarik ke laut dalam dan nelayan dipindah sementara: penduduk selamat dan keresahan turun, sebagian kapal dan dagang hilang.' },
+      tsunamiWait: { label: 'Diamkan, biar pesisir pulih sendiri', desc: 'Tanpa biaya istana pelabuhan rusak lama: kemakmuran dan infrastruktur pesisir turun, keresahan naik.' },
       ignore: { label: 'Abaikan',
         desc: 'Tanpa kebijakan: krisis memburuk tiap bulan dan biaya serta keresahan naik.' }
     };
@@ -3741,6 +3746,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         plan('sandOasis', { relief: 0.85, ends: true,
           cost: 20 + labor * 0.28 * sev }),
         plan('sandWait', { relief: 0.5, ends: true, cost: 0 }),
+        ignore];
+    } else if (e.type === 'tsunami') {
+      plans = [plan('tsunamiDike', { relief: 1, ends: true,
+          cost: 55 + labor * 0.65 * sev }),
+        plan('tsunamiEvacuate', { relief: 0.85, ends: true,
+          cost: 30 + labor * 0.38 * sev }),
+        plan('tsunamiWait', { relief: 0.5, ends: true, cost: 0 }),
         ignore];
     } else if (e.type === 'spyCaught') {
       plans = [plan('spyInterrogate', { relief: 1, ends: true,
@@ -4716,6 +4728,34 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         : pl.id === 'sandOasis'
         ? 'Pasar ' + names + ' dipindah ke oasis terdekat; dagang menyusut, tetapi sumur dan naungan membuat rakyat tenang.'
         : 'Pasir di ' + names + ' dibiarkan menimbun jalan dan sumur; karavan memutar jauh dan pasar sepi berminggu-minggu.';
+    } else if (pl.id === 'tsunamiDike' || pl.id === 'tsunamiEvacuate' ||
+        pl.id === 'tsunamiWait') {
+      provs.forEach(function (p) {
+        if (pl.id === 'tsunamiDike') {
+          p.infrastructure = clamp(p.infrastructure + 7, 0, 100);
+          p.unrest = clamp(p.unrest - 7, 0, 100);
+          p.scarcity = clamp(p.scarcity - 6, 0, 92);
+          p.prosperity = clamp(p.prosperity + 3, 5, 100);
+        } else if (pl.id === 'tsunamiEvacuate') {
+          p.prosperity = clamp(p.prosperity - 3, 5, 100);
+          p.unrest = clamp(p.unrest - 5, 0, 100);
+          p.foodSecurity = clamp((p.foodSecurity || 60) + 4, 0, 100);
+        } else {
+          p.prosperity = clamp(p.prosperity - 8, 5, 100);
+          p.infrastructure = clamp(p.infrastructure - 7, 0, 100);
+          p.unrest = clamp(p.unrest + 9, 0, 100);
+        }
+      });
+      if (pl.id === 'tsunamiEvacuate' && k.army && (k.army.navy || 0) > 0) {
+        k.army.navy = Math.max(0, k.army.navy - 1);
+      }
+      state.events = state.events.filter(function (x) { return x.id !== e.id; });
+      refreshTradeRoutes(state);
+      msg = pl.id === 'tsunamiDike'
+        ? 'Tanggul batu dan pasar tanah tinggi dibangun di ' + names + '; gelombang berikutnya akan disambut tembok, bukan kampung nelayan.'
+        : pl.id === 'tsunamiEvacuate'
+        ? 'Armada dan kampung nelayan ' + names + ' dievakuasi sebelum gelombang kedua; penduduk selamat meski sebagian kapal hilang.'
+        : 'Pesisir ' + names + ' dibiarkan porak-poranda; pelabuhan rusak lama dan nelayan menuntut jawaban takhta.';
     } else if (pl.id === 'bankGuarantee' || pl.id === 'bankAudit' ||
         pl.id === 'bankLetFall') {
       if (pl.id === 'bankGuarantee') {
@@ -5001,6 +5041,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (kind && afford(by.sandClear, 70)) choice = 'sandClear';
       else if ((pers.economy || 0.5) >= 0.5 && afford(by.sandOasis, 40)) choice = 'sandOasis';
       else choice = 'sandWait';
+    } else if (e.type === 'tsunami') {
+      if ((kind || (pers.economy || 0.5) >= 0.55) && afford(by.tsunamiDike, 90)) choice = 'tsunamiDike';
+      else if (afford(by.tsunamiEvacuate, 50)) choice = 'tsunamiEvacuate';
+      else choice = 'tsunamiWait';
     } else if (e.type === 'spyCaught') {
       /* Kejam mengeksekusi, diplomat menukar, yang lain mengorek
        * jaringannya sampai habis. */
@@ -6742,6 +6786,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         return o.alive && (!pk || o.id !== pk.id) && k.alliances.indexOf(o.id) < 0 &&
           (k.defensivePacts || []).indexOf(o.id) < 0 && o.vassalOf !== k.id && k.vassalOf !== o.id &&
           !activeWarBetween(state, k.id, o.id) && o.gold > 60 &&
+          !((k.truces || {})[o.id] >= state.date.year) &&
           absMonth(state) - (k.envoyAt['threaten:' + o.id] || -99999) >= 12 &&
           mine > armyPower(state, o, null, true) * 1.35;
       });
@@ -9214,7 +9259,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     nobleDuel: 3, feudalLevyRefusal: 4, royalHuntAccident: 3,
     monasteryLandDispute: 4, saltCrisis: 5,
     twinHeirs: 4, merchantBankRun: 4, forestFire: 3, frozenRiver: 2,
-    totalEclipse: 2, landslide: 4, heatwave: 3, sandstorm: 3 };
+    totalEclipse: 2, landslide: 4, heatwave: 3, sandstorm: 3, tsunami: 4 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -9224,7 +9269,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'bridgeCollapse', 'harborSilting', 'nobleDuel', 'feudalLevyRefusal',
     'royalHuntAccident', 'monasteryLandDispute', 'saltCrisis',
     'twinHeirs', 'merchantBankRun', 'forestFire', 'frozenRiver',
-    'totalEclipse', 'landslide', 'heatwave', 'sandstorm'];
+    'totalEclipse', 'landslide', 'heatwave', 'sandstorm', 'tsunami'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -9321,6 +9366,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (kind === 'heatwave') return ['heatWells', 'heatSiesta', 'heatHarvestEarly', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'sandstorm') return ['sandClear', 'sandOasis', 'sandWait', 'ignore']
+      .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'tsunami') return ['tsunamiDike', 'tsunamiEvacuate', 'tsunamiWait', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'commanderAudience') return [
       { id: 'cmdRotate', label: 'Rotasi pasukan perbatasan', desc: 'Pasukan lelah ditarik dan diganti yang segar: moral dan ketahanan naik, kas membayar logistik.' },
@@ -9510,6 +9557,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextBorderWardenAudience !== 'number') th.nextBorderWardenAudience = now + 24;
     if (typeof th.nextCensusAudience !== 'number') th.nextCensusAudience = now + 20;
     if (typeof th.nextLighthouseAudience !== 'number') th.nextLighthouseAudience = now + 26;
+    if (typeof th.nextForesterAudience !== 'number') th.nextForesterAudience = now + 28;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -11111,6 +11159,62 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextLighthouseAudience = now + 54;
     return true;
   }
+  /* Audiensi Kepala Penjaga Hutan: provinsi hutan, stok kayu, harga
+   * kayu, dan perampok hutan nyata — hutan larangan, tebang besar,
+   * atau hak tebang desa mengikat medan, komoditas, dan faksi. */
+  function maybeForesterDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextForesterAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'foresterAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var forests = provs.filter(function (p) { return p.terrain === 'forest'; });
+    var woodStock = provs.reduce(function (a, p) {
+      return a + ((p.stocks && p.stocks.wood) || 0); }, 0);
+    if (!forests.length && woodStock >= 40) {
+      th.nextForesterAudience = now + 18; return false;
+    }
+    var biggest = (forests.length ? forests : provs).slice().sort(function (a, b) {
+      return b.population - a.population || a.id - b.id; })[0];
+    if (!biggest) { th.nextForesterAudience = now + 12; return false; }
+    var bandits = (state.events || []).filter(function (e) {
+      return e.type === 'bandits' && e.monthsLeft > 0 &&
+        (e.provinceIds || []).some(function (id) {
+          var p = prov(state, id); return p && p.ownerId === k.id; });
+    }).length;
+    var woodPrice = state.market && state.market.prices
+      ? (state.market.prices.wood || 0) : 0;
+    var court = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+        c.id !== k.rulerId && ageOf(state, c) >= 26; });
+    var master = court.sort(function (a, b) {
+      return ((b.stats.stewardship || 0) + (b.stats.martial || 0)) -
+        ((a.stats.stewardship || 0) + (a.stats.martial || 0)) || a.id - b.id; })[0];
+    var masterName = master ? master.name : 'Kepala penjaga hutan istana';
+    var text = 'Baginda, ' + forests.length +
+      ' provinsi hutan kita, yang terbesar ' + biggest.name +
+      ', stok kayu negeri ' + Math.round(woodStock) +
+      ' dan harga kayu ' + woodPrice.toFixed(1) +
+      ' emas, dengan ' + bandits +
+      ' gerombolan perampok masih bersembunyi di pepohonan. ' +
+      'Perintahkan hutan larangan istana, tebang besar-besaran untuk ' +
+      'kas dan bengkel, bagi hak tebang ke desa hutan, atau biarkan ' +
+      'penjaga mencatat sendiri.';
+    var choices = [
+      { id: 'forestReserve', label: 'Tetapkan hutan larangan istana', desc: 'Penjaga hutan dan larangan tebang liar: keresahan provinsi hutan turun, Pendeta senang, stok kayu pulih selama 60 bulan, kas membayar.' },
+      { id: 'forestClearcut', label: 'Tebang besar-besaran untuk kas', desc: 'Kayu hutan dijual dan dikirim ke bengkel sekarang: emas dan stok kayu masuk, keresahan provinsi hutan naik dan Pendeta tersinggung.' },
+      { id: 'forestVillageRights', label: 'Bagi hak tebang ke desa hutan', desc: 'Desa hutan boleh menebang berpiagam dan membayar iuran kecil: kemakmuran provinsi hutan dan kesetiaan Pedagang naik.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Penjaga hutan pulang ke pondoknya; pohon, perampok, dan penebang liar apa adanya.' }];
+    var d = addDecision(state, { kind: 'foresterAudience', key: 'foresterAudience',
+      kingdomId: k.id, characterId: master ? master.id : k.rulerId,
+      icon: '🌲', provinceId: biggest.id, choices: choices,
+      title: 'Audiensi Kepala Penjaga Hutan ' + masterName,
+      text: '"' + text + '" — ' + masterName +
+        ', kepala penjaga hutan, menghadap langsung di singgasana.' });
+    if (!d) { th.nextForesterAudience = now + 3; return false; }
+    th.nextForesterAudience = now + 48;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -11147,6 +11251,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeBorderWardenDecision(state, k, th)) return;
     if (maybeCensusDecision(state, k, th)) return;
     if (maybeLighthouseDecision(state, k, th)) return;
+    if (maybeForesterDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
@@ -11387,6 +11492,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (p.coastal && p.buildings && (p.buildings.port || 0) >= 1) {
       add('harborSilting', (p.buildings.port || 0) >= 2 ? 2 : 1);
     }
+    /* Tsunami langka di pesisir berpelabuhan; kampung nelayan padat
+     * dan rute laut ramai membuat gelombangnya terasa ke seluruh negeri. */
+    if (p.coastal && p.buildings && (p.buildings.port || 0) >= 1) {
+      add('tsunami', (p.buildings.port || 0) >= 2 ? 2 : 1);
+    }
     if (p.capital && ownerK && ownerK.alive) {
       var duelFac = (ownerK.factions || []).filter(function (f) {
         return f.name === 'Bangsawan';
@@ -11500,6 +11610,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'heatwave' && commodity === 'goods') mod *= 1 - 0.04 * s;
       else if (e.type === 'sandstorm' && (commodity === 'goods' || commodity === 'spices')) mod *= 1 - 0.13 * s;
       else if (e.type === 'sandstorm' && commodity === 'grain') mod *= 1 - 0.06 * s;
+      else if (e.type === 'tsunami' && (commodity === 'grain' || commodity === 'goods')) mod *= 1 - 0.14 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
     });
     if (mod < 1 && k && isPlayerKingdom(state, k) && hasBundle(state, 'title_protector')) {
@@ -12948,29 +13059,37 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var provs = kingdomProvinces(state, k.id);
       var avgUnrest = provs.length
         ? provs.reduce(function (a, p) { return a + p.unrest; }, 0) / provs.length : 0;
-      var delta = kingdomAtWar(state, k.id) ? 2.2 : -1.7;
-      if (plagueKingdoms[k.id]) delta += 1.2 * plagueKingdoms[k.id];
-      else if (disasterKingdoms[k.id]) delta += 0.7;
-      if (k.debt > 700) delta += 0.7;
-      if (k.gold < 0) delta += 0.7;
-      if (k.legitimacy < 40) delta += 0.8;
-      if (avgUnrest > 55) delta += 0.8;
-      if ((ruler.traits || []).some(function (t) { return t === 'Sabar' || t === 'Tenang'; })) delta -= 0.5;
-      if ((ruler.traits || []).some(function (t) { return t === 'Ambisius' || t === 'Pemberang'; })) delta += 0.4;
+      /* Stres bergerak ke titik keseimbangan keadaan, bukan pengurangan
+       * datar yang selalu menang: damai makmur belasan, perang puluhan,
+       * perang+wabah+utang mendekati bahaya. Save lama stres 0 naik
+       * sendiri dalam ±1 tahun. */
+      var stressTarget = 16;
+      if (kingdomAtWar(state, k.id)) stressTarget += 28;
+      if (plagueKingdoms[k.id]) stressTarget += 14 * plagueKingdoms[k.id];
+      else if (disasterKingdoms[k.id]) stressTarget += 7;
+      if (k.debt > 700) stressTarget += 8;
+      if (k.gold < 0) stressTarget += 9;
+      if (k.legitimacy < 40) stressTarget += 8;
+      if (avgUnrest > 55) stressTarget += 8;
+      if ((ruler.traits || []).some(function (t) { return t === 'Sabar' || t === 'Tenang'; })) stressTarget -= 6;
+      if ((ruler.traits || []).some(function (t) { return t === 'Ambisius' || t === 'Pemberang'; })) stressTarget += 5;
+      stressTarget = clamp(stressTarget, 8, 86);
       if (k.regency) {
         var regent = ch(state, k.regency.regentId);
         if (regent && regent.alive) {
           ensureCharacterDepth(regent);
-          regent.stress = clamp(regent.stress + Math.max(-1, delta) + 0.6, 0, 100);
+          regent.stress = round1(clamp(regent.stress +
+            (Math.min(90, stressTarget + 8) - regent.stress) * 0.07, 0, 100));
         }
-        delta *= 0.35; /* anak dilindungi walinya */
+        stressTarget = 12 + (stressTarget - 12) * 0.35; /* anak dilindungi walinya */
       }
-      ruler.stress = round1(clamp(ruler.stress + delta, 0, 100));
+      ruler.stress = round1(clamp(ruler.stress +
+        (stressTarget - ruler.stress) * 0.07, 0, 100));
       /* Stres berat menggerus kesehatan pelan, berlantai: ia memperpendek
        * umur lewat demografi, tidak pernah membunuh seketika. */
-      if (ruler.stress > 75 && ruler.health > 30) {
+      if (ruler.stress > 65 && ruler.health > 30) {
         ruler.health = Math.max(30, ruler.health - 0.35);
-      } else if (ruler.stress < 22 && ruler.health < 96) {
+      } else if (ruler.stress < 15 && ruler.health < 96) {
         ruler.health = Math.min(96, ruler.health + 0.12);
       }
     });
@@ -15501,6 +15620,52 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = choiceId === 'counterSiegeOrder'
         ? 'Titah ditandatangani: panglima menyeberangi perbatasan membuka front kedua. Kas membayar konvoi dan pasukan berkorban tiap bulan selama pengepungan balasan berjalan.'
         : 'Pasukan ditahan menjaga perbatasan; tidak ada front kedua dalam perang ini dan kas disimpan untuk pertahanan.';
+    } else if (choiceId === 'forestReserve' || choiceId === 'forestClearcut' ||
+        choiceId === 'forestVillageRights') {
+      var foCh = ch(state, d.characterId);
+      var foName = foCh ? foCh.name : 'Kepala penjaga hutan istana';
+      var foProvs = kingdomProvinces(state, k.id).filter(function (x) {
+        return x.terrain === 'forest'; });
+      var foCost = clamp(Math.round(55 + foProvs.length * 20), 55, 380);
+      if (choiceId === 'forestReserve') {
+        payOrCredit(state, k, foCost);
+        k.forestReserveUntil = absMonth(state) + 60;
+        foProvs.forEach(function (p) {
+          p.unrest = clamp(p.unrest - 4, 0, 100);
+          if (!p.stocks) p.stocks = {};
+          p.stocks.wood = round1((p.stocks.wood || 0) + 12);
+        });
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 5, 0, 100);
+        });
+        msg = 'Hutan larangan istana ditetapkan di bawah ' + foName +
+          ' seharga ' + foCost + ' emas; penebang liar dan perampok hutan diawasi selama 60 bulan.';
+      } else if (choiceId === 'forestClearcut') {
+        var foGain = clamp(Math.round(foCost * 1.35), 70, 520);
+        k.gold = round1(k.gold + foGain);
+        foProvs.forEach(function (p) {
+          p.unrest = clamp(p.unrest + 8, 0, 100);
+          p.prosperity = clamp(p.prosperity - 3, 5, 100);
+          if (!p.stocks) p.stocks = {};
+          p.stocks.wood = round1((p.stocks.wood || 0) + 18);
+        });
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 5, 0, 100);
+        });
+        msg = 'Tebang besar-besaran di bawah ' + foName + ' memasukkan ' +
+          foGain + ' emas dan kayu ke bengkel; desa hutan menggerutu melihat tunggul sejauh mata memandang.';
+      } else {
+        payOrCredit(state, k, Math.round(foCost * 0.45));
+        foProvs.forEach(function (p) {
+          p.prosperity = clamp(p.prosperity + 3, 5, 100);
+          p.unrest = clamp(p.unrest - 3, 0, 100);
+        });
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 6, 0, 100);
+        });
+        msg = 'Hak tebang berpiagam dibagikan ke desa hutan di bawah ' + foName +
+          '; iuran kecil mengalir dan kayu sampai ke pasar tanpa penebang liar.';
+      }
     } else if (choiceId === 'lighthouseBuild' || choiceId === 'lighthouseToll' ||
         choiceId === 'lighthouseFleet') {
       var lhCh = ch(state, d.characterId);
@@ -15938,6 +16103,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         ' adalah tuanmu; vasal tidak menuntut upeti dari tuannya. ' +
         'Nyatakan kemerdekaan dulu bila ingin berdiri sendiri.');
       if (activeWarBetween(state, k.id, target.id)) return no('Kalian sedang berperang.');
+      if ((k.truces || {})[target.id] >= state.date.year) {
+        return no('Gencatan dengan ' + target.name + ' masih berlaku sampai ' +
+          k.truces[target.id] + '; utusan pemerasan akan membatalkannya di mata seluruh benua.');
+      }
       if (k.alliances.indexOf(target.id) >= 0 ||
           (k.defensivePacts || []).indexOf(target.id) >= 0) {
         return no(target.name + ' adalah sekutu/pakta pertahananmu; menuntut upeti dari sekutu adalah pemerasan. Putuskan janji itu dulu bila memang ingin memeras mereka.');
@@ -16173,6 +16342,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     }
     if (type === 'sendGift') {
       if (!target || !target.alive || target.id === k.id) return no('Sasaran hadiah tidak valid.');
+      if (activeWarBetween(state, k.id, target.id)) {
+        return no('Kalian sedang berperang dengan ' + target.name +
+          '; emas hadiah tidak didengar di medan perang.');
+      }
+      if (target.vassalOf === k.id) return no(target.name +
+        ' adalah vasalmu; hadiah istana ke negeri sendiri hanya memutar emas di dalam realm.');
+      if (k.vassalOf === target.id) return no(target.name +
+        ' adalah tuanmu; upeti feodal sudah menjadi hadiah wajibmu tiap bulan.');
       /* Hadiah tahunan, bukan keran reputasi: satu per negeri per
        * tahun, dendam lama hanya padam oleh hadiah yang sungguhan. */
       if (absMonth(state) - (k.envoyAt['gift:' + target.id] || -99999) < 12) {
@@ -16194,7 +16371,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
        * (casus belli) tidak padam dan reputasi hanya naik sedikit. */
       var recentlyThreatened = absMonth(state) -
         (k.envoyAt['threaten:' + target.id] || -99999) < 24;
-      k.reputation = clamp(k.reputation + (recentlyThreatened ? 2 : 5), 0, 100);
+      /* Hasil reputasi menurun: nama yang sudah harum tidak bisa dibeli
+       * lebih harum dengan tur hadiah triwulanan. */
+      var giftRep = k.reputation >= 85 ? 0 : k.reputation >= 70 ? 2 : 5;
+      if (recentlyThreatened) giftRep = Math.min(giftRep, 2);
+      k.reputation = clamp(k.reputation + giftRep, 0, 100);
       if (!recentlyThreatened) delete target.casusBelli[k.id];
       var tr = ch(state, target.rulerId);
       if (tr) { if (!pc.relations) pc.relations = {}; pc.relations[tr.id] = clamp((pc.relations[tr.id] || 0) + 22, -100, 100); }
@@ -16212,6 +16393,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         ' adalah tuanmu; ancaman dari vasal adalah pemberontakan terbuka.');
       if (activeWarBetween(state, k.id, target.id)) {
         return no('Kalian sedang berperang; ancaman upeti di tengah perang tidak didengar siapa pun. Menangkan perang atau segel damainya.');
+      }
+      if ((k.truces || {})[target.id] >= state.date.year) {
+        return no('Gencatan dengan ' + target.name + ' masih berlaku sampai ' +
+          k.truces[target.id] + '; utusan pemerasan akan membatalkannya di mata seluruh benua.');
       }
       if (k.alliances.indexOf(target.id) >= 0 ||
           (k.defensivePacts || []).indexOf(target.id) >= 0) {
@@ -21207,7 +21392,6 @@ CivitasI18N.register('ms', 'engine', {
   " dinyalakan seharga ": " dinyalakan berharga ",
   " dipindah ke oasis terdekat; dagang menyusut, tetapi sumur dan naungan membuat rakyat tenang.": " dipindah ke oasis terdekat; dagang menyusut, tetapi perigi dan teduhan membuat rakyat tenang.",
   " emas masuk kas dan para nakhoda asing menggerutu.": " emas masuk perbendaharaan dan para nakhoda asing merungut.",
-  " emas per bulan.": " emas sebulan.",
   " emas; api penuntunnya menjaga rute laut dan pelabuhan selama 60 bulan.": " emas; api panduannya menjaga laluan laut dan pelabuhan selama 60 bulan.",
   " Gelar Sang Penakluk yang sudah dimiliki dikonversi jadi 10 kredit bangunan.": " Gelaran Sang Penakluk yang sudah dimiliki ditukar menjadi 10 kredit bangunan.",
   " kapal. Pesisir paling gelap ": " kapal. Pesisir paling gelap ",
@@ -21254,7 +21438,48 @@ CivitasI18N.register('ms', 'engine', {
   "Tidak ada front kedua dalam perang ini; kas dan pasukan disimpan untuk pertahanan dan perdamaian.": "Tiada barisan kedua dalam perang ini; perbendaharaan dan pasukan disimpan untuk pertahanan dan perdamaian.",
   "Titah ditandatangani: panglima menyeberangi perbatasan membuka front kedua. Kas membayar konvoi dan pasukan berkorban tiap bulan selama pengepungan balasan berjalan.": "Titah ditandatangani: panglima menyeberangi sempadan membuka barisan kedua. Perbendaharaan membayar konvoi dan pasukan berkorban tiap bulan selagi pengepungan balas berjalan.",
   "Tunggu angin reda sendiri": "Tunggu angin reda sendiri",
-  "Usulan Pengepungan Balasan ke ": "Cadangan Pengepungan Balas ke "
+  "Usulan Pengepungan Balasan ke ": "Cadangan Pengepungan Balas ke ",
+  " adalah tuanmu; upeti feodal sudah menjadi hadiah wajibmu tiap bulan.": " ialah tuanmu; ufti feudal sudah menjadi hadiah wajibmu tiap bulan.",
+  " adalah vasalmu; hadiah istana ke negeri sendiri hanya memutar emas di dalam realm.": " ialah naunganmu; hadiah istana ke negeri sendiri hanya memutar emas di dalam wilayah kekuasaan.",
+  " dan harga kayu ": " dan harga kayu ",
+  " dibiarkan porak-poranda; pelabuhan rusak lama dan nelayan menuntut jawaban takhta.": " dibiarkan porak-peranda; pelabuhan rosak lama dan nelayan menuntut jawapan takhta.",
+  " dievakuasi sebelum gelombang kedua; penduduk selamat meski sebagian kapal hilang.": " dipindahkan sebelum gelombang kedua; penduduk selamat meskipun sebahagian kapal hilang.",
+  " emas dan kayu ke bengkel; desa hutan menggerutu melihat tunggul sejauh mata memandang.": " emas dan kayu ke bengkel; kampung hutan merungut melihat tunggul sejauh mata memandang.",
+  " emas, dengan ": " emas, dengan ",
+  " emas; penebang liar dan perampok hutan diawasi selama 60 bulan.": " emas; penebang haram dan perampok hutan diawasi selama 60 bulan.",
+  " gerombolan perampok masih bersembunyi di pepohonan. Perintahkan hutan larangan istana, tebang besar-besaran untuk kas dan bengkel, bagi hak tebang ke desa hutan, atau biarkan penjaga mencatat sendiri.": " gerombolan perampok masih bersembunyi di pepohonan. Perintahkan hutan larangan istana, tebang besar-besaran untuk perbendaharaan dan bengkel, bahagi hak tebang kepada kampung hutan, atau biarkan penjaga mencatat sendiri.",
+  " memasukkan ": " memasukkan ",
+  " provinsi hutan kita, yang terbesar ": " wilayah hutan kita, yang terbesar ",
+  ", kepala penjaga hutan, menghadap langsung di singgasana.": ", ketua penjaga hutan, menghadap terus di singgahsana.",
+  ", stok kayu negeri ": ", stok kayu negeri ",
+  "; emas hadiah tidak didengar di medan perang.": "; emas hadiah tidak didengari di medan perang.",
+  "; gelombang berikutnya akan disambut tembok, bukan kampung nelayan.": "; gelombang berikutnya akan disambut tembok, bukan kampung nelayan.",
+  "; iuran kecil mengalir dan kayu sampai ke pasar tanpa penebang liar.": "; iuran kecil mengalir dan kayu sampai ke pasar tanpa penebang haram.",
+  "; utusan pemerasan akan membatalkannya di mata seluruh benua.": "; utusan pemerasan akan membatalkannya di mata seluruh benua.",
+  "Armada dan kampung nelayan ": "Armada dan kampung nelayan ",
+  "Audiensi Kepala Penjaga Hutan ": "Audiensi Ketua Penjaga Hutan ",
+  "Bagi hak tebang ke desa hutan": "Bahagi hak tebang kepada kampung hutan",
+  "Bangun tanggul dan pindah pasar ke tanah tinggi": "Bina benteng ombak dan pindah pasar ke tanah tinggi",
+  "Desa hutan boleh menebang berpiagam dan membayar iuran kecil: kemakmuran provinsi hutan dan kesetiaan Pedagang naik.": "Kampung hutan boleh menebang berpiagam dan membayar iuran kecil: kemakmuran wilayah hutan dan kesetiaan Pedagang meningkat.",
+  "Diamkan, biar pesisir pulih sendiri": "Diamkan, biar pesisir pulih sendiri",
+  "Evakuasi armada dan kampung nelayan": "Pindahkan armada dan kampung nelayan",
+  "Gelombang raksasa menyapu pelabuhan dan perkampungan nelayan; perahu, gudang ikan, dan jalan pesisir porak-poranda.": "Gelombang raksasa menyapu pelabuhan dan perkampungan nelayan; perahu, gudang ikan, dan jalan pesisir porak-peranda.",
+  "Hak tebang berpiagam dibagikan ke desa hutan di bawah ": "Hak tebang berpiagam dibahagikan kepada kampung hutan di bawah ",
+  "Hutan larangan istana ditetapkan di bawah ": "Hutan larangan istana ditetapkan di bawah ",
+  "Kalian sedang berperang dengan ": "Kamu sedang berperang dengan ",
+  "Kapal ditarik ke laut dalam dan nelayan dipindah sementara: penduduk selamat dan keresahan turun, sebagian kapal dan dagang hilang.": "Kapal ditarik ke laut dalam dan nelayan dipindah sementara: penduduk selamat dan keresahan menurun, sebahagian kapal dan dagang hilang.",
+  "Kayu hutan dijual dan dikirim ke bengkel sekarang: emas dan stok kayu masuk, keresahan provinsi hutan naik dan Pendeta tersinggung.": "Kayu hutan dijual dan dihantar ke bengkel sekarang: emas dan stok kayu masuk, keresahan wilayah hutan meningkat dan Pendeta tersinggung.",
+  "Kepala penjaga hutan istana": "Ketua penjaga hutan istana",
+  "Penjaga hutan dan larangan tebang liar: keresahan provinsi hutan turun, Pendeta senang, stok kayu pulih selama 60 bulan, kas membayar.": "Penjaga hutan dan larangan tebang haram: keresahan wilayah hutan menurun, Pendeta gembira, stok kayu pulih selama 60 bulan, perbendaharaan membayar.",
+  "Penjaga hutan pulang ke pondoknya; pohon, perampok, dan penebang liar apa adanya.": "Penjaga hutan pulang ke pondoknya; pokok, perampok, dan penebang haram apa adanya.",
+  "Pesisir ": "Pesisir ",
+  "Tanggul batu dan pasar baru di tanah tinggi melindungi pelabuhan: infrastruktur pulih, keresahan turun, kas membayar besar.": "Benteng batu dan pasar baharu di tanah tinggi melindungi pelabuhan: infrastruktur pulih, keresahan menurun, perbendaharaan membayar besar.",
+  "Tanggul batu dan pasar tanah tinggi dibangun di ": "Benteng batu dan pasar tanah tinggi dibina di ",
+  "Tanpa biaya istana pelabuhan rusak lama: kemakmuran dan infrastruktur pesisir turun, keresahan naik.": "Tanpa kos istana pelabuhan rosak lama: kemakmuran dan infrastruktur pesisir menurun, keresahan meningkat.",
+  "Tebang besar-besaran di bawah ": "Tebang besar-besaran di bawah ",
+  "Tebang besar-besaran untuk kas": "Tebang besar-besaran untuk perbendaharaan",
+  "Tetapkan hutan larangan istana": "Tetapkan hutan larangan istana",
+  "Tsunami": "Tsunami"
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -23564,7 +23789,26 @@ CivitasI18N.register('ms', 'ui', {
   "Catatan Regensi": "Catatan Pemangkuan",
   "Simpanan Otomatis — ": "Simpanan Automatik — ",
   "Tahun ": "Tahun ",
-  "Tidak ada regensi berjalan saat ini.": "Tiada pemangkuan berjalan pada masa ini."
+  "Tidak ada regensi berjalan saat ini.": "Tiada pemangkuan berjalan pada masa ini.",
+  " emas per bulan.": " emas sebulan.",
+  " membayar upeti": " membayar ufti",
+  "; ancaman dan tuntutan upeti ditolak selama gencatan.": "; ancaman dan tuntutan ufti ditolak selama gencatan senjata.",
+  "Alasan perang berlaku sampai tahun ": "Alasan perang berkuat kuasa sehingga tahun ",
+  "Ancaman pemerasan": "Ancaman pemerasan",
+  "Ancaman terakhir ke negeri mana pun": "Ancaman terakhir ke negeri mana pun",
+  "Belum ada utusan hadiah, ancaman, upeti, atau koalisi yang tercatat.": "Belum ada utusan hadiah, ancaman, ufti, atau gabungan yang tercatat.",
+  "Berlaku sampai tahun ": "Berkuat kuasa sehingga tahun ",
+  "Buku Utusan Istana": "Buku Utusan Istana",
+  "Casus belli terhadap ": "Casus belli terhadap ",
+  "Catatan juru tulis tentang utusan yang sudah berangkat, gencatan, casus belli, dan upeti yang masih berlaku.": "Catatan juru tulis tentang utusan yang sudah berangkat, gencatan senjata, casus belli, dan ufti yang masih berkuat kuasa.",
+  "Hadiah istana": "Hadiah istana",
+  "Hadiah terakhir ke negeri mana pun": "Hadiah terakhir ke negeri mana pun",
+  "negeri jauh": "negeri jauh",
+  "Tuntutan upeti": "Tuntutan ufti",
+  "Tuntutan upeti terakhir": "Tuntutan ufti terakhir",
+  "Utusan berikutnya menunggu ": "Utusan berikutnya menunggu ",
+  "Utusan berikutnya sudah boleh berangkat.": "Utusan berikutnya sudah boleh berangkat.",
+  "Utusan koalisi": "Utusan gabungan"
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -26166,7 +26410,6 @@ CivitasI18N.register('en', 'engine', {
   " dinyalakan seharga ": " is lit for ",
   " dipindah ke oasis terdekat; dagang menyusut, tetapi sumur dan naungan membuat rakyat tenang.": " is moved to the nearest oasis; trade shrinks, but wells and shade calm the people.",
   " emas masuk kas dan para nakhoda asing menggerutu.": " gold enters the treasury and foreign captains grumble.",
-  " emas per bulan.": " gold per month.",
   " emas; api penuntunnya menjaga rute laut dan pelabuhan selama 60 bulan.": " gold; its guiding light guards sea routes and harbours for 60 months.",
   " Gelar Sang Penakluk yang sudah dimiliki dikonversi jadi 10 kredit bangunan.": " The already-owned Title of the Conqueror is converted into 10 building credits.",
   " kapal. Pesisir paling gelap ": " ships. The darkest coast, ",
@@ -26213,7 +26456,48 @@ CivitasI18N.register('en', 'engine', {
   "Tidak ada front kedua dalam perang ini; kas dan pasukan disimpan untuk pertahanan dan perdamaian.": "There is no second front in this war; treasury and troops are saved for defence and peace.",
   "Titah ditandatangani: panglima menyeberangi perbatasan membuka front kedua. Kas membayar konvoi dan pasukan berkorban tiap bulan selama pengepungan balasan berjalan.": "The decree is signed: the commander crosses the border and opens a second front. The treasury pays convoys and troops bleed every month while the counter-siege runs.",
   "Tunggu angin reda sendiri": "Wait for the wind to settle",
-  "Usulan Pengepungan Balasan ke ": "Counter-Siege Proposal against "
+  "Usulan Pengepungan Balasan ke ": "Counter-Siege Proposal against ",
+  " adalah tuanmu; upeti feodal sudah menjadi hadiah wajibmu tiap bulan.": " is your overlord; feudal tribute is already your obligatory gift every month.",
+  " adalah vasalmu; hadiah istana ke negeri sendiri hanya memutar emas di dalam realm.": " is your vassal; a court gift to your own realm only circulates gold inside it.",
+  " dan harga kayu ": " and the timber price is ",
+  " dibiarkan porak-poranda; pelabuhan rusak lama dan nelayan menuntut jawaban takhta.": " was left in ruins; the harbour stays broken and the fisherfolk demand an answer from the throne.",
+  " dievakuasi sebelum gelombang kedua; penduduk selamat meski sebagian kapal hilang.": " were evacuated before the second wave; the people survived though some ships were lost.",
+  " emas dan kayu ke bengkel; desa hutan menggerutu melihat tunggul sejauh mata memandang.": " gold and timber to the workshops; forest villages grumble at stumps as far as the eye can see.",
+  " emas, dengan ": " gold, with ",
+  " emas; penebang liar dan perampok hutan diawasi selama 60 bulan.": " gold; illegal loggers and forest bandits are watched for 60 months.",
+  " gerombolan perampok masih bersembunyi di pepohonan. Perintahkan hutan larangan istana, tebang besar-besaran untuk kas dan bengkel, bagi hak tebang ke desa hutan, atau biarkan penjaga mencatat sendiri.": " bandit gangs still hide among the trees. Order a royal forest reserve, clear-cut for treasury and workshops, share logging rights with forest villages, or let the warden keep his own records.",
+  " memasukkan ": " brought in ",
+  " provinsi hutan kita, yang terbesar ": " forest provinces of ours, the largest being ",
+  ", kepala penjaga hutan, menghadap langsung di singgasana.": ", chief forest warden, appears in person before the throne.",
+  ", stok kayu negeri ": ", the realm's timber stock is ",
+  "; emas hadiah tidak didengar di medan perang.": "; gift gold goes unheard on a battlefield.",
+  "; gelombang berikutnya akan disambut tembok, bukan kampung nelayan.": "; the next wave will be met by a wall, not a fishing village.",
+  "; iuran kecil mengalir dan kayu sampai ke pasar tanpa penebang liar.": "; small fees flow in and timber reaches market without illegal loggers.",
+  "; utusan pemerasan akan membatalkannya di mata seluruh benua.": "; an extortion envoy would void it before the whole continent.",
+  "Armada dan kampung nelayan ": "The fleet and fishing villages of ",
+  "Audiensi Kepala Penjaga Hutan ": "Audience with the Chief Forest Warden ",
+  "Bagi hak tebang ke desa hutan": "Share logging rights with forest villages",
+  "Bangun tanggul dan pindah pasar ke tanah tinggi": "Build a sea wall and move the market to high ground",
+  "Desa hutan boleh menebang berpiagam dan membayar iuran kecil: kemakmuran provinsi hutan dan kesetiaan Pedagang naik.": "Forest villages may log under charter and pay small fees: forest province prosperity and Merchant loyalty rise.",
+  "Diamkan, biar pesisir pulih sendiri": "Do nothing, let the coast recover alone",
+  "Evakuasi armada dan kampung nelayan": "Evacuate the fleet and fishing villages",
+  "Gelombang raksasa menyapu pelabuhan dan perkampungan nelayan; perahu, gudang ikan, dan jalan pesisir porak-poranda.": "A giant wave sweeps the harbour and fishing villages; boats, fish stores and coastal roads lie in ruins.",
+  "Hak tebang berpiagam dibagikan ke desa hutan di bawah ": "Chartered logging rights were shared with forest villages under ",
+  "Hutan larangan istana ditetapkan di bawah ": "A royal forest reserve was established under ",
+  "Kalian sedang berperang dengan ": "You are at war with ",
+  "Kapal ditarik ke laut dalam dan nelayan dipindah sementara: penduduk selamat dan keresahan turun, sebagian kapal dan dagang hilang.": "Ships are taken to deep water and fisherfolk moved temporarily: people survive and unrest falls, some ships and trade are lost.",
+  "Kayu hutan dijual dan dikirim ke bengkel sekarang: emas dan stok kayu masuk, keresahan provinsi hutan naik dan Pendeta tersinggung.": "Forest timber is sold and sent to workshops now: gold and timber stock come in, forest unrest rises and the Clergy are offended.",
+  "Kepala penjaga hutan istana": "Chief forest warden of the court",
+  "Penjaga hutan dan larangan tebang liar: keresahan provinsi hutan turun, Pendeta senang, stok kayu pulih selama 60 bulan, kas membayar.": "Forest wardens and a ban on illegal logging: forest unrest falls, the Clergy are pleased, timber stock recovers for 60 months, the treasury pays.",
+  "Penjaga hutan pulang ke pondoknya; pohon, perampok, dan penebang liar apa adanya.": "The forest warden returns to his hut; trees, bandits and illegal loggers remain as they were.",
+  "Pesisir ": "The coast of ",
+  "Tanggul batu dan pasar baru di tanah tinggi melindungi pelabuhan: infrastruktur pulih, keresahan turun, kas membayar besar.": "A stone sea wall and new high-ground market protect the harbour: infrastructure recovers, unrest falls, the treasury pays heavily.",
+  "Tanggul batu dan pasar tanah tinggi dibangun di ": "A stone sea wall and high-ground market were built in ",
+  "Tanpa biaya istana pelabuhan rusak lama: kemakmuran dan infrastruktur pesisir turun, keresahan naik.": "With no court spending the harbour stays broken: coastal prosperity and infrastructure fall, unrest rises.",
+  "Tebang besar-besaran di bawah ": "Clear-cutting under ",
+  "Tebang besar-besaran untuk kas": "Clear-cut for the treasury",
+  "Tetapkan hutan larangan istana": "Establish a royal forest reserve",
+  "Tsunami": "Tsunami"
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -28587,7 +28871,26 @@ CivitasI18N.register('en', 'ui', {
   "Catatan Regensi": "Regency Records",
   "Simpanan Otomatis — ": "Autosave — ",
   "Tahun ": "Year ",
-  "Tidak ada regensi berjalan saat ini.": "No regency is under way at present."
+  "Tidak ada regensi berjalan saat ini.": "No regency is under way at present.",
+  " emas per bulan.": " gold per month.",
+  " membayar upeti": " pays tribute",
+  "; ancaman dan tuntutan upeti ditolak selama gencatan.": "; threats and tribute demands are refused during the truce.",
+  "Alasan perang berlaku sampai tahun ": "The war justification holds until the year ",
+  "Ancaman pemerasan": "Extortion threat",
+  "Ancaman terakhir ke negeri mana pun": "Latest threat to any realm",
+  "Belum ada utusan hadiah, ancaman, upeti, atau koalisi yang tercatat.": "No gift, threat, tribute or coalition envoys are recorded yet.",
+  "Berlaku sampai tahun ": "Valid until the year ",
+  "Buku Utusan Istana": "Book of Court Envoys",
+  "Casus belli terhadap ": "Casus belli against ",
+  "Catatan juru tulis tentang utusan yang sudah berangkat, gencatan, casus belli, dan upeti yang masih berlaku.": "Scribes' records of envoys already sent, truces, casus belli and tribute still in force.",
+  "Hadiah istana": "Court gift",
+  "Hadiah terakhir ke negeri mana pun": "Latest gift to any realm",
+  "negeri jauh": "a distant realm",
+  "Tuntutan upeti": "Tribute demand",
+  "Tuntutan upeti terakhir": "Latest tribute demand",
+  "Utusan berikutnya menunggu ": "The next envoy waits ",
+  "Utusan berikutnya sudah boleh berangkat.": "The next envoy may already depart.",
+  "Utusan koalisi": "Coalition envoy"
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -31247,7 +31550,6 @@ CivitasI18N.register('zh', 'engine', {
   " dinyalakan seharga ": "以以下代价点亮：",
   " dipindah ke oasis terdekat; dagang menyusut, tetapi sumur dan naungan membuat rakyat tenang.": "迁往最近的绿洲；贸易暂时萎缩，但水井与阴凉让百姓安心。",
   " emas masuk kas dan para nakhoda asing menggerutu.": "金币进入国库，外国船长们嘟囔不已。",
-  " emas per bulan.": "金币每月。",
   " emas; api penuntunnya menjaga rute laut dan pelabuhan selama 60 bulan.": "金币；其引航灯火守护航线与港口60个月。",
   " Gelar Sang Penakluk yang sudah dimiliki dikonversi jadi 10 kredit bangunan.": "已拥有的征服者称号兑换为10个建筑额度。",
   " kapal. Pesisir paling gelap ": "艘船。最黑暗的海岸",
@@ -31294,7 +31596,48 @@ CivitasI18N.register('zh', 'engine', {
   "Tidak ada front kedua dalam perang ini; kas dan pasukan disimpan untuk pertahanan dan perdamaian.": "这场战争没有第二战线；国库与部队留作防御与和平。",
   "Titah ditandatangani: panglima menyeberangi perbatasan membuka front kedua. Kas membayar konvoi dan pasukan berkorban tiap bulan selama pengepungan balasan berjalan.": "敕令已签署：统帅越过边境开辟第二战线。反击围攻期间，国库支付车队，部队每月流血。",
   "Tunggu angin reda sendiri": "等风自己平息",
-  "Usulan Pengepungan Balasan ke ": "反击围攻提议，目标："
+  "Usulan Pengepungan Balasan ke ": "反击围攻提议，目标：",
+  " adalah tuanmu; upeti feodal sudah menjadi hadiah wajibmu tiap bulan.": "是你的宗主；封建贡赋已是你每月必须献上的礼物。",
+  " adalah vasalmu; hadiah istana ke negeri sendiri hanya memutar emas di dalam realm.": "是你的附庸；给自己领地的宫廷礼物只是在境内周转金币。",
+  " dan harga kayu ": "，木材价格为",
+  " dibiarkan porak-poranda; pelabuhan rusak lama dan nelayan menuntut jawaban takhta.": "被弃置成废墟；港口久久破败，渔民要求王座给出答复。",
+  " dievakuasi sebelum gelombang kedua; penduduk selamat meski sebagian kapal hilang.": "在第二波巨浪前撤离；居民得救，尽管部分船只损失。",
+  " emas dan kayu ke bengkel; desa hutan menggerutu melihat tunggul sejauh mata memandang.": "金币和木材送往工坊；森林村庄望着一望无际的树桩怨声载道。",
+  " emas, dengan ": "金币，有",
+  " emas; penebang liar dan perampok hutan diawasi selama 60 bulan.": "金币；非法伐木者和森林强盗将被监视60个月。",
+  " gerombolan perampok masih bersembunyi di pepohonan. Perintahkan hutan larangan istana, tebang besar-besaran untuk kas dan bengkel, bagi hak tebang ke desa hutan, atau biarkan penjaga mencatat sendiri.": "伙强盗仍藏在树林中。请下令设立王室禁林、大规模砍伐充实国库与工坊、把伐木权分给森林村庄，或让守林人自行记录。",
+  " memasukkan ": "带来了",
+  " provinsi hutan kita, yang terbesar ": "个森林省份，其中最大的是",
+  ", kepala penjaga hutan, menghadap langsung di singgasana.": "，首席守林人，亲自来到王座前觐见。",
+  ", stok kayu negeri ": "，全国木材库存为",
+  "; emas hadiah tidak didengar di medan perang.": "；战场上没人会听礼金使节的话。",
+  "; gelombang berikutnya akan disambut tembok, bukan kampung nelayan.": "；下一波巨浪迎接它的将是堤墙，而不是渔村。",
+  "; iuran kecil mengalir dan kayu sampai ke pasar tanpa penebang liar.": "；小额费用流入，木材无需非法伐木者也能抵达市场。",
+  "; utusan pemerasan akan membatalkannya di mata seluruh benua.": "；勒索使节将在整个大陆面前撕毁它。",
+  "Armada dan kampung nelayan ": "以下地区的舰队与渔村",
+  "Audiensi Kepala Penjaga Hutan ": "首席守林人觐见 ",
+  "Bagi hak tebang ke desa hutan": "把伐木权分给森林村庄",
+  "Bangun tanggul dan pindah pasar ke tanah tinggi": "筑堤并把市场迁往高地",
+  "Desa hutan boleh menebang berpiagam dan membayar iuran kecil: kemakmuran provinsi hutan dan kesetiaan Pedagang naik.": "森林村庄可凭特许状伐木并缴纳小额费用：森林省份繁荣与商人忠诚上升。",
+  "Diamkan, biar pesisir pulih sendiri": "置之不理，让海岸自行恢复",
+  "Evakuasi armada dan kampung nelayan": "撤离舰队与渔村",
+  "Gelombang raksasa menyapu pelabuhan dan perkampungan nelayan; perahu, gudang ikan, dan jalan pesisir porak-poranda.": "巨浪席卷港口与渔村；船只、鱼仓和沿海道路一片狼藉。",
+  "Hak tebang berpiagam dibagikan ke desa hutan di bawah ": "特许伐木权在以下官员主持下分给森林村庄：",
+  "Hutan larangan istana ditetapkan di bawah ": "王室禁林在以下官员主持下设立：",
+  "Kalian sedang berperang dengan ": "你正与以下国家交战：",
+  "Kapal ditarik ke laut dalam dan nelayan dipindah sementara: penduduk selamat dan keresahan turun, sebagian kapal dan dagang hilang.": "船只驶往深海，渔民暂时迁移：居民得救、动荡下降，部分船只与贸易损失。",
+  "Kayu hutan dijual dan dikirim ke bengkel sekarang: emas dan stok kayu masuk, keresahan provinsi hutan naik dan Pendeta tersinggung.": "森林木材立即出售并送往工坊：金币与木材库存增加，森林动荡上升，教士不满。",
+  "Kepala penjaga hutan istana": "宫廷首席守林人",
+  "Penjaga hutan dan larangan tebang liar: keresahan provinsi hutan turun, Pendeta senang, stok kayu pulih selama 60 bulan, kas membayar.": "守林人与禁伐令：森林动荡下降，教士满意，木材库存60个月内恢复，费用由国库支付。",
+  "Penjaga hutan pulang ke pondoknya; pohon, perampok, dan penebang liar apa adanya.": "守林人回到小屋；树木、强盗和非法伐木者照旧。",
+  "Pesisir ": "以下地区的海岸",
+  "Tanggul batu dan pasar baru di tanah tinggi melindungi pelabuhan: infrastruktur pulih, keresahan turun, kas membayar besar.": "石堤与高地新市场保护港口：基础设施恢复，动荡下降，国库大笔支出。",
+  "Tanggul batu dan pasar tanah tinggi dibangun di ": "石堤与高地市场建于",
+  "Tanpa biaya istana pelabuhan rusak lama: kemakmuran dan infrastruktur pesisir turun, keresahan naik.": "宫廷不出资，港口久久破败：沿海繁荣与基础设施下降，动荡上升。",
+  "Tebang besar-besaran di bawah ": "大规模砍伐在以下官员主持下",
+  "Tebang besar-besaran untuk kas": "大规模砍伐充实国库",
+  "Tetapkan hutan larangan istana": "设立王室禁林",
+  "Tsunami": "海啸"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -33640,7 +33983,26 @@ CivitasI18N.register('zh', 'ui', {
   "Catatan Regensi": "摄政记录",
   "Simpanan Otomatis — ": "自动存档 — ",
   "Tahun ": "年份 ",
-  "Tidak ada regensi berjalan saat ini.": "目前没有进行中的摄政。"
+  "Tidak ada regensi berjalan saat ini.": "目前没有进行中的摄政。",
+  " emas per bulan.": "金币每月。",
+  " membayar upeti": "缴纳贡赋",
+  "; ancaman dan tuntutan upeti ditolak selama gencatan.": "；停战期间威胁与索贡将被拒绝。",
+  "Alasan perang berlaku sampai tahun ": "战争理由有效至",
+  "Ancaman pemerasan": "勒索威胁",
+  "Ancaman terakhir ke negeri mana pun": "最近一次对任何国家的威胁",
+  "Belum ada utusan hadiah, ancaman, upeti, atau koalisi yang tercatat.": "尚无礼物、威胁、索贡或联盟使节记录。",
+  "Berlaku sampai tahun ": "有效至",
+  "Buku Utusan Istana": "宫廷使节簿",
+  "Casus belli terhadap ": "对以下国家的战争理由：",
+  "Catatan juru tulis tentang utusan yang sudah berangkat, gencatan, casus belli, dan upeti yang masih berlaku.": "书记官关于已派出使节、停战、战争理由与现行贡赋的记录。",
+  "Hadiah istana": "宫廷礼物",
+  "Hadiah terakhir ke negeri mana pun": "最近一次给任何国家的礼物",
+  "negeri jauh": "远方国家",
+  "Tuntutan upeti": "索贡",
+  "Tuntutan upeti terakhir": "最近一次索贡",
+  "Utusan berikutnya menunggu ": "下一位使节还需等待",
+  "Utusan berikutnya sudah boleh berangkat.": "下一位使节已经可以出发。",
+  "Utusan koalisi": "联盟使节"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -45021,6 +45383,67 @@ function claimDeskHTML() {
     (rows || '<p class="small muted">Dinastimu belum memegang klaim takhta atas negeri mana pun.</p>') +
     '</div>';
 }
+/* Buku Utusan Istana: catatan juru tulis atas utusan yang sudah
+ * berangkat (hadiah/ancaman/upeti/koalisi dari envoyAt nyata), kapan
+ * utusan berikutnya boleh berangkat, serta gencatan, casus belli, dan
+ * upeti yang masih berlaku — penjaga diplomasi terbaca sebelum klik. */
+function envoyBookHTML(k, alive) {
+  if (!k) return '';
+  var env = objOf(k.envoyAt);
+  var nowM = S.date.year * 12 + S.date.month;
+  var nameOf = function (id) {
+    var x = (alive || []).filter(function (y) {
+      return String(y.id) === String(id); })[0] ||
+      (S.kingdoms || []).filter(function (y) {
+        return String(y.id) === String(id); })[0];
+    return x ? x.name : 'negeri jauh';
+  };
+  var labels = { gift: 'Hadiah istana', threaten: 'Ancaman pemerasan',
+    tribute: 'Tuntutan upeti', coalition: 'Utusan koalisi',
+    giftAny: 'Hadiah terakhir ke negeri mana pun',
+    threatenAny: 'Ancaman terakhir ke negeri mana pun',
+    tributeAny: 'Tuntutan upeti terakhir' };
+  var waits = { gift: 12, threaten: 12, tribute: 12, coalition: 12,
+    giftAny: 3, threatenAny: 3, tributeAny: 3 };
+  var rows = Object.keys(env).filter(function (key) {
+    var base = key.split(':')[0];
+    return labels[base] && typeof env[key] === 'number';
+  }).sort(function (a, b) { return env[b] - env[a]; }).slice(0, 8)
+  .map(function (key) {
+    var parts = key.split(':'), base = parts[0];
+    var left = Math.max(0, (waits[base] || 12) - (nowM - env[key]));
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(labels[base]) + (parts[1] ? ' ke ' + esc(nameOf(parts[1])) : '') +
+      '</div><div class="small muted">' +
+      (left > 0 ? 'Utusan berikutnya menunggu ' + left + ' bulan lagi.'
+        : 'Utusan berikutnya sudah boleh berangkat.') +
+      '</div></div></div>';
+  }).join('');
+  var truces = Object.keys(objOf(k.truces)).filter(function (id) {
+    return k.truces[id] >= S.date.year; }).map(function (id) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc('Gencatan dengan ' + nameOf(id)) +
+      '</div><div class="small muted">Berlaku sampai tahun ' +
+      num(k.truces[id]) + '; ancaman dan tuntutan upeti ditolak selama gencatan.</div></div></div>';
+  }).join('');
+  var casus = Object.keys(objOf(k.casusBelli)).filter(function (id) {
+    return k.casusBelli[id] >= S.date.year; }).map(function (id) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc('Casus belli terhadap ' + nameOf(id)) +
+      '</div><div class="small muted">Alasan perang berlaku sampai tahun ' +
+      num(k.casusBelli[id]) + '.</div></div></div>';
+  }).join('');
+  var tributes = Object.keys(objOf(k.tributes)).map(function (id) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(nameOf(id) + ' membayar upeti') +
+      '</div><div class="small muted">' + num(k.tributes[id]) +
+      ' emas per bulan.</div></div></div>';
+  }).join('');
+  return '<div class="panel"><h2>Buku Utusan Istana</h2>' +
+    '<p class="small muted">Catatan juru tulis tentang utusan yang sudah berangkat, gencatan, casus belli, dan upeti yang masih berlaku.</p>' +
+    (rows || '<p class="small muted">Belum ada utusan hadiah, ancaman, upeti, atau koalisi yang tercatat.</p>') +
+    truces + casus + tributes + '</div>';
+}
 function viewDiplomacy() {
   var k = myKingdom();
   var neighbours = k ? (safe(function () { return E.neighborKingdoms(S, k); }, []) || []) : [];
@@ -45081,7 +45504,7 @@ function viewDiplomacy() {
         num(x.reputation) + '</div></div></div>';
     }).join('') : '<p class="small muted">Tidak ada negeri asing yang tercatat.</p>') +
     '</div>';
-  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + watchHTML + sheetHTML +
+  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + watchHTML + sheetHTML + envoyBookHTML(k, alive) +
     '<div class="panel">' + (asset('throne') ? '<img class="banner-img" alt="" src="' + esc(asset('throne')) + '">' : '') +
     '<h2>Balai Para Duta</h2>' +
     '<p class="small muted">' + (k ? 'Aliansi, pernikahan politik, vasal, dan perang — semua diputuskan dari meja ini.'
