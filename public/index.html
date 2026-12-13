@@ -1562,7 +1562,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     return Math.max(0, end - c.birthYear);
   }
   function addHistory(state, type, text, kingdomId, dynastyId) {
-    var h = { year: state.date.year, month: state.date.month, type: type, text: text };
+    /* seq monoton: identitas entri yang tidak berubah saat sejarah
+     * dipangkas — watermark kabar besar UI memakai ini, bukan panjang
+     * array yang menyusut. */
+    if (typeof state.nextHistorySeq !== 'number') {
+      state.nextHistorySeq = state.history.length;
+    }
+    var h = { seq: ++state.nextHistorySeq, year: state.date.year,
+      month: state.date.month, type: type, text: text };
     if (kingdomId) h.kingdomId = kingdomId;
     if (dynastyId) h.dynastyId = dynastyId;
     state.history.push(h);
@@ -7591,7 +7598,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         commodity: RESOURCE_COMMODITY[p.resource] || 'grain',
         volume: round1(2 + p.population / 22000 + (p.buildings.market || 0) * 0.8 +
           (p.buildings.port || 0) * 0.8),
-        active: true, reason: 'Rute dagang berjalan'
+        active: true, sinceYear: state.date.year, reason: 'Rute dagang berjalan'
       });
     });
     refreshTradeRoutes(state);
@@ -7734,6 +7741,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      'blockades', 'entitlements', 'tradeRoutes', 'rebellions'].forEach(function (key) {
       if (!Array.isArray(state[key])) state[key] = [];
     });
+    /* Save lama tanpa seq: beri nomor menaik sesuai urutan array sekali
+     * saja (deterministik, tanpa RNG); sesudah itu addHistory meneruskan. */
+    if (typeof state.nextHistorySeq !== 'number') {
+      var seqMax = 0;
+      state.history.forEach(function (h) {
+        if (h && typeof h.seq === 'number' && h.seq > seqMax) seqMax = h.seq;
+      });
+      state.history.forEach(function (h) {
+        if (h && typeof h.seq !== 'number') h.seq = ++seqMax;
+      });
+      state.nextHistorySeq = seqMax;
+    }
     if (!state.counters || typeof state.counters !== 'object') state.counters = {};
     ['kingdomsFormed', 'playerKingdomsFormed', 'wars', 'collapses',
      'peakProvinces'].forEach(function (key) {
@@ -8245,7 +8264,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       /* Selisih harga lokal nyata: rute ke pasar yang lapar lebih untung,
        * rute yang merugi menyusut — berbatas -6% s.d. +12%. */
       var marginMod = 1 + clamp(r.priceMargin || 0, -20, 42) / 350;
-      if (r.fromKingdomId === k.id) trade += r.volume * price * 0.13 * facilities * policy * tech * marginMod;
+      /* Rute internal (asal=tujuan negeri sama) hanya separuh: memindahkan
+       * barang di dalam negeri sendiri bukan perdagangan luar negeri penuh. */
+      if (r.fromKingdomId === k.id) trade += r.volume * price * 0.13 * facilities * policy * tech * marginMod *
+        (r.toKingdomId === k.id ? 0.5 : 1);
       if (r.toKingdomId === k.id && r.fromKingdomId !== k.id) {
         customs += r.volume * price * (k.customsRate || 0.1) * 0.55 * tech * policy;
       }
@@ -8541,6 +8563,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextRegentAudience !== 'number') th.nextRegentAudience = now + 8;
     if (typeof th.nextArchiveAudience !== 'number') th.nextArchiveAudience = now + 38;
     if (typeof th.nextWorkshopAudience !== 'number') th.nextWorkshopAudience = now + 30;
+    if (typeof th.nextJudgeAudience !== 'number') th.nextJudgeAudience = now + 34;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -9606,6 +9629,56 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextWorkshopAudience = now + 54;
     return true;
   }
+  /* Audiensi Hakim Agung: hakim bernama membawa angka keadilan nyata
+   * (keresahan rata-rata, provinsi paling gelisah, tawanan di negeri,
+   * wibawa takhta). Pilihan pengadilan keliling, amnesti tawanan, atau
+   * kodifikasi hukum — hukum terhubung ke keresahan, faksi, dan ilmu. */
+  function maybeJudgeDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextJudgeAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'judgeAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    if (provs.length < 2) { th.nextJudgeAudience = now + 12; return false; }
+    var avgUnrest = provs.reduce(function (a, q) {
+      return a + (q.unrest || 0); }, 0) / provs.length;
+    var prisoners = state.characters.filter(function (c) {
+      return c.alive && c.imprisoned && c.locationKingdomId === k.id; }).length;
+    if (avgUnrest < 28 && prisoners < 1 && (k.legitimacy || 0) >= 55) {
+      th.nextJudgeAudience = now + 12; return false;
+    }
+    var worst = provs.slice().sort(function (a, b) {
+      return (b.unrest || 0) - (a.unrest || 0) || a.id - b.id; })[0];
+    var judge = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.id !== k.rulerId &&
+        c.locationKingdomId === k.id && ageOf(state, c) >= 30;
+    }).sort(function (a, b) {
+      return ((b.stats.learning || 0) + (b.stats.diplomacy || 0)) -
+        ((a.stats.learning || 0) + (a.stats.diplomacy || 0)) || a.id - b.id; })[0];
+    var judgeName = judge ? judge.name : 'Hakim agung istana';
+    var text = 'Baginda, keresahan rata-rata ' + provs.length +
+      ' provinsi kita kini ' + Math.round(avgUnrest) + ' dari 100, yang ' +
+      'paling gelisah ' + worst.name + ' pada ' + Math.round(worst.unrest || 0) +
+      '. Tawanan di penjara negeri berjumlah ' + prisoners +
+      ' orang dan wibawa takhta ' + Math.round(k.legitimacy || 0) +
+      '. Perintahkan pengadilan keliling ke provinsi gelisah, amnesti ' +
+      'bagi tawanan, atau kodifikasi hukum supaya putusan tidak lagi ' +
+      'bergantung pada ingatan para hakim.';
+    var choices = [
+      { id: 'judgeCircuit', label: 'Kirim pengadilan keliling', desc: 'Kas keluar menurut ukuran negeri: keresahan semua provinsi turun dan wibawa takhta naik, Bangsawan yang biasa main hakim sendiri keberatan.' },
+      { id: 'judgeAmnesty', label: 'Berikan amnesti tawanan', desc: 'Tawanan di negeri dibebaskan: Pendeta dan rakyat memuji belas kasih takhta, Bangsawan menggerutu.' },
+      { id: 'judgeCode', label: 'Kodifikasikan hukum negeri', desc: 'Kas keluar menurut ukuran negeri: ilmu dan nama dinasti naik, putusan hakim jadi seragam.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Hakim agung pulang ke balai sidangnya; keadilan berjalan apa adanya.' }];
+    var d = addDecision(state, { kind: 'judgeAudience', key: 'judgeAudience',
+      kingdomId: k.id, characterId: judge ? judge.id : k.rulerId,
+      icon: '⚖️', provinceId: worst.id, choices: choices,
+      title: 'Audiensi Hakim Agung ' + judgeName,
+      text: '"' + text + '" — ' + judgeName +
+        ', hakim agung istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextJudgeAudience = now + 3; return false; }
+    th.nextJudgeAudience = now + 54;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -9632,6 +9705,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeAcademyDecision(state, k, th)) return;
     if (maybeArchiveDecision(state, k, th)) return;
     if (maybeWorkshopDecision(state, k, th)) return;
+    if (maybeJudgeDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
@@ -11020,13 +11094,24 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
          * semua rute laut pada optimasi pertama), ditambah bonus
          * pelabuhan tujuan yang ramai. */
         var sea = isSeaTo(b);
-        return margin * 100 - distOf[b.id] / (sea ? 160 : 28) +
+        /* Margin skor dijepit ke rentang yang benar-benar dibayar
+         * routeIncome (-20..+42): margin lokal mentah median ~100% membuat
+         * selisih sesaat selalu mengalahkan ambang anti-goyang dan angka
+         * rute bagus vs luar biasa tidak terbedakan. */
+        return clamp(margin * 100, -20, 42) - distOf[b.id] / (sea ? 160 : 28) +
           (sea ? Math.min(6, ((b.buildings && b.buildings.port) || 0) * 2) : 0) +
-          Math.min(10, Math.max(0, surplus - 1) * 2) -
-          (b.ownerId !== a.ownerId ? 2 : 0);
+          Math.min(10, Math.max(0, surplus - 1) * 2) +
+          /* Rute luar negeri diutamakan: separuh rute internal berarti
+           * separuh "perdagangan" dunia hanya memindahkan barang sendiri. */
+          (b.ownerId !== a.ownerId ? 8 : 0);
       }
       var curSurplus = surplusArr[COMMODITY_IDS.indexOf(r.commodity)];
-      var currentValue = scoreValue(current, r.commodity, curSurplus), best = null;
+      /* Jalur mapan: rute yang bertahan bertahun-tahun dikenal nakhoda dan
+       * karavan — bonus nilai sampai +12 supaya tidak ditinggalkan demi
+       * selisih harga sesaat. */
+      var routeAge = Math.max(0, state.date.year - (r.sinceYear || state.date.year));
+      var currentValue = scoreValue(current, r.commodity, curSurplus) +
+        Math.min(12, routeAge * 2), best = null;
       for (var bci = 0; bci < cands.length; bci++) { var b = cands[bci];
         for (var bii = 0; bii < 8; bii++) { var id = COMMODITY_IDS[bii];
           var surplus = surplusArr[bii];
@@ -11040,13 +11125,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           }
         }
       }
-      /* Rute laut yang sedang berjalan hanya pindah ke darat bila
-       * darat menang telak (>15 poin): jalur laut yang sudah dipetakan
-       * nakhoda tidak ditinggalkan karena selisih tipis sesaat. */
-      var switchGap = (isSeaTo(current) && !isSeaTo(best ? best.b : current)) ? 15 : 7;
+      /* Anti-goyang sungguhan: skor memakai margin x100 (median margin
+       * lokal ~100%), jadi ambang lama 7/15 poin selalu kalah oleh selisih
+       * harga sesaat dan hampir semua rute pindah tiap triwulan. Ambang
+       * kini diskalakan ke margin itu: pindah hanya bila menang >40 poin
+       * (rute laut ke darat >55) sesudah bonus jalur mapan di atas. */
+      var switchGap = (isSeaTo(current) && !isSeaTo(best ? best.b : current)) ? 55 : 40;
       if (best && best.margin > 0.04 && best.value > currentValue + switchGap &&
           (best.b.id !== r.toProvinceId || best.id !== r.commodity)) {
         r.toProvinceId = best.b.id; r.commodity = best.id;
+        r.sinceYear = state.date.year;
         r.volume = round1(clamp(2 + a.population / 22000 +
           ((a.buildings && a.buildings.market) || 0) * 0.8 +
           ((a.buildings && a.buildings.port) || 0) * 0.8, 1.5, 12));
@@ -11666,6 +11754,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     } else if (kind === 'vassalRevolt') {
       var vassals = alive.filter(function (k) { return k.vassalOf === victim.id; });
       actor = vassals.length ? pick(state, vassals) : null;
+      /* Vasal lemah tidak memberontak melawan tuan raksasa hanya karena
+       * dadu makar: pemberontakan butuh kekuatan sebanding atau tuan
+       * yang wibawanya runtuh. */
+      if (actor && (armyPower(state, actor) < armyPower(state, victim) * 0.10 ||
+          (armyPower(state, actor) < armyPower(state, victim) * 0.25 &&
+           (victim.legitimacy || 0) >= 40))) return;
     } else if (kind === 'coup') {
       if (victim.legitimacy > 72 && chance(state, 0.7)) return;
       actor = victim;
@@ -11988,7 +12082,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (age >= 6) {
         state.pendingDecisions = state.pendingDecisions.filter(function (x) { return x.id !== d.id; });
         var p = prov(state, d.provinceId);
-        var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'regentAudience', 'archiveAudience', 'workshopAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+        var gentle = /Audience$/.test(d.kind || '') ||
+          ['diplomacy', 'building', 'succession', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
         if (p && !gentle) p.unrest = clamp(p.unrest + 3, 0, 100);
         addHistory(state, 'keputusan', d.kind === 'diplomacy'
           ? 'Utusan soal "' + d.title + '" pulang tanpa jawaban; tidak ada yang berubah.'
@@ -13338,6 +13433,50 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         msg = 'Konvoi pedagang dikawal kapal perang ' + adName +
           ' seharga ' + convoyCost +
           ' emas; Pedagang setia dan wibawa takhta di laut naik.';
+      }
+    } else if (choiceId === 'judgeCircuit' || choiceId === 'judgeAmnesty' ||
+        choiceId === 'judgeCode') {
+      var jCh = ch(state, d.characterId);
+      var jName = jCh ? jCh.name : 'Hakim agung istana';
+      var jCost = clamp(Math.round(70 + kingdomProvinces(state, k.id).length * 14), 70, 460);
+      if (choiceId === 'judgeCircuit') {
+        payOrCredit(state, k, jCost);
+        kingdomProvinces(state, k.id).forEach(function (q) {
+          q.unrest = clamp((q.unrest || 0) - 6, 0, 100);
+        });
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 3, 0, 100);
+        });
+        msg = 'Pengadilan keliling ' + jName + ' menyidangkan perkara di ' +
+          'provinsi gelisah seharga ' + jCost +
+          ' emas; keresahan turun dan wibawa takhta naik.';
+      } else if (choiceId === 'judgeAmnesty') {
+        var freed = 0;
+        state.characters.forEach(function (c) {
+          if (c.alive && c.imprisoned && c.locationKingdomId === k.id &&
+              c.id !== state.player.characterId) {
+            c.imprisoned = false; c.imprisonedYear = null; freed++;
+          }
+        });
+        k.legitimacy = clamp(k.legitimacy + (freed ? 3 : 1), 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 4, 0, 100);
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 4, 0, 100);
+        });
+        msg = freed
+          ? 'Amnesti ' + jName + ' membebaskan ' + freed +
+            ' tawanan; belas kasih takhta dipuji, Bangsawan menggerutu.'
+          : 'Amnesti diumumkan ' + jName +
+            ', tetapi penjara negeri memang kosong; niat baik takhta tetap tercatat.';
+      } else {
+        payOrCredit(state, k, jCost);
+        if (!k.tech) k.tech = { points: 0, unlocked: [] };
+        k.tech.points = round1((k.tech.points || 0) + 8);
+        k.prestige = (k.prestige || 0) + 5;
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Hukum negeri dikodifikasikan di bawah ' + jName + ' seharga ' +
+          jCost + ' emas; ilmu dan nama dinasti naik.';
       }
     } else if (choiceId === 'workshopArms' || choiceId === 'workshopTools' ||
         choiceId === 'workshopApprentice') {
@@ -18490,7 +18629,34 @@ CivitasI18N.register('ms', 'engine', {
   "Teguhkan wewenang wali": "Teguhkan wewenang wali",
   "Wali pulang ke mejanya; regensi berjalan apa adanya.": "Wali pulang ke mejanya; regensi berjalan seperti sedia ada.",
   "Wewenang ": "Wewenang ",
-  "Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.": "Wibawa takhta dan kesetiaan Bangsawan meningkat; wali makin berakar di istana."
+  "Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.": "Wibawa takhta dan kesetiaan Bangsawan meningkat; wali makin berakar di istana.",
+  " dari 100, yang paling gelisah ": " daripada 100, yang paling gelisah ",
+  " emas; ilmu dan nama dinasti naik.": " emas; ilmu dan nama dinasti meningkat.",
+  " emas; keresahan turun dan wibawa takhta naik.": " emas; keresahan menurun dan keabsahan takhta meningkat.",
+  " membebaskan ": " membebaskan ",
+  " menyidangkan perkara di provinsi gelisah seharga ": " membicarakan kes di wilayah gelisah dengan kos ",
+  " orang dan wibawa takhta ": " orang dan keabsahan takhta ",
+  " pada ": " pada ",
+  " provinsi kita kini ": " wilayah kita kini ",
+  " tawanan; belas kasih takhta dipuji, Bangsawan menggerutu.": " tawanan; belas kasihan takhta dipuji, Bangsawan menggerutu.",
+  ", hakim agung istana, menghadap langsung di singgasana.": ", hakim besar istana, menghadap terus di singgahsana.",
+  ", tetapi penjara negeri memang kosong; niat baik takhta tetap tercatat.": ", tetapi penjara negeri memang kosong; niat baik takhta tetap tercatat.",
+  ". Perintahkan pengadilan keliling ke provinsi gelisah, amnesti bagi tawanan, atau kodifikasi hukum supaya putusan tidak lagi bergantung pada ingatan para hakim.": ". Perintahkan mahkamah bergerak ke wilayah gelisah, pengampunan bagi tawanan, atau pengkanunan undang-undang supaya keputusan tidak lagi bergantung pada ingatan para hakim.",
+  ". Tawanan di penjara negeri berjumlah ": ". Tawanan di penjara negeri berjumlah ",
+  "Amnesti ": "Pengampunan ",
+  "Amnesti diumumkan ": "Pengampunan diumumkan ",
+  "Audiensi Hakim Agung ": "Menghadap Hakim Besar ",
+  "Baginda, keresahan rata-rata ": "Tuanku, keresahan purata ",
+  "Berikan amnesti tawanan": "Berikan pengampunan tawanan",
+  "Hakim agung istana": "Hakim besar istana",
+  "Hakim agung pulang ke balai sidangnya; keadilan berjalan apa adanya.": "Hakim besar pulang ke balai sidangnya; keadilan berjalan seadanya.",
+  "Hukum negeri dikodifikasikan di bawah ": "Undang-undang negeri dikanunkan di bawah ",
+  "Kas keluar menurut ukuran negeri: ilmu dan nama dinasti naik, putusan hakim jadi seragam.": "Kos mengikut saiz negeri: ilmu dan nama dinasti meningkat, keputusan hakim menjadi seragam.",
+  "Kas keluar menurut ukuran negeri: keresahan semua provinsi turun dan wibawa takhta naik, Bangsawan yang biasa main hakim sendiri keberatan.": "Kos mengikut saiz negeri: keresahan semua wilayah menurun dan keabsahan takhta meningkat, Bangsawan yang biasa menjadi hakim sendiri keberatan.",
+  "Kirim pengadilan keliling": "Hantar mahkamah bergerak",
+  "Kodifikasikan hukum negeri": "Kanunkan undang-undang negeri",
+  "Pengadilan keliling ": "Mahkamah bergerak ",
+  "Tawanan di negeri dibebaskan: Pendeta dan rakyat memuji belas kasih takhta, Bangsawan menggerutu.": "Tawanan di negeri dibebaskan: Pendeta dan rakyat memuji belas kasihan takhta, Bangsawan menggerutu."
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -20573,7 +20739,14 @@ CivitasI18N.register('ms', 'ui', {
   "Tawaran aliansi ke ": "Tawaran perikatan ke ",
   "Tidak ada jeda berjalan. Istana bebas bertindak.": "Tiada jeda berjalan. Istana bebas bertindak.",
   "Tuntutan upeti berikutnya": "Tuntutan ufti berikutnya",
-  "Ubah bidang ": "Ubah bidang "
+  "Ubah bidang ": "Ubah bidang ",
+  " tawanan lain tercatat di meja ini.": " tawanan lain tercatat di meja ini.",
+  " · ditawan ": " · ditawan ",
+  "ditawan di negerimu": "ditawan di negerimu",
+  "kerabat ditawan asing": "saudara ditawan asing",
+  "Meja Tawanan & Tebusan": "Meja Tawanan & Tebusan",
+  "Tawanan di negerimu bisa dibebaskan; kerabat dinasti yang ditawan asing bisa ditebus. Yang paling lama ditawan di atas.": "Tawanan di negerimu boleh dibebaskan; saudara dinasti yang ditawan asing boleh ditebus. Yang paling lama ditawan di atas.",
+  "Tidak ada tawanan di negerimu dan tidak ada kerabat dinasti yang ditawan asing. Penjara kosong dan jujur.": "Tiada tawanan di negerimu dan tiada saudara dinasti yang ditawan asing. Penjara kosong dan jujur."
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -22784,7 +22957,34 @@ CivitasI18N.register('en', 'engine', {
   "Teguhkan wewenang wali": "Affirm the regent's authority",
   "Wali pulang ke mejanya; regensi berjalan apa adanya.": "The regent returns to their desk; the regency carries on as it is.",
   "Wewenang ": "The authority of ",
-  "Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.": "The throne's authority and Noble loyalty rise; the regent roots deeper in the court."
+  "Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.": "The throne's authority and Noble loyalty rise; the regent roots deeper in the court.",
+  " dari 100, yang paling gelisah ": " of 100, the most restless being ",
+  " emas; ilmu dan nama dinasti naik.": " gold; learning and the dynasty's name rise.",
+  " emas; keresahan turun dan wibawa takhta naik.": " gold; unrest falls and the throne's authority rises.",
+  " membebaskan ": " freed ",
+  " menyidangkan perkara di provinsi gelisah seharga ": " tried cases in the restless provinces for ",
+  " orang dan wibawa takhta ": " people and the throne's authority is ",
+  " pada ": " at ",
+  " provinsi kita kini ": " provinces now stands at ",
+  " tawanan; belas kasih takhta dipuji, Bangsawan menggerutu.": " prisoners; the throne's mercy is praised, the Nobles grumble.",
+  ", hakim agung istana, menghadap langsung di singgasana.": ", chief justice of the court, presents himself directly at the throne.",
+  ", tetapi penjara negeri memang kosong; niat baik takhta tetap tercatat.": ", but the realm's prison was indeed empty; the throne's good intent is still recorded.",
+  ". Perintahkan pengadilan keliling ke provinsi gelisah, amnesti bagi tawanan, atau kodifikasi hukum supaya putusan tidak lagi bergantung pada ingatan para hakim.": ". Order a travelling court to the restless provinces, an amnesty for prisoners, or a codification of the law so verdicts no longer depend on judges' memories.",
+  ". Tawanan di penjara negeri berjumlah ": ". Prisoners in the realm's gaols number ",
+  "Amnesti ": "The amnesty of ",
+  "Amnesti diumumkan ": "An amnesty was proclaimed by ",
+  "Audiensi Hakim Agung ": "Audience with Chief Justice ",
+  "Baginda, keresahan rata-rata ": "Your Majesty, the average unrest of our ",
+  "Berikan amnesti tawanan": "Grant a prisoner amnesty",
+  "Hakim agung istana": "Chief justice of the court",
+  "Hakim agung pulang ke balai sidangnya; keadilan berjalan apa adanya.": "The chief justice returns to his court hall; justice proceeds as it is.",
+  "Hukum negeri dikodifikasikan di bawah ": "The realm's law was codified under ",
+  "Kas keluar menurut ukuran negeri: ilmu dan nama dinasti naik, putusan hakim jadi seragam.": "Costs scale with the realm: learning and the dynasty's name rise, judges' verdicts become uniform.",
+  "Kas keluar menurut ukuran negeri: keresahan semua provinsi turun dan wibawa takhta naik, Bangsawan yang biasa main hakim sendiri keberatan.": "Costs scale with the realm: unrest in every province falls and the throne's authority rises; Nobles used to judging for themselves object.",
+  "Kirim pengadilan keliling": "Send a travelling court",
+  "Kodifikasikan hukum negeri": "Codify the realm's law",
+  "Pengadilan keliling ": "The travelling court of ",
+  "Tawanan di negeri dibebaskan: Pendeta dan rakyat memuji belas kasih takhta, Bangsawan menggerutu.": "Prisoners in the realm are freed: Clergy and people praise the throne's mercy, the Nobles grumble."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -24931,7 +25131,14 @@ CivitasI18N.register('en', 'ui', {
   "Tawaran aliansi ke ": "Alliance offer to ",
   "Tidak ada jeda berjalan. Istana bebas bertindak.": "No cooldowns running. The palace is free to act.",
   "Tuntutan upeti berikutnya": "Next tribute demand",
-  "Ubah bidang ": "Change field "
+  "Ubah bidang ": "Change field ",
+  " tawanan lain tercatat di meja ini.": " other prisoners are recorded at this desk.",
+  " · ditawan ": " · held for ",
+  "ditawan di negerimu": "held in your realm",
+  "kerabat ditawan asing": "kin held abroad",
+  "Meja Tawanan & Tebusan": "Prisoners & Ransoms Desk",
+  "Tawanan di negerimu bisa dibebaskan; kerabat dinasti yang ditawan asing bisa ditebus. Yang paling lama ditawan di atas.": "Prisoners in your realm can be freed; dynasty kin held abroad can be ransomed. The longest-held are at the top.",
+  "Tidak ada tawanan di negerimu dan tidak ada kerabat dinasti yang ditawan asing. Penjara kosong dan jujur.": "No prisoners in your realm and no dynasty kin held abroad. The gaol is empty and honest."
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -27200,7 +27407,34 @@ CivitasI18N.register('zh', 'engine', {
   "Teguhkan wewenang wali": "确认摄政权力",
   "Wali pulang ke mejanya; regensi berjalan apa adanya.": "摄政回到案前；摄政统治照旧进行。",
   "Wewenang ": "摄政",
-  "Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.": "王座威望与贵族忠诚上升；摄政在宫廷中根基更深。"
+  "Wibawa takhta dan kesetiaan Bangsawan naik; wali makin berakar di istana.": "王座威望与贵族忠诚上升；摄政在宫廷中根基更深。",
+  " dari 100, yang paling gelisah ": "（满分100），最不安的是",
+  " emas; ilmu dan nama dinasti naik.": "金币；学识与王朝名望提升。",
+  " emas; keresahan turun dan wibawa takhta naik.": "金币；民怨下降，王座威望提升。",
+  " membebaskan ": "释放了",
+  " menyidangkan perkara di provinsi gelisah seharga ": "在不安的行省审理案件，花费",
+  " orang dan wibawa takhta ": "人，王座威望为",
+  " pada ": "为",
+  " provinsi kita kini ": "个行省如今为",
+  " tawanan; belas kasih takhta dipuji, Bangsawan menggerutu.": "名囚犯；王座的仁慈受赞誉，贵族们嘟囔不满。",
+  ", hakim agung istana, menghadap langsung di singgasana.": "，宫廷大法官，亲自在王座前觐见。",
+  ", tetapi penjara negeri memang kosong; niat baik takhta tetap tercatat.": "，但王国监狱本就空无一人；王座的善意仍被记录。",
+  ". Perintahkan pengadilan keliling ke provinsi gelisah, amnesti bagi tawanan, atau kodifikasi hukum supaya putusan tidak lagi bergantung pada ingatan para hakim.": "。请下令巡回法庭前往不安的行省、赦免囚犯，或编纂法典，使判决不再依赖法官的记忆。",
+  ". Tawanan di penjara negeri berjumlah ": "。王国监狱中的囚犯共有",
+  "Amnesti ": "赦令",
+  "Amnesti diumumkan ": "赦令已由",
+  "Audiensi Hakim Agung ": "觐见大法官",
+  "Baginda, keresahan rata-rata ": "陛下，我国",
+  "Berikan amnesti tawanan": "赦免囚犯",
+  "Hakim agung istana": "宫廷大法官",
+  "Hakim agung pulang ke balai sidangnya; keadilan berjalan apa adanya.": "大法官返回法庭；司法照旧运行。",
+  "Hukum negeri dikodifikasikan di bawah ": "王国法律已在",
+  "Kas keluar menurut ukuran negeri: ilmu dan nama dinasti naik, putusan hakim jadi seragam.": "费用随王国规模而定：学识与王朝名望提升，法官判决趋于统一。",
+  "Kas keluar menurut ukuran negeri: keresahan semua provinsi turun dan wibawa takhta naik, Bangsawan yang biasa main hakim sendiri keberatan.": "费用随王国规模而定：各行省民怨下降，王座威望提升；习惯自行断案的贵族表示反对。",
+  "Kirim pengadilan keliling": "派出巡回法庭",
+  "Kodifikasikan hukum negeri": "编纂王国法典",
+  "Pengadilan keliling ": "巡回法庭",
+  "Tawanan di negeri dibebaskan: Pendeta dan rakyat memuji belas kasih takhta, Bangsawan menggerutu.": "王国内囚犯获释：教士与百姓赞誉王座的仁慈，贵族们嘟囔不满。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -29321,7 +29555,14 @@ CivitasI18N.register('zh', 'ui', {
   "Tawaran aliansi ke ": "向其提出同盟：",
   "Tidak ada jeda berjalan. Istana bebas bertindak.": "没有正在进行的冷却。宫廷可以自由行动。",
   "Tuntutan upeti berikutnya": "下一次索取贡金",
-  "Ubah bidang ": "更改领域"
+  "Ubah bidang ": "更改领域",
+  " tawanan lain tercatat di meja ini.": "名其他囚犯记录在此桌。",
+  " · ditawan ": " · 已被囚",
+  "ditawan di negerimu": "囚于你的王国",
+  "kerabat ditawan asing": "亲族被囚于外国",
+  "Meja Tawanan & Tebusan": "囚犯与赎金桌",
+  "Tawanan di negerimu bisa dibebaskan; kerabat dinasti yang ditawan asing bisa ditebus. Yang paling lama ditawan di atas.": "你王国内的囚犯可以释放；被囚于外国的王朝亲族可以赎回。被囚最久者在上方。",
+  "Tidak ada tawanan di negerimu dan tidak ada kerabat dinasti yang ditawan asing. Penjara kosong dan jujur.": "你的王国内没有囚犯，也没有王朝亲族被囚于外国。监狱空空如也，坦坦荡荡。"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -33481,7 +33722,16 @@ var selectedProvince = null, mapMode = 'political';
 var mapView = { zoom: 1, ox: 0, oy: 0 };
 var histFilter = 'all', histLimit = 150, treeLimit = 260, histQuery = '';
 var treeQuery = '', treeFilter = 'all'; /* pencarian & saringan silsilah */
-var lastHistoryLen = 0, lastStatus = null, lastCharId = null;
+var lastHistorySeq = 0, lastStatus = null, lastCharId = null;
+/* Watermark kabar besar memakai seq monoton entri sejarah, bukan panjang
+ * array: pemangkasan sejarah mesin menyusutkan array dan watermark panjang
+ * lama membutakan deteksi perang/kemenangan bertahun-tahun. */
+function historySeqMark() {
+  if (!S || !S.history || !S.history.length) return 0;
+  var last = S.history[S.history.length - 1];
+  return (last && typeof last.seq === 'number') ? last.seq
+    : (typeof S.nextHistorySeq === 'number' ? S.nextHistorySeq : S.history.length);
+}
 var homeSaves = null, createDraft = null, cameFromGame = false;
 var decisionShown = {};   /* kartu yang sudah pernah menyela layar sesi ini */
 var intelFilter = 'all';   /* all | mine | world */
@@ -34028,7 +34278,7 @@ function applyLocalGrants() {
   store[accountKey()] = rec;
   ls('civitas_bundle_grants', JSON.stringify(store));
   if (applied) {
-    lastHistoryLen = S.history.length; lastYear = S.date.year;
+    lastHistorySeq = historySeqMark(); lastYear = S.date.year;
     lastStatus = S.player.status; lastCharId = S.player.characterId;
     queueScore(S); autosave(true);
   }
@@ -35162,7 +35412,7 @@ function enterGame(state, toTab) {
   selectedProvince = null; mapView = { zoom: 1, ox: 0, oy: 0 };
   histLimit = 150; treeLimit = 260; histQuery = ''; histFilter = 'all'; dirty = false;
   lastRenderedTab = null;   /* render pertama = masuk tab: pohon Dinasti memusat */
-  lastYear = S.date.year; lastHistoryLen = S.history.length;
+  lastYear = S.date.year; lastHistorySeq = historySeqMark();
   lastStatus = S.player.status; lastCharId = S.player.characterId; decisionShown = {};
   applyLocalGrants();          /* bundle diterapkan kanonis */
   displayState(S);             /* konteks save ini + ejaan tampil */
@@ -35558,8 +35808,12 @@ function stepMonth() {
    dan perubahan status/karakter. Satu klip per gelombang kejadian. */
 function watchBigEvents() {
   if (!S) return;
-  var fresh = S.history.slice(lastHistoryLen);
-  lastHistoryLen = S.history.length;
+  var fresh = S.history.filter(function (h) {
+    return (typeof h.seq === 'number' ? h.seq : 0) > lastHistorySeq; });
+  if (fresh.length) {
+    var lastFresh = fresh[fresh.length - 1];
+    if (typeof lastFresh.seq === 'number') lastHistorySeq = lastFresh.seq;
+  }
   var k = myKingdom();
   var mine = fresh.filter(function (h) {
     return String(h.dynastyId) === String(S.player.dynastyId) ||
@@ -36322,7 +36576,10 @@ function decisionMonthsLeft(d) {
 }
 function decisionExpiryHTML(d) {
   var left = decisionMonthsLeft(d);
-  var gentle = ['diplomacy', 'building', 'succession', 'governorAudience', 'factionAudience', 'allyAudience', 'commanderAudience', 'physicianAudience', 'treasurerAudience', 'guildAudience', 'academyAudience', 'vassalAudience', 'spouseAudience', 'granaryAudience', 'admiralAudience', 'regentAudience', 'archiveAudience', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
+  /* Semua kartu audiensi kedaluwarsa lembut di mesin — aturan akhiran,
+   * bukan daftar yang drift tiap audiensi baru lahir. */
+  var gentle = /Audience$/.test(d.kind || '') ||
+    ['diplomacy', 'building', 'succession', 'petition', 'overseasEnvoy'].indexOf(d.kind) >= 0;
   return '<p class="small decision-expiry"><span class="chip' +
     (left <= 1 ? ' red' : '') + '">' +
     'Sisa ' + left + ' bulan</span> ' +
@@ -40040,6 +40297,42 @@ function borderDeskHTML(k) {
     : '<div class="empty">Tidak ada tetangga darat. Laut dan tanah merdeka mengelilingi negeri ini.</div>') +
     '</div>';
 }
+/* Meja Tawanan & Tebusan: siapa ditawan di negerimu (bebaskan) dan
+ * kerabat dinasti yang ditawan asing (tebus), dengan lama ditawan nyata —
+ * penjara tidak lagi tersembunyi di lembar karakter satu-satu. */
+function prisonerDeskHTML(k) {
+  if (!k) return '';
+  var rows = S.characters.filter(function (c) {
+    return c.alive && c.imprisoned &&
+      (String(c.locationKingdomId) === String(k.id) ||
+       String(c.dynastyId) === String(S.player.dynastyId));
+  }).sort(function (a, b) {
+    return (a.imprisonedYear || 9999) - (b.imprisonedYear || 9999) || a.id - b.id;
+  });
+  return '<div class="panel" id="prisoner-desk"><h2>Meja Tawanan &amp; Tebusan</h2>' +
+    '<p class="small muted">Tawanan di negerimu bisa dibebaskan; kerabat dinasti yang ditawan asing bisa ditebus. Yang paling lama ditawan di atas.</p>' +
+    (rows.length ? rows.slice(0, 8).map(function (c) {
+      var here = String(c.locationKingdomId) === String(k.id);
+      var kin = String(c.dynastyId) === String(S.player.dynastyId);
+      var where = byId(S.kingdoms, c.locationKingdomId);
+      var months = c.imprisonedYear != null
+        ? Math.max(0, (S.date.year - c.imprisonedYear) * 12 +
+            (S.date.month - (c.imprisonedMonth || 1))) : null;
+      return '<div class="row-item"><div class="grow"><b>' + esc(c.name) + '</b>' +
+        '<div class="small muted">' +
+        esc(here ? 'ditawan di negerimu' : 'kerabat ditawan asing') +
+        (where ? ' · ' + esc(where.name) : '') +
+        (months != null ? ' · ditawan ' + num(months) + ' bulan' : '') +
+        '</div></div>' +
+        (here ? '<button class="btn primary sm" data-act="char-engine" data-type="release" data-id="' + esc(c.id) + '">Bebaskan</button>' : '') +
+        (kin ? '<button class="btn light sm" data-act="char-engine" data-type="ransom" data-id="' + esc(c.id) + '">Tebus</button>' : '') +
+        '</div>';
+    }).join('') +
+    (rows.length > 8 ? '<p class="small muted">Dan ' + num(rows.length - 8) +
+      ' tawanan lain tercatat di meja ini.</p>' : '')
+    : '<div class="empty">Tidak ada tawanan di negerimu dan tidak ada kerabat dinasti yang ditawan asing. Penjara kosong dan jujur.</div>') +
+    '</div>';
+}
 function viewMilitary() {
   var k = myKingdom(); if (!k) return noKingdomPanel('Barak Pasukan');
   var icons = { infantry: 'shield', archers: 'bow', cavalry: 'horse',
@@ -40083,7 +40376,7 @@ function viewMilitary() {
     (myWars.length ? myWars.map(warHTML).join('')
       : '<p class="small muted">Panji sedang dilipat. Nyatakan perang dari Diplomasi bila perbatasan terasa sempit.</p>') +
     '<div class="btn-row"><button class="btn wine" data-act="tab" data-v="diplomacy">Pilih Lawan di Diplomasi</button></div></div>' +
-    borderDeskHTML(k) + warBookHTML(k) + peaceObligationsHTML(k) + blockadesHTML() + mercenaryHTML(k) +
+    borderDeskHTML(k) + prisonerDeskHTML(k) + warBookHTML(k) + peaceObligationsHTML(k) + blockadesHTML() + mercenaryHTML(k) +
     '<div class="panel"><h2>Perang di Dunia (' + worldWars.length + ')</h2>' +
     (worldWars.length ? worldWars.slice(0, 8).map(warHTML).join('') +
       (worldWars.length > 8
