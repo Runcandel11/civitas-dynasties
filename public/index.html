@@ -1292,6 +1292,63 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 .toast button{pointer-events:auto}
 .decree-preview{margin:6px 0 2px;padding:7px 10px;border:1px solid var(--line,#c9a86a);border-radius:8px;background:rgba(201,168,106,.14)}
 
+/* ---------- Kalender Musim + lanskap HP pendek ---------- */
+.season-strip{display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin:10px 0}
+.season-cell{border:1px solid var(--line); border-radius:5px; padding:6px 4px;
+  text-align:center; background:rgba(255,248,228,.35)}
+.season-cell b{display:block; font-family:var(--serif); font-size:13px; color:#3a270e}
+.season-cell span{display:block; font-variant-numeric:tabular-nums; font-size:13px}
+.season-cell small{display:block; font-size:10px; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--muted)}
+.season-cell.now{border-color:var(--gold-dim); background:rgba(201,162,75,.28);
+  box-shadow:inset 0 0 0 1px var(--gold-dim)}
+@media(max-width:480px){.season-strip{grid-template-columns:repeat(4,1fr)}}
+/* Lanskap HP (mis. 844x390): dulu tidak ada tata letak sama sekali —
+   tab di atas, satu kolom, kanvas peta lebih tinggi dari layar.
+   Kini HUD dipadatkan, tab jadi bilah bawah seperti potret HP,
+   kolom berdampingan lagi, singgasana komposisi pendek. */
+@media(orientation:landscape) and (max-height:500px){
+  .hud-in{gap:6px; padding:4px 9px; flex-wrap:nowrap}
+  .hud .who-box{flex:0 1 190px} .portrait{width:32px;height:37px}
+  .hud .pname{font-size:13.5px} .hud .ptitle{font-size:10.5px}
+  .hud-stats{order:0; width:auto; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none}
+  .hud-stats::-webkit-scrollbar{display:none}
+  .pill{font-size:12px; padding:2px 8px 2px 6px; white-space:nowrap}
+  .date-box{min-width:96px; min-height:0} .date-box .d{font-size:13.5px}
+  .date-box .y{min-height:0; font-size:9px}
+  .speeds button{min-width:32px; min-height:34px}
+  .tabs{position:fixed; left:0; right:0; bottom:0; top:auto; z-index:40;
+    border-bottom:0; border-top:2px solid var(--gold-dim);
+    background:linear-gradient(180deg,#241708,#140d05);
+    padding-bottom:env(safe-area-inset-bottom)}
+  .tab{padding:5px 11px 4px; font-size:11px; border-bottom:0; border-top:3px solid transparent}
+  .tab svg{width:16px;height:16px}
+  .tab[aria-selected=true]{border-top-color:var(--gold)}
+  .game{padding:10px 12px 76px}
+  .cols{grid-template-columns:1.55fr 1fr}
+  .cols-even{grid-template-columns:1fr 1fr}
+  .hero{min-height:0; padding-top:14px}
+  .hud .ptitle{display:none}
+  .hud .who-box{flex:0 0 auto}
+  .map-modes{margin-bottom:5px}
+  .map-modes button{padding:5px 8px; font-size:12px; min-height:34px}
+  .map-dock{margin-top:4px; padding:3px 5px}
+  .map-season{min-height:40px}
+  .throne-in{min-height:min(660px,92svh)}
+  .sheet{max-height:94svh}
+}
+
+/* ---------- Album Potret + kartu maksimum ringkas ---------- */
+.album-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px}
+.album-cell{display:flex; flex-direction:column; align-items:center; gap:3px;
+  min-height:44px; padding:8px 4px; border:1px solid var(--line); border-radius:6px;
+  background:rgba(255,248,228,.35); color:inherit; cursor:pointer; text-align:center}
+.album-cell b{font-family:var(--serif); font-size:12.5px; line-height:1.2}
+.album-cell small{font-size:10.5px; color:var(--muted)}
+@media(max-width:480px){.album-grid{grid-template-columns:repeat(3,1fr)}}
+.build-max-row{padding:10px 12px}
+.build-max-row .build-max{margin:4px 0 0}
+
 </style>
 </head>
 <body>
@@ -1527,7 +1584,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'heatwave', name: 'Gelombang Panas', icon: '☀', desc: 'Panas menyengat berminggu-minggu: sumur menyusut, ladang retak, dan pekerja kota tumbang di jalanan.' },
     { id: 'sandstorm', name: 'Badai Pasir', icon: '🏜', desc: 'Angin gurun menimbun jalan dagang, sumur, dan pasar dengan pasir; karavan hilang di antara bukit pasir.' },
     { id: 'tsunami', name: 'Tsunami', icon: '🌊', desc: 'Gelombang raksasa menyapu pelabuhan dan perkampungan nelayan; perahu, gudang ikan, dan jalan pesisir porak-poranda.' },
-    { id: 'dynasticRelicFound', name: 'Relik Dinasti Ditemukan', icon: '🏺', desc: 'Penggalian fondasi di ibu kota menemukan pusaka pendiri dinasti yang lama hilang; pendeta dan bangsawan berebut menafsirkan pertandanya.' }
+    { id: 'dynasticRelicFound', name: 'Relik Dinasti Ditemukan', icon: '🏺', desc: 'Penggalian fondasi di ibu kota menemukan pusaka pendiri dinasti yang lama hilang; pendeta dan bangsawan berebut menafsirkan pertandanya.' },
+    { id: 'harvestFair', name: 'Pekan Raya Panen', icon: '🌾', desc: 'Panen melimpah dan pasar provinsi ramai: pedagang, petani, dan penghibur berkumpul merayakan surplus musim ini.' },
+    { id: 'fleetReview', name: 'Tinjauan Armada', icon: '⛵', desc: 'Kapal-kapal perang negeri berkumpul di pelabuhan untuk diperiksa takhta: layar, meriam, dan awaknya dinilai di depan rakyat pesisir.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -5511,7 +5570,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         } else if (f.name === 'Pendeta') {
           target += clamp(((k.faithUnity || 70) - 70) * 0.25, -10, 8);
         } else if (f.name === 'Pedagang') {
-          target += clamp((0.16 - (k.customsRate || 0.1)) * 60, -9, 7) +
+          target += clamp((0.16 - (k.customsRate == null ? 0.1 : k.customsRate)) * 60, -9, 7) +
             ((k.guildCharterUntil && absMonth(state) < k.guildCharterUntil) ? 6 : 0) -
             Math.min(8, (k.embargoes || []).length * 3);
         }
@@ -7212,8 +7271,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var age = ageOf(state, c);
       if (age < 17 || age > 43) return;
       if (!c.dynastyId && !husband.dynastyId) return;
-      var kids = (c.children || []).length;
-      if (kids >= 4) return;
+      /* Kap membaca anak HIDUP: ibu yang kehilangan anak karena wabah/
+       * penyakit tidak terkunci seumur hidup; plafon total 7 menjaga
+       * rem populasi. Save lama: ibu mentok kap otomatis subur lagi. */
+      var kidsAll = c.children || [];
+      var kids = kidsAll.filter(function (cid) {
+        var kc = ch(state, cid); return kc && kc.alive; }).length;
+      if (kids >= 4 || kidsAll.length >= 7) return;
       var p = kids < 3 ? 0.23 : 0.07;
       /* Dinasti orang tua yang MEMERINTAH menang: anak penguasa
        * perempuan dari suami royal dinasti lain dulu lahir dinasti
@@ -7229,6 +7293,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (important && kids < 3) p = 0.35;
       if (!important && livingCount > 450) p *= 0.35;
       if (!important && livingCount > 700) p *= 0.25;
+      /* Kurva umur ibu: kesuburan menurun sesudah 32, bukan datar
+       * sampai berhenti mendadak di 44. Anak pertama tokoh penting
+       * tetap dijaga tinggi agar garis takhta tidak buntu. */
+      if (!(important && kids === 0)) {
+        if (age >= 39) p *= 0.35;
+        else if (age >= 33) p *= 0.7;
+      }
       if (!chance(state, p)) return;
       var child = newCharacter(state, {
         dynastyId: keyDynasty, father: husband, mother: c,
@@ -8504,7 +8575,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (!k.policies) k.policies = { trade: 'terbuka', conscription: 'sukarela', grain: 'pasar' };
     if (!k.fiscal) k.fiscal = {
       land: clamp(Math.round((k.taxRate || 0.22) * 100), 0, 40),
-      trade: clamp(Math.round((k.customsRate || 0.1) * 100), 0, 40), relief: 1 };
+      trade: clamp(Math.round((k.customsRate == null ? 0.1 : k.customsRate) * 100), 0, 40), relief: 1 };
     return k;
   }
   /* Kreditur bernama selalu menjumlah tepat ke k.debt. Tanpa RNG, supaya
@@ -9220,7 +9291,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   function routeIncome(state, k) {
     var trade = 0, customs = 0;
     if (!state.market) return { trade: 0, customs: 0 };
-    var policy = customsVolume(k.customsRate || 0.1);
+    var policy = customsVolume(k.customsRate == null ? 0.1 : k.customsRate);
     var tech = hasTech(k, 'navigation') ? 1.25 : 1;
     var ix = stateIndex(state);
     if (!ix.routesByProv || ix.routeCount !== (state.tradeRoutes || []).length) {
@@ -9250,7 +9321,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (r.fromKingdomId === k.id) trade += r.volume * price * 0.13 * facilities * policy * tech * marginMod *
         (r.toKingdomId === k.id ? 0.5 : 1);
       if (r.toKingdomId === k.id && r.fromKingdomId !== k.id) {
-        customs += r.volume * price * (k.customsRate || 0.1) * 0.55 * tech * policy;
+        customs += r.volume * price * (k.customsRate == null ? 0.1 : k.customsRate) * 0.55 * tech * policy;
       }
     });
     return { trade: trade, customs: customs };
@@ -9273,7 +9344,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     monasteryLandDispute: 4, saltCrisis: 5,
     twinHeirs: 4, merchantBankRun: 4, forestFire: 3, frozenRiver: 2,
     totalEclipse: 2, landslide: 4, heatwave: 3, sandstorm: 3, tsunami: 4,
-    dynasticRelicFound: 3 };
+    dynasticRelicFound: 3, harvestFair: 2, fleetReview: 2 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -9388,6 +9459,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'relicVault', label: 'Simpan di perbendaharaan istana', desc: 'Pusaka dikunci di ruang harta dengan penjaga khusus: prestise dinasti naik dan Bangsawan merasa garis keturunan terjaga.' },
       { id: 'relicHeir', label: 'Serahkan ke pewaris di hadapan istana', desc: 'Pewaris menerima pusaka pendiri di depan para bangsawan: relasi pewaris dan legitimasi naik, saudara pewaris menggerutu.' },
       { id: 'ignore', label: 'Biarkan di gudang penggalian', desc: 'Pusaka dibiarkan berdebu di gudang; pendeta dan bangsawan kecewa pertanda itu disia-siakan.' }];
+    if (kind === 'fleetReview') return [
+      { id: 'fleetParade', label: 'Pawai armada di depan takhta', desc: 'Seluruh armada berlayar melewati dermaga istana: legitimasi dan moral naik, kas membayar perayaan laut.' },
+      { id: 'fleetDrill', label: 'Latihan tempur laut terbuka', desc: 'Armada berlatih manuver dan tembakan di laut lepas: mutu pasukan naik, sebagian perbekalan habis.' },
+      { id: 'fleetEscort', label: 'Kawal kafilah dagang laut', desc: 'Kapal perang mengawal rute dagang musim ini: emas bea dan kesetiaan Pedagang naik.' },
+      { id: 'ignore', label: 'Biarkan armada berlabuh biasa', desc: 'Tinjauan dibatalkan; kapal-kapal tetap di tambatan tanpa titah.' }];
+    if (kind === 'harvestFair') return [
+      { id: 'fairOpen', label: 'Buka pekan raya panen', desc: 'Istana membiayai panggung, hadiah lomba panen, dan jamuan pasar: legitimasi naik dan Pedagang setia, kas membayar perayaan.' },
+      { id: 'fairToll', label: 'Pungut bea pekan raya', desc: 'Setiap lapak dan karavan pekan raya membayar bea istana: emas masuk kas sekarang, Pedagang menggerutu.' },
+      { id: 'fairGranary', label: 'Salurkan surplus ke lumbung negeri', desc: 'Surplus panen dibeli istana dan disimpan di lumbung: pangan cadangan naik nyata untuk musim paceklik.' },
+      { id: 'ignore', label: 'Biarkan pasar merayakan sendiri', desc: 'Pekan raya berjalan tanpa titah istana; surplus musim ini lewat begitu saja.' }];
     if (kind === 'commanderAudience') return [
       { id: 'cmdRotate', label: 'Rotasi pasukan perbatasan', desc: 'Pasukan lelah ditarik dan diganti yang segar: moral dan ketahanan naik, kas membayar logistik.' },
       { id: 'cmdFortify', label: 'Perkuat benteng perbatasan terlemah', desc: 'Batu, kayu, dan tukang dikirim ke benteng perbatasan: pertahanan provinsi itu naik nyata.' },
@@ -9578,6 +9659,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextLighthouseAudience !== 'number') th.nextLighthouseAudience = now + 26;
     if (typeof th.nextForesterAudience !== 'number') th.nextForesterAudience = now + 28;
     if (typeof th.nextArmoryAudience !== 'number') th.nextArmoryAudience = now + 34;
+    if (typeof th.nextCartographerAudience !== 'number') th.nextCartographerAudience = now + 36;
+    if (typeof th.nextMintAudience !== 'number') th.nextMintAudience = now + 38;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -11290,6 +11373,101 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextArmoryAudience = now + 48;
     return true;
   }
+  /* Audiensi Kartografer Agung: provinsi perbatasan, jalan terlemah,
+   * rute dagang aktif, dan tetangga berbatasan nyata — petakan
+   * perbatasan, petakan jalur dagang, atau simpan peta untuk perang. */
+  function maybeCartographerDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextCartographerAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'cartographerAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    if (provs.length < 5) { th.nextCartographerAudience = now + 18; return false; }
+    var border = provs.filter(function (p) {
+      return (p.neighbors || []).some(function (nid) {
+        var q = prov(state, nid);
+        return q && q.ownerId && q.ownerId !== k.id; }); });
+    var weakestRoad = provs.slice().sort(function (a, b) {
+      return (a.infrastructure || 0) - (b.infrastructure || 0) || a.id - b.id; })[0];
+    var routes = (state.tradeRoutes || []).filter(function (r) {
+      return r.active && (r.fromKingdomId === k.id || r.toKingdomId === k.id); }).length;
+    var neighborIds = {};
+    border.forEach(function (p) {
+      (p.neighbors || []).forEach(function (nid) {
+        var q = prov(state, nid);
+        if (q && q.ownerId && q.ownerId !== k.id) neighborIds[q.ownerId] = 1; }); });
+    var court = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+        c.id !== k.rulerId && ageOf(state, c) >= 26; });
+    var master = court.sort(function (a, b) {
+      return ((b.stats.learning || 0) + (b.stats.stewardship || 0)) -
+        ((a.stats.learning || 0) + (a.stats.stewardship || 0)) || a.id - b.id; })[0];
+    var masterName = master ? master.name : 'Kartografer agung istana';
+    var text = 'Baginda, negeri kita ' + provs.length +
+      ' provinsi dengan ' + border.length +
+      ' provinsi perbatasan menghadap ' + Object.keys(neighborIds).length +
+      ' negeri tetangga, ' + routes +
+      ' rute dagang aktif, dan jalan terlemah di ' + weakestRoad.name +
+      ' berinfrastruktur ' + Math.round(weakestRoad.infrastructure || 0) +
+      '. Perintahkan pemetaan perbatasan, pemetaan jalur dagang, ' +
+      'atau simpan peta rahasia ini untuk perang yang akan datang.';
+    var choices = [
+      { id: 'mapBorder', label: 'Biayai pemetaan perbatasan', desc: 'Juru ukur dan patok batas dipasang di provinsi perbatasan: keresahan perbatasan turun dan wibawa takhta naik, kas membayar.' },
+      { id: 'mapTrade', label: 'Petakan jalur dagang negeri', desc: 'Jalur karavan dan sungai digambar ulang untuk pedagang: kemakmuran provinsi berpasar dan kesetiaan Pedagang naik.' },
+      { id: 'mapWar', label: 'Simpan peta untuk perang', desc: 'Peta perbatasan disimpan rahasia untuk panglima: moral dan mutu pasukan naik, reputasi turun bila tetangga mencium maksudnya.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kartografer menggulung petanya kembali; perbatasan dan jalur dagang apa adanya.' }];
+    var d = addDecision(state, { kind: 'cartographerAudience', key: 'cartographerAudience',
+      kingdomId: k.id, characterId: master ? master.id : k.rulerId,
+      icon: '🗺', provinceId: weakestRoad.id, choices: choices,
+      title: 'Audiensi Kartografer Agung ' + masterName,
+      text: '"' + text + '" — ' + masterName +
+        ', kartografer agung, menghadap langsung di singgasana.' });
+    if (!d) { th.nextCartographerAudience = now + 3; return false; }
+    th.nextCartographerAudience = now + 48;
+    return true;
+  }
+  /* Audiensi Kepala Pencetak Uang Istana: kas, utang, inflasi,
+   * pendapatan, dan provinsi berpasar nyata — cetak koin penuh,
+   * kurangi kadar, atau segel dan audit percetakan. */
+  function maybeMintDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextMintAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'mintAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var markets = provs.filter(function (p) {
+      return p.buildings && (p.buildings.market || 0) >= 1; }).length;
+    if (markets < 2) { th.nextMintAudience = now + 18; return false; }
+    var court = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+        c.id !== k.rulerId && ageOf(state, c) >= 26; });
+    var master = court.sort(function (a, b) {
+      return ((b.stats.stewardship || 0) + (b.stats.learning || 0)) -
+        ((a.stats.stewardship || 0) + (a.stats.learning || 0)) || a.id - b.id; })[0];
+    var masterName = master ? master.name : 'Kepala pencetak uang istana';
+    var text = 'Baginda, kas negeri ' + Math.round(k.gold || 0) +
+      ' emas, utang ' + Math.round(k.debt || 0) +
+      ' emas, inflasi ' + Math.round((k.inflation || 0) * 100) +
+      ' persen, pendapatan rata-rata ' +
+      Math.round(k.incomeAvg || 0) + ' emas sebulan, dan ' + markets +
+      ' provinsi berpasar memakai koin takhta. Perintahkan koin dicetak ' +
+      'penuh kadarnya, kadarnya dikurangi untuk kas, atau percetakan ' +
+      'disegel dan diaudit.';
+    var choices = [
+      { id: 'mintFull', label: 'Cetak koin penuh kadar', desc: 'Koin baru berkadar penuh menggantikan yang aus: inflasi turun dan Pedagang percaya, kas membayar logamnya.' },
+      { id: 'mintDebase', label: 'Kurangi kadar koin', desc: 'Koin dicetak lebih ringan: emas masuk kas sekarang, inflasi dan bisik-bisik pasar naik.' },
+      { id: 'mintSeal', label: 'Segel dan audit percetakan', desc: 'Percetakan disegel dan ditimbang ulang di depan saksi: legitimasi naik, Pedagang menunggu.' },
+      { id: 'ignore', label: 'Biarkan percetakan berjalan', desc: 'Koin lama tetap beredar apa adanya tanpa titah baru.' }];
+    var d = addDecision(state, { kind: 'mintAudience', key: 'mintAudience',
+      kingdomId: k.id, characterId: master ? master.id : k.rulerId,
+      icon: '🪙', provinceId: k.capitalId, choices: choices,
+      title: 'Audiensi Kepala Pencetak Uang ' + masterName,
+      text: '"' + text + '" — ' + masterName +
+        ', kepala pencetak uang, menghadap langsung di singgasana.' });
+    if (!d) { th.nextMintAudience = now + 3; return false; }
+    th.nextMintAudience = now + 54;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -11328,13 +11506,17 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeLighthouseDecision(state, k, th)) return;
     if (maybeForesterDecision(state, k, th)) return;
     if (maybeArmoryDecision(state, k, th)) return;
+    if (maybeCartographerDecision(state, k, th)) return;
+    if (maybeMintDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
     if (!state) return null;
     if (state.version !== 2) migrateState(state);
     var def = byId(EVENT_TYPES, type), p = prov(state, provinceId);
-    if (!def || !p || state.events.length >= 60) return null;
+    /* Plafon event aktif di atas jumlah tipe (61) supaya tipe terakhir
+     * tidak mati diam-diam saat dunia ramai. */
+    if (!def || !p || state.events.length >= 80) return null;
     var k = kg(state, p.ownerId);
     /* Pewaris Sakit hanya lahir bila ada pewaris/anak penguasa yang
      * hidup; pewarisnya diikat ke event (field opsional heirId/
@@ -11578,6 +11760,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (p.capital && ownerK && ownerK.alive &&
         ((p.buildings && (p.buildings.academy || 0) >= 1) ||
          (p.infrastructure || 0) >= 40)) add('dynasticRelicFound', 2);
+    /* Pekan raya hanya saat panen sungguhan: pasar besar dan keamanan
+     * pangan provinsi cukup — surplus musim yang terasa, bukan festival
+     * umum yang bisa lahir kapan saja. */
+    if (harvest && p.buildings && (p.buildings.market || 0) >= 2 &&
+        (p.foodSecurity || 50) >= 60) add('harvestFair', 3);
+    /* Tinjauan armada hanya negeri yang sungguh punya armada dan
+     * pelabuhan untuk menampungnya. */
+    if (p.coastal && p.buildings && (p.buildings.port || 0) >= 1 &&
+        ownerK && ownerK.alive && ownerK.army &&
+        (ownerK.army.navy || 0) >= 8) add('fleetReview', 1);
     if (p.capital && ownerK && ownerK.alive) {
       var duelFac = (ownerK.factions || []).filter(function (f) {
         return f.name === 'Bangsawan';
@@ -11980,6 +12172,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.prosperity = clamp(p.prosperity + 0.6 * s, 5, 100);
           p.unrest = clamp(p.unrest - 0.7 * s, 0, 100);
           if (k && k.alive) k.legitimacy = clamp(k.legitimacy + 0.3 * s, 1, 100);
+        } else if (e.type === 'harvestFair') {
+          p.prosperity = clamp(p.prosperity + 0.9 * s, 5, 100);
+          p.unrest = clamp(p.unrest - 0.8 * s, 0, 100);
+          if (k && k.alive) k.factions.forEach(function (f) {
+            if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 0.5 * s, 0, 100);
+          });
+        } else if (e.type === 'fleetReview') {
+          p.prosperity = clamp(p.prosperity + 0.7 * s, 5, 100);
+          p.unrest = clamp(p.unrest - 0.6 * s, 0, 100);
+          if (k && k.alive) k.morale = clamp((k.morale || 60) + 0.4 * s, 20, 100);
         } else if (e.type === 'harborSilting') {
           p.unrest = clamp(p.unrest + 1.4 * s, 0, 100);
           p.prosperity = clamp(p.prosperity - 1.5 * s, 5, 100);
@@ -12906,10 +13108,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     /* Pecundang yang sudah terlilit utang tidak ditagih seolah negeri
      * sehat: pendapatan penilai reparasi didiskon tekanan utangnya. */
     loserIncome *= clamp(1 - (loser.debt || 0) / 6000, 0.4, 1);
+    /* Tanah yang jatuh ke pihak PEMENANG adalah bayaran terbesar di
+     * kedua arah: dulu hanya rebutan penyerang yang mendiskon, jadi
+     * bertahan yang merebut balik dua provinsi tetap menagih reparasi
+     * + upeti penuh di atas tanah itu. Lantai reparasi ikut turun. */
+    var winnerCaptured = score > 0 ? confirmed : confirmedDef;
     var reparations = Math.round(clamp(
       loserIncome * (0.55 + (mag - 25) / 55) -
-        confirmed.length * loserIncome * 0.3,
-      40, loserIncome * 3));
+        winnerCaptured.length * loserIncome * 0.35,
+      Math.max(0, 40 - 25 * winnerCaptured.length), loserIncome * 3));
     /* Kemenangan telak atas negeri sangat kecil juga menundukkan, walau
      * tujuan awalnya provinsi/reparasi: vasal mempertahankan tanahnya
      * (tidak ada provinsi diserahkan di atas status vasal). Kerajaan
@@ -12925,7 +13132,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           return x.alive && x.vassalOf === winner.id;
         }).length < 2));
     var provinceId = null;
-    if (!vassal && winner.id === a.id && mag >= 50 && !confirmed.length &&
+    /* Penyerahan di meja damai hidup: skor 42+ tanpa rebut, atau 50+
+     * dengan paling banyak satu rebut dan provinsi tujuan belum jatuh
+     * (dulu jendela 50-57 tanpa rebut nyaris tidak pernah terbuka,
+     * 0/163 perang audit). Ibu kota/provinsi terakhir tetap tabu. */
+    /* Kerajaan pemain tidak kehilangan tanah di meja pada skor
+     * tanggung: ambang 42 hanya antar-AI, pemain tetap 50+ supaya
+     * pemain diam tidak runtuh oleh tanda tangan. */
+    var loserIsPlayer = pkPeace && pkPeace.id === loser.id;
+    if (!vassal && winner.id === a.id &&
+        ((mag >= 42 && !confirmed.length && !loserIsPlayer) ||
+         (mag >= 50 && confirmed.length <= 1 && !loserIsPlayer) ||
+         (mag >= 50 && !confirmed.length && loserIsPlayer)) &&
         w.goal && (w.goal.type === 'province' || w.goal.type === 'claim') &&
         loserProvs.length >= 3) {
       var goal = prov(state, w.goal.provinceId);
@@ -12946,10 +13164,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     /* Negeri yang baru ditundukkan membayar lewat upeti feodal,
      * bukan reparasi tunai penuh di atas vasalisasi. */
     if (vassal) reparations = Math.round(reparations / 2);
-    var tribute = (!vassal && mag >= 48 && confirmed.length < 2)
+    /* Provinsi yang diserahkan di meja adalah bayaran tanahnya:
+     * reparasi dipotong separuh dan upeti tidak ditumpuk di atasnya. */
+    if (provinceId) reparations = Math.round(reparations / 2);
+    var tribute = (!vassal && !provinceId && mag >= 48 &&
+        winnerCaptured.length < 2)
       ? Math.round(clamp(loserIncome * (0.03 + (mag - 48) / 600),
           3, Math.max(3, loserIncome * 0.10))) : 0;
-    var parts = ['reparasi ' + reparations + ' emas dari ' + loser.name];
+    var parts = reparations > 0
+      ? ['reparasi ' + reparations + ' emas dari ' + loser.name] : [];
     if (provinceId) parts.push(prov(state, provinceId).name + ' diserahkan ke ' + winner.name);
     if (confirmed.length) parts.push(confirmed.map(function (id) {
       return prov(state, id).name; }).join(', ') + ' diakui milik ' + a.name);
@@ -14741,6 +14964,60 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         }
       }
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'fleetParade' || choiceId === 'fleetDrill' ||
+        choiceId === 'fleetEscort') {
+      var fleetSev = ev ? (ev.severity || 1) : 1;
+      var fleetN = (k.army && k.army.navy) || 0;
+      if (choiceId === 'fleetParade') {
+        payOrCredit(state, k, 40 + 8 * fleetN + 15 * fleetSev);
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        k.morale = clamp((k.morale || 60) + 3, 20, 100);
+        if (p) p.unrest = clamp(p.unrest - 4, 0, 100);
+        msg = 'Armada berlayar melewati dermaga istana dengan layar penuh; rakyat pesisir bersorak dan nama takhta terasa dekat di laut.';
+      } else if (choiceId === 'fleetDrill') {
+        payOrCredit(state, k, 30 + 6 * fleetN);
+        k.quality = clamp((k.quality || 50) + 3, 35, 95);
+        k.morale = clamp((k.morale || 60) + 2, 20, 100);
+        msg = 'Armada berlatih manuver dan tembakan di laut lepas; awak kapal pulang lebih sigap daripada saat berangkat.';
+      } else {
+        var escortGain = 45 + 7 * fleetN + 20 * fleetSev;
+        k.gold = round1(k.gold + escortGain);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 5, 0, 100);
+        });
+        if (p) p.prosperity = clamp(p.prosperity + 3, 5, 100);
+        msg = 'Kapal perang mengawal kafilah dagang laut musim ini; ' +
+          escortGain + ' emas bea masuk kas dan para pedagang berlayar tanpa takut.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'fairOpen' || choiceId === 'fairToll' ||
+        choiceId === 'fairGranary') {
+      var fairSev = ev ? (ev.severity || 1) : 1;
+      if (choiceId === 'fairOpen') {
+        payOrCredit(state, k, 45 + 20 * fairSev);
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 5, 0, 100);
+        });
+        if (p) { p.unrest = clamp(p.unrest - 5, 0, 100);
+          p.prosperity = clamp(p.prosperity + 3, 5, 100); }
+        msg = 'Pekan raya panen dibuka di bawah panji istana; petani dan pedagang berpesta, dan nama takhta dipuji di pasar.';
+      } else if (choiceId === 'fairToll') {
+        var fairGain = 60 + 35 * fairSev;
+        k.gold = round1(k.gold + fairGain);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 4, 0, 100);
+        });
+        if (p) p.unrest = clamp(p.unrest + 3, 0, 100);
+        msg = 'Bea pekan raya dipungut dari setiap lapak dan karavan; ' +
+          fairGain + ' emas masuk kas, para pedagang menggerutu di balik tenda.';
+      } else {
+        payOrCredit(state, k, 35 + 15 * fairSev);
+        k.granary = round1((k.granary || 0) + 25 + 15 * fairSev);
+        if (p) p.foodSecurity = clamp((p.foodSecurity || 50) + 4, 0, 100);
+        msg = 'Surplus panen dibeli istana dan diangkut ke lumbung negeri; musim paceklik nanti tidak akan datang dengan tangan kosong.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'cmdRotate' || choiceId === 'cmdFortify' ||
         choiceId === 'cmdPension') {
       var cmdCh = ch(state, d.characterId);
@@ -15637,7 +15914,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var hbName = hbCh ? hbCh.name : 'Syahbandar agung istana';
       var hbCost = clamp(Math.round(70 + kingdomProvinces(state, k.id).length * 11), 70, 420);
       if (choiceId === 'harborLowerDues') {
-        k.customsRate = clamp((k.customsRate || 0.1) - 0.03, 0, 0.4);
+        k.customsRate = clamp((k.customsRate == null ? 0.1 : k.customsRate) - 0.03, 0, 0.4);
         if (k.fiscal) k.fiscal.trade = Math.round(k.customsRate * 100);
         k.factions.forEach(function (f) {
           if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 5, 0, 100);
@@ -15745,6 +16022,78 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = choiceId === 'counterSiegeOrder'
         ? 'Titah ditandatangani: panglima menyeberangi perbatasan membuka front kedua. Kas membayar konvoi dan pasukan berkorban tiap bulan selama pengepungan balasan berjalan.'
         : 'Pasukan ditahan menjaga perbatasan; tidak ada front kedua dalam perang ini dan kas disimpan untuk pertahanan.';
+    } else if (choiceId === 'mintFull' || choiceId === 'mintDebase' ||
+        choiceId === 'mintSeal') {
+      var mintCh = ch(state, d.characterId);
+      var mintName = mintCh ? mintCh.name : 'Kepala pencetak uang istana';
+      var mintMarkets = kingdomProvinces(state, k.id).filter(function (x) {
+        return x.buildings && (x.buildings.market || 0) >= 1; }).length;
+      if (choiceId === 'mintFull') {
+        var mintCost = clamp(Math.round(60 + mintMarkets * 35), 60, 420);
+        payOrCredit(state, k, mintCost);
+        k.inflation = clamp((k.inflation || 0) * 0.55, 0, 0.85);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 6, 0, 100);
+        });
+        msg = 'Koin penuh kadar dicetak ulang di bawah ' + mintName +
+          ' seharga ' + mintCost + ' emas; pasar menimbang koin baru dan tersenyum.';
+      } else if (choiceId === 'mintDebase') {
+        var debaseGain = clamp(Math.round(90 + mintMarkets * 45), 90, 520);
+        k.gold = round1(k.gold + debaseGain);
+        k.inflation = clamp((k.inflation || 0) + 0.09, 0, 0.85);
+        k.reputation = clamp((k.reputation || 62) - 4, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 6, 0, 100);
+        });
+        msg = 'Kadar koin dikurangi di bawah ' + mintName + '; ' +
+          debaseGain + ' emas masuk kas, tetapi pasar mulai menimbang setiap keping dua kali.';
+      } else {
+        payOrCredit(state, k, 45);
+        k.inflation = clamp((k.inflation || 0) * 0.8, 0, 0.85);
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 2, 0, 100);
+        });
+        msg = 'Percetakan disegel dan diaudit di bawah ' + mintName +
+          '; timbangan istana dinyatakan jujur di depan saksi pasar.';
+      }
+    } else if (choiceId === 'mapBorder' || choiceId === 'mapTrade' ||
+        choiceId === 'mapWar') {
+      var mapCh = ch(state, d.characterId);
+      var mapName = mapCh ? mapCh.name : 'Kartografer agung istana';
+      var mapProvs = kingdomProvinces(state, k.id);
+      var mapCost = clamp(Math.round(50 + mapProvs.length * 14), 50, 400);
+      if (choiceId === 'mapBorder') {
+        payOrCredit(state, k, mapCost);
+        mapProvs.forEach(function (x) {
+          var isBorder = (x.neighbors || []).some(function (nid) {
+            var q = prov(state, nid);
+            return q && q.ownerId && q.ownerId !== k.id; });
+          if (isBorder) x.unrest = clamp(x.unrest - 4, 0, 100);
+        });
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Patok batas dan peta perbatasan dipasang di bawah ' + mapName +
+          ' seharga ' + mapCost + ' emas; provinsi perbatasan tahu persis di mana tanah takhta berakhir.';
+      } else if (choiceId === 'mapTrade') {
+        payOrCredit(state, k, Math.round(mapCost * 0.8));
+        mapProvs.forEach(function (x) {
+          if (x.buildings && (x.buildings.market || 0) >= 1)
+            x.prosperity = clamp(x.prosperity + 3, 5, 100);
+        });
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 6, 0, 100);
+        });
+        msg = 'Jalur dagang negeri digambar ulang di bawah ' + mapName +
+          '; karavan menemukan jalan yang lebih pendek dan pasar-pasar negeri makin ramai.';
+      } else {
+        k.morale = clamp((k.morale || 60) + 3, 20, 100);
+        k.quality = clamp((k.quality || 50) + 2, 35, 95);
+        k.reputation = clamp((k.reputation || 62) - 3, 0, 100);
+        if (mapCh) mapCh.prestige = (mapCh.prestige || 0) + 8;
+        msg = 'Peta perbatasan disimpan rahasia di bawah ' + mapName +
+          ' untuk panglima; pasukan berlatih dengan medan yang sudah mereka hafal, tetangga mulai berbisik.';
+      }
     } else if (choiceId === 'armoryForge' || choiceId === 'armoryMelt' ||
         choiceId === 'armoryReserve') {
       var arCh = ch(state, d.characterId);
@@ -17383,7 +17732,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     warPreview: warPreview, siegeStrength: siegeStrength,
     sabotageDefensePreview: sabotageDefensePreview,
     throneSecurityPreview: throneSecurityPreview,
-    supplyConvoyPreview: supplyConvoyPreview
+    supplyConvoyPreview: supplyConvoyPreview, seasonMod: seasonMod
   };
 });
 
@@ -21683,6 +22032,79 @@ CivitasI18N.register('ms', 'engine', {
   "Simpan di perbendaharaan istana": "Simpan di perbendaharaan istana",
   "Simpan untuk perang yang akan datang": "Simpan untuk perang yang akan datang",
   "Tempa senjata baru untuk pasukan": "Tempa senjata baharu untuk pasukan",
+  " berinfrastruktur ": " berinfrastruktur ",
+  " emas masuk kas, para pedagang menggerutu di balik tenda.": " emas masuk perbendaharaan, para pedagang menggerutu di sebalik khemah.",
+  " emas; provinsi perbatasan tahu persis di mana tanah takhta berakhir.": " emas; wilayah sempadan tahu tepat di mana tanah takhta berakhir.",
+  " negeri tetangga, ": " negeri jiran, ",
+  " provinsi dengan ": " wilayah dengan ",
+  " provinsi perbatasan menghadap ": " wilayah sempadan menghadap ",
+  " rute dagang aktif, dan jalan terlemah di ": " laluan dagang aktif, dan jalan terlemah di ",
+  " untuk panglima; pasukan berlatih dengan medan yang sudah mereka hafal, tetangga mulai berbisik.": " untuk panglima; pasukan berlatih dengan medan yang sudah mereka hafal, jiran mula berbisik.",
+  ", kartografer agung, menghadap langsung di singgasana.": ", kartografer agung, menghadap sendiri di singgahsana.",
+  ". Perintahkan pemetaan perbatasan, pemetaan jalur dagang, atau simpan peta rahasia ini untuk perang yang akan datang.": ". Perintahkan pemetaan sempadan, pemetaan laluan dagang, atau simpan peta rahsia ini untuk perang yang akan datang.",
+  "; karavan menemukan jalan yang lebih pendek dan pasar-pasar negeri makin ramai.": "; karavan menemui jalan yang lebih pendek dan pasar-pasar negeri makin ramai.",
+  "Audiensi Kartografer Agung ": "Audiensi Kartografer Agung ",
+  "Baginda, negeri kita ": "Tuanku, negeri kita ",
+  "Bea pekan raya dipungut dari setiap lapak dan karavan; ": "Duti pekan raya dipungut dari setiap gerai dan karavan; ",
+  "Biarkan pasar merayakan sendiri": "Biarkan pasar meraikan sendiri",
+  "Biayai pemetaan perbatasan": "Biayai pemetaan sempadan",
+  "Buka pekan raya panen": "Buka pekan raya tuaian",
+  "Istana membiayai panggung, hadiah lomba panen, dan jamuan pasar: legitimasi naik dan Pedagang setia, kas membayar perayaan.": "Istana membiayai pentas, hadiah pertandingan tuaian, dan jamuan pasar: keabsahan meningkat dan Pedagang setia, perbendaharaan membayar perayaan.",
+  "Jalur dagang negeri digambar ulang di bawah ": "Laluan dagang negeri dilukis semula di bawah ",
+  "Jalur karavan dan sungai digambar ulang untuk pedagang: kemakmuran provinsi berpasar dan kesetiaan Pedagang naik.": "Laluan karavan dan sungai dilukis semula untuk pedagang: kemakmuran wilayah berpasar dan kesetiaan Pedagang meningkat.",
+  "Juru ukur dan patok batas dipasang di provinsi perbatasan: keresahan perbatasan turun dan wibawa takhta naik, kas membayar.": "Juru ukur dan pancang sempadan dipasang di wilayah sempadan: keresahan sempadan menurun dan wibawa takhta meningkat, perbendaharaan membayar.",
+  "Kartografer agung istana": "Kartografer agung istana",
+  "Kartografer menggulung petanya kembali; perbatasan dan jalur dagang apa adanya.": "Kartografer menggulung petanya kembali; sempadan dan laluan dagang seadanya.",
+  "Panen melimpah dan pasar provinsi ramai: pedagang, petani, dan penghibur berkumpul merayakan surplus musim ini.": "Tuaian melimpah dan pasar wilayah ramai: pedagang, petani, dan penghibur berkumpul meraikan lebihan musim ini.",
+  "Patok batas dan peta perbatasan dipasang di bawah ": "Pancang sempadan dan peta sempadan dipasang di bawah ",
+  "Pekan raya berjalan tanpa titah istana; surplus musim ini lewat begitu saja.": "Pekan raya berjalan tanpa titah istana; lebihan musim ini berlalu begitu sahaja.",
+  "Pekan Raya Panen": "Pekan Raya Tuaian",
+  "Pekan raya panen dibuka di bawah panji istana; petani dan pedagang berpesta, dan nama takhta dipuji di pasar.": "Pekan raya tuaian dibuka di bawah panji istana; petani dan pedagang berpesta, dan nama takhta dipuji di pasar.",
+  "Peta perbatasan disimpan rahasia di bawah ": "Peta sempadan disimpan rahsia di bawah ",
+  "Peta perbatasan disimpan rahasia untuk panglima: moral dan mutu pasukan naik, reputasi turun bila tetangga mencium maksudnya.": "Peta sempadan disimpan rahsia untuk panglima: semangat dan mutu pasukan meningkat, reputasi menurun apabila jiran menghidu maksudnya.",
+  "Petakan jalur dagang negeri": "Petakan laluan dagang negeri",
+  "Pungut bea pekan raya": "Pungut duti pekan raya",
+  "Salurkan surplus ke lumbung negeri": "Salurkan lebihan ke jelapang negeri",
+  "Setiap lapak dan karavan pekan raya membayar bea istana: emas masuk kas sekarang, Pedagang menggerutu.": "Setiap gerai dan karavan pekan raya membayar duti istana: emas masuk perbendaharaan sekarang, Pedagang menggerutu.",
+  "Simpan peta untuk perang": "Simpan peta untuk perang",
+  "Surplus panen dibeli istana dan diangkut ke lumbung negeri; musim paceklik nanti tidak akan datang dengan tangan kosong.": "Lebihan tuaian dibeli istana dan diangkut ke jelapang negeri; musim kemarau nanti tidak akan datang dengan tangan kosong.",
+  "Surplus panen dibeli istana dan disimpan di lumbung: pangan cadangan naik nyata untuk musim paceklik.": "Lebihan tuaian dibeli istana dan disimpan di jelapang: makanan simpanan meningkat nyata untuk musim kemarau.",
+  " emas bea masuk kas dan para pedagang berlayar tanpa takut.": " emas duti masuk perbendaharaan dan para pedagang belayar tanpa takut.",
+  " emas masuk kas, tetapi pasar mulai menimbang setiap keping dua kali.": " emas masuk perbendaharaan, tetapi pasar mula menimbang setiap keping dua kali.",
+  " emas sebulan, dan ": " emas sebulan, dan ",
+  " emas, inflasi ": " emas, inflasi ",
+  " emas; pasar menimbang koin baru dan tersenyum.": " emas; pasar menimbang syiling baharu dan tersenyum.",
+  " persen, pendapatan rata-rata ": " peratus, pendapatan purata ",
+  " provinsi berpasar memakai koin takhta. Perintahkan koin dicetak penuh kadarnya, kadarnya dikurangi untuk kas, atau percetakan disegel dan diaudit.": " wilayah berpasar menggunakan syiling takhta. Perintahkan syiling dicetak penuh kadarnya, kadarnya dikurangkan untuk perbendaharaan, atau percetakan dimeterai dan diaudit.",
+  ", kepala pencetak uang, menghadap langsung di singgasana.": ", ketua pencetak wang, menghadap sendiri di singgahsana.",
+  "; timbangan istana dinyatakan jujur di depan saksi pasar.": "; timbangan istana dinyatakan jujur di hadapan saksi pasar.",
+  "Armada berlatih manuver dan tembakan di laut lepas: mutu pasukan naik, sebagian perbekalan habis.": "Armada berlatih manuver dan tembakan di laut lepas: mutu pasukan meningkat, sebahagian perbekalan habis.",
+  "Armada berlatih manuver dan tembakan di laut lepas; awak kapal pulang lebih sigap daripada saat berangkat.": "Armada berlatih manuver dan tembakan di laut lepas; anak kapal pulang lebih tangkas daripada semasa berangkat.",
+  "Armada berlayar melewati dermaga istana dengan layar penuh; rakyat pesisir bersorak dan nama takhta terasa dekat di laut.": "Armada belayar melepasi dermaga istana dengan layar penuh; rakyat pesisir bersorak dan nama takhta terasa dekat di laut.",
+  "Audiensi Kepala Pencetak Uang ": "Audiensi Ketua Pencetak Wang ",
+  "Baginda, kas negeri ": "Tuanku, perbendaharaan negeri ",
+  "Biarkan armada berlabuh biasa": "Biarkan armada berlabuh biasa",
+  "Biarkan percetakan berjalan": "Biarkan percetakan berjalan",
+  "Cetak koin penuh kadar": "Cetak syiling penuh kadar",
+  "Kadar koin dikurangi di bawah ": "Kadar syiling dikurangkan di bawah ",
+  "Kapal perang mengawal kafilah dagang laut musim ini; ": "Kapal perang mengiringi kafilah dagang laut musim ini; ",
+  "Kapal perang mengawal rute dagang musim ini: emas bea dan kesetiaan Pedagang naik.": "Kapal perang mengiringi laluan dagang musim ini: emas duti dan kesetiaan Pedagang meningkat.",
+  "Kapal-kapal perang negeri berkumpul di pelabuhan untuk diperiksa takhta: layar, meriam, dan awaknya dinilai di depan rakyat pesisir.": "Kapal-kapal perang negeri berkumpul di pelabuhan untuk diperiksa takhta: layar, meriam, dan anak kapalnya dinilai di hadapan rakyat pesisir.",
+  "Kawal kafilah dagang laut": "Iringi kafilah dagang laut",
+  "Kepala pencetak uang istana": "Ketua pencetak wang istana",
+  "Koin baru berkadar penuh menggantikan yang aus: inflasi turun dan Pedagang percaya, kas membayar logamnya.": "Syiling baharu berkadar penuh menggantikan yang haus: inflasi menurun dan Pedagang percaya, perbendaharaan membayar logamnya.",
+  "Koin dicetak lebih ringan: emas masuk kas sekarang, inflasi dan bisik-bisik pasar naik.": "Syiling dicetak lebih ringan: emas masuk perbendaharaan sekarang, inflasi dan bisik-bisik pasar meningkat.",
+  "Koin lama tetap beredar apa adanya tanpa titah baru.": "Syiling lama kekal beredar seadanya tanpa titah baharu.",
+  "Koin penuh kadar dicetak ulang di bawah ": "Syiling penuh kadar dicetak semula di bawah ",
+  "Kurangi kadar koin": "Kurangkan kadar syiling",
+  "Latihan tempur laut terbuka": "Latihan tempur laut terbuka",
+  "Pawai armada di depan takhta": "Perarakan armada di hadapan takhta",
+  "Percetakan disegel dan diaudit di bawah ": "Percetakan dimeterai dan diaudit di bawah ",
+  "Percetakan disegel dan ditimbang ulang di depan saksi: legitimasi naik, Pedagang menunggu.": "Percetakan dimeterai dan ditimbang semula di hadapan saksi: keabsahan meningkat, Pedagang menunggu.",
+  "Segel dan audit percetakan": "Meterai dan audit percetakan",
+  "Seluruh armada berlayar melewati dermaga istana: legitimasi dan moral naik, kas membayar perayaan laut.": "Seluruh armada belayar melepasi dermaga istana: keabsahan dan semangat meningkat, perbendaharaan membayar perayaan laut.",
+  "Tinjauan Armada": "Tinjauan Armada",
+  "Tinjauan dibatalkan; kapal-kapal tetap di tambatan tanpa titah.": "Tinjauan dibatalkan; kapal-kapal kekal di tambatan tanpa titah.",
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -23421,7 +23843,6 @@ CivitasI18N.register('ms', 'ui', {
   "tingkat ": "tahap ",
   "Tingkat kota": "Tahap bandar",
   "Tingkat kota tumbuh dari penduduk dan infrastruktur — Desa, Kota Kecil, Kota, Kota Besar, lalu Metropolis. Kota besar menghasilkan dan menampung lebih banyak, tetapi lebih mahal dirawat dan lebih gelisah saat pangan seret.": "Tahap bandar berkembang daripada penduduk dan prasarana — Desa, Bandar Kecil, Bandar, Bandar Besar, kemudian Metropolis. Bandar besar menghasilkan dan menampung lebih banyak, tetapi lebih mahal diselenggara dan lebih gelisah apabila makanan berkurangan.",
-  "Tingkat Maksimum": "Tahap Maksimum",
   "Tinjau keputusan bulan lalu sebelum membuat yang baru, Baginda. Kerajaan yang belajar dari catatannya jarang mengulang kesalahan.": "Semak keputusan bulan lalu sebelum membuat yang baharu, Baginda. Kerajaan yang belajar daripada catatannya jarang mengulangi kesalahan.",
   "Titahmu, Baginda": "Titah Baginda",
   "Toko Kerajaan": "Kedai Diraja",
@@ -24023,6 +24444,24 @@ CivitasI18N.register('ms', 'ui', {
   "Masih ada ": "Masih ada ",
   "Tanah tanpa penguasa yang berbatasan dengan wilayahmu, dicatat juru tulis beserta biaya dan hasil sesudah integrasi. ": "Tanah tanpa penguasa yang bersempadan dengan wilayah anda, dicatat jurutulis beserta kos dan hasil selepas penyepaduan. ",
   "Tidak ada lagi tanah merdeka di dunia; semua provinsi sudah berpenguasa.": "Tiada lagi tanah merdeka di dunia; semua wilayah sudah berpenguasa.",
+  " now": " now",
+  " pengali pangan ×": " pengganda makanan ×",
+  " · kini": " · kini",
+  "; bulan depan ": "; bulan hadapan ",
+  "Bulan ini ": "Bulan ini ",
+  "Hujan": "Hujan",
+  "Kalender Musim Istana": "Kalendar Musim Istana",
+  "Kering": "Kering",
+  "Pengali produksi pangan tiap bulan dari rumus musim yang sama dengan mesin permainan. Panen September–Oktober paling deras; musim dingin paling tipis dan kuasa kampanye turun.": "Pengganda pengeluaran makanan setiap bulan daripada rumus musim yang sama dengan enjin permainan. Tuaian September–Oktober paling deras; musim sejuk paling tipis dan kuasa kempen menurun.",
+  " · bertakhta": " · bertakhta",
+  "Album Potret Dinasti": "Album Potret Dinasti",
+  "Balik modal tercepat": "Pulang modal terpantas",
+  "Saringan kartu pembangunan": "Penapis kad pembangunan",
+  "Semua bangunan": "Semua bangunan",
+  "Terjangkau kas": "Mampu dibayar perbendaharaan",
+  "Tidak ada bangunan yang terjangkau kas saat ini.": "Tiada bangunan yang mampu dibayar perbendaharaan ketika ini.",
+  "tingkat maksimum": "tahap maksimum",
+  "Wajah-wajah dinasti yang masih hidup, penguasa bertakhta lebih dulu lalu yang tertua. Ketuk potret mana pun untuk membuka lembarnya.": "Wajah-wajah dinasti yang masih hidup, pemerintah bertakhta dahulu kemudian yang tertua. Ketik potret mana-mana untuk membuka lembarannya.",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -26754,6 +27193,79 @@ CivitasI18N.register('en', 'engine', {
   "Simpan di perbendaharaan istana": "Keep it in the palace treasury",
   "Simpan untuk perang yang akan datang": "Keep it for the war to come",
   "Tempa senjata baru untuk pasukan": "Forge new weapons for the army",
+  " berinfrastruktur ": " with infrastructure ",
+  " emas masuk kas, para pedagang menggerutu di balik tenda.": " gold enters the treasury, the merchants grumbling behind their tents.",
+  " emas; provinsi perbatasan tahu persis di mana tanah takhta berakhir.": " gold; the border provinces know exactly where the throne land ends.",
+  " negeri tetangga, ": " neighbouring realms, ",
+  " provinsi dengan ": " provinces with ",
+  " provinsi perbatasan menghadap ": " border provinces facing ",
+  " rute dagang aktif, dan jalan terlemah di ": " active trade routes, and the weakest road in ",
+  " untuk panglima; pasukan berlatih dengan medan yang sudah mereka hafal, tetangga mulai berbisik.": " for the commander; the troops train on ground they already know by heart, and the neighbours begin to whisper.",
+  ", kartografer agung, menghadap langsung di singgasana.": ", chief cartographer, stands before the throne in person.",
+  ". Perintahkan pemetaan perbatasan, pemetaan jalur dagang, atau simpan peta rahasia ini untuk perang yang akan datang.": ". Order the borders mapped, the trade routes mapped, or this secret map kept for the war to come.",
+  "; karavan menemukan jalan yang lebih pendek dan pasar-pasar negeri makin ramai.": "; caravans find shorter roads and the realm markets grow busier.",
+  "Audiensi Kartografer Agung ": "Audience with the Chief Cartographer ",
+  "Baginda, negeri kita ": "Your Majesty, our realm has ",
+  "Bea pekan raya dipungut dari setiap lapak dan karavan; ": "A fair toll is levied on every stall and caravan; ",
+  "Biarkan pasar merayakan sendiri": "Let the market celebrate on its own",
+  "Biayai pemetaan perbatasan": "Fund the border survey",
+  "Buka pekan raya panen": "Open the harvest fair",
+  "Istana membiayai panggung, hadiah lomba panen, dan jamuan pasar: legitimasi naik dan Pedagang setia, kas membayar perayaan.": "The palace funds stages, harvest contest prizes, and a market feast: legitimacy rises and the Merchants stay loyal, the treasury paying for the celebration.",
+  "Jalur dagang negeri digambar ulang di bawah ": "The realm trade routes are redrawn under ",
+  "Jalur karavan dan sungai digambar ulang untuk pedagang: kemakmuran provinsi berpasar dan kesetiaan Pedagang naik.": "Caravan and river routes are redrawn for the merchants: market province prosperity and Merchant loyalty rise.",
+  "Juru ukur dan patok batas dipasang di provinsi perbatasan: keresahan perbatasan turun dan wibawa takhta naik, kas membayar.": "Surveyors and boundary stones are set in the border provinces: border unrest falls and throne authority rises, the treasury paying.",
+  "Kartografer agung istana": "Chief cartographer of the palace",
+  "Kartografer menggulung petanya kembali; perbatasan dan jalur dagang apa adanya.": "The cartographer rolls the map back up; borders and trade routes stay as they are.",
+  "Panen melimpah dan pasar provinsi ramai: pedagang, petani, dan penghibur berkumpul merayakan surplus musim ini.": "The harvest is abundant and the province market crowded: merchants, farmers, and entertainers gather to celebrate this season surplus.",
+  "Patok batas dan peta perbatasan dipasang di bawah ": "Boundary stones and border maps are set under ",
+  "Pekan raya berjalan tanpa titah istana; surplus musim ini lewat begitu saja.": "The fair goes on without a palace decree; this season surplus simply passes by.",
+  "Pekan Raya Panen": "Harvest Fair",
+  "Pekan raya panen dibuka di bawah panji istana; petani dan pedagang berpesta, dan nama takhta dipuji di pasar.": "The harvest fair opens beneath the palace banner; farmers and merchants feast, and the throne name is praised in the market.",
+  "Peta perbatasan disimpan rahasia di bawah ": "The border map is kept secret under ",
+  "Peta perbatasan disimpan rahasia untuk panglima: moral dan mutu pasukan naik, reputasi turun bila tetangga mencium maksudnya.": "The border map is kept secret for the commander: army morale and quality rise, reputation falls if the neighbours scent the intent.",
+  "Petakan jalur dagang negeri": "Map the realm trade routes",
+  "Pungut bea pekan raya": "Levy a fair toll",
+  "Salurkan surplus ke lumbung negeri": "Channel the surplus to the realm granary",
+  "Setiap lapak dan karavan pekan raya membayar bea istana: emas masuk kas sekarang, Pedagang menggerutu.": "Every fair stall and caravan pays a palace toll: gold enters the treasury now, the Merchants grumble.",
+  "Simpan peta untuk perang": "Keep the map for war",
+  "Surplus panen dibeli istana dan diangkut ke lumbung negeri; musim paceklik nanti tidak akan datang dengan tangan kosong.": "The harvest surplus is bought by the palace and hauled to the realm granary; the lean season will not come empty-handed.",
+  "Surplus panen dibeli istana dan disimpan di lumbung: pangan cadangan naik nyata untuk musim paceklik.": "The harvest surplus is bought by the palace and stored in the granary: reserve food rises markedly for the lean season.",
+  " emas bea masuk kas dan para pedagang berlayar tanpa takut.": " gold in tolls enters the treasury and the merchants sail without fear.",
+  " emas masuk kas, tetapi pasar mulai menimbang setiap keping dua kali.": " gold enters the treasury, but the market begins weighing every coin twice.",
+  " emas sebulan, dan ": " gold a month, and ",
+  " emas, inflasi ": " gold, inflation ",
+  " emas; pasar menimbang koin baru dan tersenyum.": " gold; the market weighs the new coins and smiles.",
+  " persen, pendapatan rata-rata ": " percent, average income ",
+  " provinsi berpasar memakai koin takhta. Perintahkan koin dicetak penuh kadarnya, kadarnya dikurangi untuk kas, atau percetakan disegel dan diaudit.": " market provinces use the throne coinage. Order the coins struck at full fineness, their fineness reduced for the treasury, or the mint sealed and audited.",
+  ", kepala pencetak uang, menghadap langsung di singgasana.": ", master of the mint, stands before the throne in person.",
+  "; timbangan istana dinyatakan jujur di depan saksi pasar.": "; the palace scales are declared honest before market witnesses.",
+  "Armada berlatih manuver dan tembakan di laut lepas: mutu pasukan naik, sebagian perbekalan habis.": "The fleet drills manoeuvres and gunnery on the open sea: army quality rises, some stores are spent.",
+  "Armada berlatih manuver dan tembakan di laut lepas; awak kapal pulang lebih sigap daripada saat berangkat.": "The fleet drills manoeuvres and gunnery on the open sea; the crews come home sharper than they left.",
+  "Armada berlayar melewati dermaga istana dengan layar penuh; rakyat pesisir bersorak dan nama takhta terasa dekat di laut.": "The fleet sails past the palace quay under full sail; the coastal folk cheer and the throne name feels close at sea.",
+  "Audiensi Kepala Pencetak Uang ": "Audience with the Master of the Mint ",
+  "Baginda, kas negeri ": "Your Majesty, the realm treasury holds ",
+  "Biarkan armada berlabuh biasa": "Let the fleet lie at anchor as usual",
+  "Biarkan percetakan berjalan": "Let the mint run on",
+  "Cetak koin penuh kadar": "Strike full-fineness coins",
+  "Kadar koin dikurangi di bawah ": "The coin fineness is reduced under ",
+  "Kapal perang mengawal kafilah dagang laut musim ini; ": "Warships escort the sea trade caravans this season; ",
+  "Kapal perang mengawal rute dagang musim ini: emas bea dan kesetiaan Pedagang naik.": "Warships escort the trade routes this season: toll gold and Merchant loyalty rise.",
+  "Kapal-kapal perang negeri berkumpul di pelabuhan untuk diperiksa takhta: layar, meriam, dan awaknya dinilai di depan rakyat pesisir.": "The realm warships gather in harbour to be inspected by the throne: sails, cannon, and crews are judged before the coastal folk.",
+  "Kawal kafilah dagang laut": "Escort the sea trade caravans",
+  "Kepala pencetak uang istana": "Master of the palace mint",
+  "Koin baru berkadar penuh menggantikan yang aus: inflasi turun dan Pedagang percaya, kas membayar logamnya.": "New full-fineness coins replace the worn ones: inflation falls and the Merchants trust them, the treasury paying for the metal.",
+  "Koin dicetak lebih ringan: emas masuk kas sekarang, inflasi dan bisik-bisik pasar naik.": "Coins are struck lighter: gold enters the treasury now, inflation and market whispers rise.",
+  "Koin lama tetap beredar apa adanya tanpa titah baru.": "The old coins keep circulating as they are, with no new decree.",
+  "Koin penuh kadar dicetak ulang di bawah ": "Full-fineness coins are restruck under ",
+  "Kurangi kadar koin": "Reduce the coin fineness",
+  "Latihan tempur laut terbuka": "Open-sea battle drill",
+  "Pawai armada di depan takhta": "Fleet parade before the throne",
+  "Percetakan disegel dan diaudit di bawah ": "The mint is sealed and audited under ",
+  "Percetakan disegel dan ditimbang ulang di depan saksi: legitimasi naik, Pedagang menunggu.": "The mint is sealed and reweighed before witnesses: legitimacy rises, the Merchants wait.",
+  "Segel dan audit percetakan": "Seal and audit the mint",
+  "Seluruh armada berlayar melewati dermaga istana: legitimasi dan moral naik, kas membayar perayaan laut.": "The whole fleet sails past the palace quay: legitimacy and morale rise, the treasury paying for the sea celebration.",
+  "Tinjauan Armada": "Fleet Review",
+  "Tinjauan dibatalkan; kapal-kapal tetap di tambatan tanpa titah.": "The review is cancelled; the ships stay at their moorings without a decree.",
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -26894,7 +27406,6 @@ CivitasI18N.register('en', 'ui', {
   "Rincian Kas Bulanan": "Monthly Treasury Breakdown",
   "Sudah tingkat maksimum — tidak bisa ditingkatkan lagi.": "Already at the maximum level — it cannot be upgraded further.",
   "Tidak balik modal dari kas": "Never pays for itself in gold",
-  "Tingkat Maksimum": "Maximum Level",
   "Total pendapatan": "Total income",
   "Total pengeluaran": "Total expenses",
   "Upeti keluar": "Tribute paid",
@@ -29158,6 +29669,24 @@ CivitasI18N.register('en', 'ui', {
   "Masih ada ": "There are still ",
   "Tanah tanpa penguasa yang berbatasan dengan wilayahmu, dicatat juru tulis beserta biaya dan hasil sesudah integrasi. ": "Rulerless land bordering your territory, recorded by the scribes with its cost and yield after integration. ",
   "Tidak ada lagi tanah merdeka di dunia; semua provinsi sudah berpenguasa.": "No free land remains in the world; every province has a ruler.",
+  " now": " now",
+  " pengali pangan ×": " food multiplier ×",
+  " · kini": " · now",
+  "; bulan depan ": "; next month ",
+  "Bulan ini ": "This month ",
+  "Hujan": "Rain",
+  "Kalender Musim Istana": "Palace Season Calendar",
+  "Kering": "Dry",
+  "Pengali produksi pangan tiap bulan dari rumus musim yang sama dengan mesin permainan. Panen September–Oktober paling deras; musim dingin paling tipis dan kuasa kampanye turun.": "The food production multiplier for each month from the same season formula as the game engine. The September–October harvest is the richest; winter is the leanest and campaign power falls.",
+  " · bertakhta": " · reigning",
+  "Album Potret Dinasti": "Dynasty Portrait Album",
+  "Balik modal tercepat": "Fastest payback",
+  "Saringan kartu pembangunan": "Building card filter",
+  "Semua bangunan": "All buildings",
+  "Terjangkau kas": "Affordable now",
+  "Tidak ada bangunan yang terjangkau kas saat ini.": "No building is affordable from the treasury right now.",
+  "tingkat maksimum": "maximum level",
+  "Wajah-wajah dinasti yang masih hidup, penguasa bertakhta lebih dulu lalu yang tertua. Ketuk potret mana pun untuk membuka lembarnya.": "The living faces of the dynasty, the reigning ruler first, then the eldest. Tap any portrait to open their sheet.",
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -31947,6 +32476,79 @@ CivitasI18N.register('zh', 'engine', {
   "Simpan di perbendaharaan istana": "存放在宫廷国库",
   "Simpan untuk perang yang akan datang": "留给即将到来的战争",
   "Tempa senjata baru untuk pasukan": "为军队锻造新武器",
+  " berinfrastruktur ": "，基础设施为",
+  " emas masuk kas, para pedagang menggerutu di balik tenda.": "金币进入国库，商人们在帐篷后嘟囔。",
+  " emas; provinsi perbatasan tahu persis di mana tanah takhta berakhir.": "金币；边境省份清楚知道王土在哪里结束。",
+  " negeri tetangga, ": "个邻国，",
+  " provinsi dengan ": "个省份，其中",
+  " provinsi perbatasan menghadap ": "个边境省份面对",
+  " rute dagang aktif, dan jalan terlemah di ": "条活跃贸易路线，最薄弱的道路在",
+  " untuk panglima; pasukan berlatih dengan medan yang sudah mereka hafal, tetangga mulai berbisik.": "，供统帅使用；军队在已烂熟于心的地形上训练，邻国开始窃窃私语。",
+  ", kartografer agung, menghadap langsung di singgasana.": "，首席制图师，亲自来到御座前觐见。",
+  ". Perintahkan pemetaan perbatasan, pemetaan jalur dagang, atau simpan peta rahasia ini untuk perang yang akan datang.": "。请下令绘制边境地图、绘制贸易路线，或把这张秘密地图留给即将到来的战争。",
+  "; karavan menemukan jalan yang lebih pendek dan pasar-pasar negeri makin ramai.": "；商队找到了更短的道路，国内市场愈发繁忙。",
+  "Audiensi Kartografer Agung ": "觐见首席制图师 ",
+  "Baginda, negeri kita ": "陛下，我国共有",
+  "Bea pekan raya dipungut dari setiap lapak dan karavan; ": "向每个摊位和商队征收集市税；",
+  "Biarkan pasar merayakan sendiri": "让市场自行庆祝",
+  "Biayai pemetaan perbatasan": "资助边境测绘",
+  "Buka pekan raya panen": "开办丰收集市",
+  "Istana membiayai panggung, hadiah lomba panen, dan jamuan pasar: legitimasi naik dan Pedagang setia, kas membayar perayaan.": "宫廷出资搭建舞台、丰收比赛奖品和市场宴席：合法性上升，商人保持忠诚，国库承担庆典费用。",
+  "Jalur dagang negeri digambar ulang di bawah ": "在以下之人主持下重绘国内贸易路线：",
+  "Jalur karavan dan sungai digambar ulang untuk pedagang: kemakmuran provinsi berpasar dan kesetiaan Pedagang naik.": "为商人重绘商队与河流路线：市场省份繁荣度和商人忠诚度上升。",
+  "Juru ukur dan patok batas dipasang di provinsi perbatasan: keresahan perbatasan turun dan wibawa takhta naik, kas membayar.": "在边境省份派驻测量员并竖立界石：边境动荡下降，王座威望上升，国库承担费用。",
+  "Kartografer agung istana": "宫廷首席制图师",
+  "Kartografer menggulung petanya kembali; perbatasan dan jalur dagang apa adanya.": "制图师卷起地图；边境和贸易路线维持原样。",
+  "Panen melimpah dan pasar provinsi ramai: pedagang, petani, dan penghibur berkumpul merayakan surplus musim ini.": "丰收富足，省份市场熙攘：商人、农民和艺人聚集庆祝本季盈余。",
+  "Patok batas dan peta perbatasan dipasang di bawah ": "在以下之人主持下竖立界石并绘制边境地图：",
+  "Pekan raya berjalan tanpa titah istana; surplus musim ini lewat begitu saja.": "集市在没有宫廷敕令的情况下举行；本季盈余就这样流逝。",
+  "Pekan Raya Panen": "丰收集市",
+  "Pekan raya panen dibuka di bawah panji istana; petani dan pedagang berpesta, dan nama takhta dipuji di pasar.": "丰收集市在宫廷旗帜下开幕；农民和商人欢宴，王座之名在市场中受到赞誉。",
+  "Peta perbatasan disimpan rahasia di bawah ": "边境地图在以下之人处秘密保存：",
+  "Peta perbatasan disimpan rahasia untuk panglima: moral dan mutu pasukan naik, reputasi turun bila tetangga mencium maksudnya.": "边境地图秘密留给统帅：军队士气和质量上升，若邻国察觉意图，声誉将下降。",
+  "Petakan jalur dagang negeri": "绘制国内贸易路线",
+  "Pungut bea pekan raya": "征收集市税",
+  "Salurkan surplus ke lumbung negeri": "把盈余送入国家粮仓",
+  "Setiap lapak dan karavan pekan raya membayar bea istana: emas masuk kas sekarang, Pedagang menggerutu.": "每个集市摊位和商队缴纳宫廷税：金币立即进入国库，商人们嘟囔不满。",
+  "Simpan peta untuk perang": "把地图留给战争",
+  "Surplus panen dibeli istana dan diangkut ke lumbung negeri; musim paceklik nanti tidak akan datang dengan tangan kosong.": "丰收盈余由宫廷收购并运往国家粮仓；青黄不接的季节不会空手而来。",
+  "Surplus panen dibeli istana dan disimpan di lumbung: pangan cadangan naik nyata untuk musim paceklik.": "丰收盈余由宫廷收购并存入粮仓：储备粮食为青黄不接的季节明显增加。",
+  " emas bea masuk kas dan para pedagang berlayar tanpa takut.": "金币关税进入国库，商人们无所畏惧地航行。",
+  " emas masuk kas, tetapi pasar mulai menimbang setiap keping dua kali.": "金币进入国库，但市场开始把每枚钱币称量两次。",
+  " emas sebulan, dan ": "金币每月，以及",
+  " emas, inflasi ": "金币，通胀",
+  " emas; pasar menimbang koin baru dan tersenyum.": "金币；市场称量新币并露出笑容。",
+  " persen, pendapatan rata-rata ": "%，平均收入",
+  " provinsi berpasar memakai koin takhta. Perintahkan koin dicetak penuh kadarnya, kadarnya dikurangi untuk kas, atau percetakan disegel dan diaudit.": "个有市场的省份使用王座钱币。请下令铸造足成色钱币、降低成色以充实国库，或封存并审计造币厂。",
+  ", kepala pencetak uang, menghadap langsung di singgasana.": "，造币厂主管，亲自来到御座前觐见。",
+  "; timbangan istana dinyatakan jujur di depan saksi pasar.": "；宫廷天平在市场见证人面前被宣布为公正。",
+  "Armada berlatih manuver dan tembakan di laut lepas: mutu pasukan naik, sebagian perbekalan habis.": "舰队在公海演练机动与炮击：军队质量上升，部分补给被消耗。",
+  "Armada berlatih manuver dan tembakan di laut lepas; awak kapal pulang lebih sigap daripada saat berangkat.": "舰队在公海演练机动与炮击；船员归来时比出发时更敏捷。",
+  "Armada berlayar melewati dermaga istana dengan layar penuh; rakyat pesisir bersorak dan nama takhta terasa dekat di laut.": "舰队满帆驶过宫廷码头；沿海百姓欢呼，王座之名在海上显得亲近。",
+  "Audiensi Kepala Pencetak Uang ": "觐见造币厂主管 ",
+  "Baginda, kas negeri ": "陛下，国家金库有",
+  "Biarkan armada berlabuh biasa": "让舰队照常停泊",
+  "Biarkan percetakan berjalan": "让造币厂继续运转",
+  "Cetak koin penuh kadar": "铸造足成色钱币",
+  "Kadar koin dikurangi di bawah ": "钱币成色在以下之人主持下被降低：",
+  "Kapal perang mengawal kafilah dagang laut musim ini; ": "战舰本季护送海上贸易商队；",
+  "Kapal perang mengawal rute dagang musim ini: emas bea dan kesetiaan Pedagang naik.": "战舰本季护送贸易路线：关税金币与商人忠诚度上升。",
+  "Kapal-kapal perang negeri berkumpul di pelabuhan untuk diperiksa takhta: layar, meriam, dan awaknya dinilai di depan rakyat pesisir.": "全国战舰聚集港口接受王座检阅：风帆、大炮和船员在沿海百姓面前受评判。",
+  "Kawal kafilah dagang laut": "护送海上贸易商队",
+  "Kepala pencetak uang istana": "宫廷造币厂主管",
+  "Koin baru berkadar penuh menggantikan yang aus: inflasi turun dan Pedagang percaya, kas membayar logamnya.": "足成色新币取代磨损旧币：通胀下降，商人信任，国库承担金属费用。",
+  "Koin dicetak lebih ringan: emas masuk kas sekarang, inflasi dan bisik-bisik pasar naik.": "钱币铸得更轻：金币立即进入国库，通胀和市场窃语上升。",
+  "Koin lama tetap beredar apa adanya tanpa titah baru.": "旧币照常流通，没有新敕令。",
+  "Koin penuh kadar dicetak ulang di bawah ": "足成色钱币在以下之人主持下重铸：",
+  "Kurangi kadar koin": "降低钱币成色",
+  "Latihan tempur laut terbuka": "公海战斗演练",
+  "Pawai armada di depan takhta": "御前舰队巡游",
+  "Percetakan disegel dan diaudit di bawah ": "造币厂在以下之人主持下被封存审计：",
+  "Percetakan disegel dan ditimbang ulang di depan saksi: legitimasi naik, Pedagang menunggu.": "造币厂被封存并在见证人面前重新称量：合法性上升，商人等待。",
+  "Segel dan audit percetakan": "封存并审计造币厂",
+  "Seluruh armada berlayar melewati dermaga istana: legitimasi dan moral naik, kas membayar perayaan laut.": "整个舰队驶过宫廷码头：合法性与士气上升，国库承担海上庆典费用。",
+  "Tinjauan Armada": "舰队检阅",
+  "Tinjauan dibatalkan; kapal-kapal tetap di tambatan tanpa titah.": "检阅取消；船只在没有敕令的情况下停留在系泊处。",
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -32059,7 +32661,6 @@ CivitasI18N.register('zh', 'ui', {
   "Rincian Kas Bulanan": "每月金库明细",
   "Sudah tingkat maksimum — tidak bisa ditingkatkan lagi.": "已达最高等级——无法再升级。",
   "Tidak balik modal dari kas": "无法靠金库收入回本",
-  "Tingkat Maksimum": "最高等级",
   "Total pendapatan": "收入总计",
   "Total pengeluaran": "支出总计",
   "Upeti keluar": "缴纳贡金",
@@ -34323,6 +34924,24 @@ CivitasI18N.register('zh', 'ui', {
   "Masih ada ": "世界上仍有",
   "Tanah tanpa penguasa yang berbatasan dengan wilayahmu, dicatat juru tulis beserta biaya dan hasil sesudah integrasi. ": "与你的领土接壤的无主之地，书记官记录了其费用与整合后的收益。",
   "Tidak ada lagi tanah merdeka di dunia; semua provinsi sudah berpenguasa.": "世界上已无自由土地；每个省份都有统治者。",
+  " now": " now",
+  " pengali pangan ×": "粮食倍率 ×",
+  " · kini": " · 现在",
+  "; bulan depan ": "；下个月 ",
+  "Bulan ini ": "本月 ",
+  "Hujan": "雨季",
+  "Kalender Musim Istana": "宫廷季节历",
+  "Kering": "旱季",
+  "Pengali produksi pangan tiap bulan dari rumus musim yang sama dengan mesin permainan. Panen September–Oktober paling deras; musim dingin paling tipis dan kuasa kampanye turun.": "每月粮食生产倍率，来自与游戏引擎相同的季节公式。九月至十月丰收最丰盛；冬季最匮乏，战役力量也会下降。",
+  " · bertakhta": " · 在位",
+  "Album Potret Dinasti": "王朝肖像册",
+  "Balik modal tercepat": "回本最快",
+  "Saringan kartu pembangunan": "建筑卡片筛选",
+  "Semua bangunan": "全部建筑",
+  "Terjangkau kas": "国库可负担",
+  "Tidak ada bangunan yang terjangkau kas saat ini.": "目前没有国库可负担的建筑。",
+  "tingkat maksimum": "最高等级",
+  "Wajah-wajah dinasti yang masih hidup, penguasa bertakhta lebih dulu lalu yang tertua. Ketuk potret mana pun untuk membuka lembarnya.": "王朝尚在人世的面孔，在位君主在前，其次是最年长者。点按任意肖像打开其页面。",
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -38501,6 +39120,7 @@ var selectedProvince = null, mapMode = 'political';
 var mapView = { zoom: 1, ox: 0, oy: 0 };
 var histFilter = 'all', histLimit = 150, treeLimit = 260, histQuery = '';
 var treeQuery = '', treeFilter = 'all'; /* pencarian & saringan silsilah */
+var buildFilter = 'all'; /* all | affordable | payback — kartu bangun provinsi */
 var lastHistorySeq = 0, lastStatus = null, lastCharId = null;
 /* Watermark kabar besar memakai seq monoton entri sejarah, bukan panjang
  * array: pemangkasan sejarah mesin menyusutkan array dan watermark panjang
@@ -41292,9 +41912,9 @@ function buildCardHTML(p, b, mine) {
   if (!pv) return head +
     '<p class="small muted">Perkiraan biaya dan kas bulanan belum bisa dihitung istana.</p>' +
     button('Bangun', false) + '</div>';
-  if (pv.max) return head +
-    '<p class="build-max">Sudah tingkat maksimum — tidak bisa ditingkatkan lagi.</p>' +
-    button('Tingkat Maksimum', true) + '</div>';
+  if (pv.max) return '<div class="build-card build-max-row"><div class="t">' +
+    esc(b.name) + ' <span class="chip">tingkat maksimum</span></div>' +
+    '<p class="build-max">Sudah tingkat maksimum — tidak bisa ditingkatkan lagi.</p></div>';
   var before = roundGold1(pv.netBefore), after = roundGold1(pv.netAfter);
   var warn = (after < 0 && before >= 0)
     ? 'Peringatan: bangunan ini membuat kas bulanan negatif'
@@ -42811,6 +43431,34 @@ function seasonGranaryBookHTML(k) {
     : '<div class="empty">Belum ada provinsi untuk dibaca.</div>') +
     '<div class="btn-row"><button class="btn primary" data-act="jump-to" data-v="market-panel">Beli Pangan di Pasar ↓</button>' +
     '<button class="btn" data-act="engine" data-type="openGranary">Buka Lumbung untuk Rakyat</button></div></div>';
+}
+/* Kalender Musim Istana: 12 bulan pengali produksi pangan dari rumus
+   mesin yang sama (E.seasonMod), musim berjalan ditandai, jendela
+   panen/kekeringan/banjir/musim dingin terbaca sebelum beli pangan
+   atau membuka perang. Tanpa mesin baru. */
+function seasonCalendarHTML(k) {
+  if (!k || !E || typeof E.seasonMod !== 'function') return '';
+  var cur = clamp(S.date.month, 1, 12);
+  var cells = '';
+  for (var m = 1; m <= 12; m++) {
+    var mod = E.seasonMod(m, 'grain');
+    var tag = (m === 9 || m === 10) ? 'Panen'
+      : (m >= 6 && m <= 8) ? 'Kering'
+      : (m >= 3 && m <= 5) ? 'Hujan'
+      : 'Dingin';
+    cells += '<div class="season-cell' + (m === cur ? ' now' : '') + '">' +
+      '<b>' + esc(MONTHS[m - 1].slice(0, 3)) + '</b>' +
+      '<span>×' + mod.toFixed(2).replace('.', ',') + '</span>' +
+      '<small>' + tag + (m === cur ? ' · kini' : '') + '</small></div>';
+  }
+  var next = cur === 12 ? 1 : cur + 1;
+  return '<div class="panel" id="season-calendar"><h2>Kalender Musim Istana</h2>' +
+    '<p class="small muted">Pengali produksi pangan tiap bulan dari rumus musim yang sama dengan mesin permainan. Panen September–Oktober paling deras; musim dingin paling tipis dan kuasa kampanye turun.</p>' +
+    '<div class="season-strip">' + cells + '</div>' +
+    '<p class="small">Bulan ini <b>' + esc(MONTHS[cur - 1]) + '</b> pengali pangan ×' +
+    E.seasonMod(cur, 'grain').toFixed(2).replace('.', ',') +
+    '; bulan depan <b>' + esc(MONTHS[next - 1]) + '</b> ×' +
+    E.seasonMod(next, 'grain').toFixed(2).replace('.', ',') + '.</p></div>';
 }
 function economySprintHTML(k) {
   var r = econReport(k), f = objOf(k.fiscal);
@@ -44778,6 +45426,41 @@ function rebellionsHTML(k) {
         }).join('')
       : '') + '</div>';
 }
+/* Album Potret Dinasti: wajah-wajah dinasti dalam satu panel —
+   penguasa bertakhta, pewaris, dan kerabat hidup tertua, ketuk untuk
+   lembar karakter. Memakai potret yang sama dengan silsilah. */
+function portraitAlbumHTML(mem, rulerIds) {
+  var living = (mem || []).filter(function (c) { return c.alive; })
+    .sort(function (a, b) {
+      return ((rulerIds[b.id] ? 1 : 0) - (rulerIds[a.id] ? 1 : 0)) ||
+        a.birthYear - b.birthYear || a.id - b.id; }).slice(0, 12);
+  if (!living.length) return '';
+  return '<div class="panel" id="portrait-album"><h2>Album Potret Dinasti</h2>' +
+    '<p class="small muted">Wajah-wajah dinasti yang masih hidup, penguasa bertakhta lebih dulu lalu yang tertua. Ketuk potret mana pun untuk membuka lembarnya.</p>' +
+    '<div class="album-grid">' + living.map(function (c) {
+      return '<button class="album-cell" data-act="char" data-id="' + esc(c.id) + '">' +
+        portrait(c) + '<b>' + esc(c.name) + '</b><small>' + age(c) + ' tahun' +
+        (rulerIds[c.id] ? ' · bertakhta' : '') + '</small></button>';
+    }).join('') + '</div></div>';
+}
+function buildCardsHTML(p, buildings, mine) {
+  var rows = buildings.map(function (b, i) {
+    var pv = (E && typeof E.buildPreview === 'function')
+      ? safe(function () { return E.buildPreview(S, p.id, b.id); }, null) : null;
+    return { b: b, pv: pv, i: i };
+  });
+  if (buildFilter === 'affordable') {
+    rows = rows.filter(function (r) { return r.pv && r.pv.affordable && !r.pv.max; });
+    if (!rows.length) return '<p class="small muted">Tidak ada bangunan yang terjangkau kas saat ini.</p>';
+  } else if (buildFilter === 'payback') {
+    rows.sort(function (x, y) {
+      var px = x.pv && x.pv.paybackMonths != null ? x.pv.paybackMonths : 1e9;
+      var py = y.pv && y.pv.paybackMonths != null ? y.pv.paybackMonths : 1e9;
+      return px - py || x.i - y.i;
+    });
+  }
+  return rows.map(function (r) { return buildCardHTML(p, r.b, mine); }).join('');
+}
 function provinceDetail() {
   var p = byId(S.provinces, selectedProvince);
   if (!p) {
@@ -44832,11 +45515,18 @@ function provinceDetail() {
             ' tersisa</b> — pembangunan berikutnya gratis.</p>' : '') +
         '<p class="small muted">Angka tiap kartu dihitung sebelum kamu membangun: biaya ' +
         'sebenarnya sekali bayar, lalu efeknya ke kas tiap bulan.</p>' +
-        buildings.map(function (b) { return buildCardHTML(p, b, mine); }).join('') +
         suppressButtonHTML(p, mine) + '<div class="btn-row">' +
         '<button class="btn light" data-act="visit-province" data-id="' + esc(p.id) +
         '">Kunjungi Provinsi Ini (' + num(Math.round(30 + p.population / 4000)) +
         ' emas)</button></div>' +
+        '<div class="filters" role="group" aria-label="Saringan kartu pembangunan">' +
+        [['all', 'Semua bangunan'], ['affordable', 'Terjangkau kas'],
+         ['payback', 'Balik modal tercepat']].map(function (f) {
+          return '<button data-act="build-filter" data-v="' + f[0] + '"' +
+            (buildFilter === f[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') +
+            '>' + f[1] + '</button>';
+        }).join('') + '</div>' +
+        buildCardsHTML(p, buildings, mine) +
         '<p class="small muted">Kunjungan kerajaan: penguasa datang sendiri, keresahan provinsi turun ' +
         (p.unrest >= 55 ? '14' : '8') +
         ' dan legitimasi naik; rombongan istana berkeliling paling sering sekali setahun.</p>'
@@ -44994,9 +45684,15 @@ function drawMap() {
   /* Desktop: kanvas tidak boleh mendorong dok kontrol (Wilayahku/+/-/Pusat)
      ke bawah lipatan — terukur 1280x800 dok lama di y=782-834. Tinggi
      dibatasi ruang layar yang tersisa; HP tetap 330px seperti dulu. */
-  var capH = window.innerWidth > 860
+  /* Lanskap HP pendek (844x390): lebar >860 tidak berlaku, dulu kanvas
+   * 607px di layar setinggi 390px dan dok kontrol terdorong ke bawah
+   * lipatan. Batas tinggi kini membaca tinggi layar juga. */
+  var shortLand = window.innerWidth > window.innerHeight &&
+    window.innerHeight <= 500;
+  var capH = shortLand ? clamp(window.innerHeight - 252, 150, 650)
+    : window.innerWidth > 860
     ? clamp(window.innerHeight - 348, 360, 650) : 650;
-  var cssH = Math.round(clamp(cssW * 0.74, 330, capH));
+  var cssH = Math.round(clamp(cssW * 0.74, shortLand ? 150 : 330, capH));
   var fullDpr = Math.min(window.devicePixelRatio || 1, 2.5);
   var dpr = mapGestureActive ? Math.min(fullDpr, 1.75) : fullDpr;
   mapCanvasCapped = dpr < fullDpr;
@@ -45180,7 +45876,8 @@ function viewDynasty() {
       return personLine(c, c.imprisoned ? 'dipenjara' : c.disinherited ? 'tanpa hak waris' : '');
     }).join('') +
     (living.length > 40 ? '<p class="small muted">…dan ' + (living.length - 40) + ' kerabat lagi di silsilah di atas.</p>' : '') +
-    '</div></div>' + regencyBookHTML(k) + marriage + education + chronicleHTML(true) + '</div>';
+    '</div></div>' + regencyBookHTML(k) + portraitAlbumHTML(mem, rulerIds) +
+    marriage + education + chronicleHTML(true) + '</div>';
 }
 /* Buku Regensi & Wali Takhta: wali saat ini (bila penguasa anak)
  * dan episode regensi dari sejarah sungguhan dinasti ini — sistem
@@ -45344,7 +46041,8 @@ function viewEconomy() {
     '<div class="btn-row"><button class="btn" data-act="borrow">Pinjam</button>' +
     '<button class="btn light" data-act="repay">Bayar Utang</button></div>' +
     '<div class="btn-row"><button class="btn wine" data-act="engine" data-type="restructureDebt">Restrukturisasi Utang</button></div>' +
-    '</div></div></div>' + seasonGranaryBookHTML(k) + economySprintHTML(k) + '</div>';
+    '</div></div></div>' + seasonGranaryBookHTML(k) + seasonCalendarHTML(k) +
+    economySprintHTML(k) + '</div>';
 }
 function bindEconomy() {
   [['#tax', '#tax-v'], ['#customs', '#customs-v'], ['#fiscal-land', '#fiscal-land-v'], ['#fiscal-trade', '#fiscal-trade-v']].forEach(function (pair) {
@@ -46610,6 +47308,11 @@ document.addEventListener('click', function (ev) {
     }
     case 'tree-more': treeLimit += 260; renderTab(); break;
     case 'tree-filter': treeFilter = v || 'all'; renderTab(); break;
+    case 'build-filter': {
+      buildFilter = ['all', 'affordable', 'payback'].indexOf(v) >= 0 ? v : 'all';
+      var pdb = $('#prov-detail'); if (pdb) pdb.innerHTML = provinceDetail();
+      break;
+    }
     case 'jump-to': {
       var target = document.getElementById(v || '');
       if (target) {
