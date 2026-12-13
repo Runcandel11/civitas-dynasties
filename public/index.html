@@ -1595,7 +1595,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'harvestFair', name: 'Pekan Raya Panen', icon: '🌾', desc: 'Panen melimpah dan pasar provinsi ramai: pedagang, petani, dan penghibur berkumpul merayakan surplus musim ini.' },
     { id: 'fleetReview', name: 'Tinjauan Armada', icon: '⛵', desc: 'Kapal-kapal perang negeri berkumpul di pelabuhan untuk diperiksa takhta: layar, meriam, dan awaknya dinilai di depan rakyat pesisir.' },
     { id: 'spicePriceCrash', name: 'Harga Rempah Runtuh', icon: '🌶', desc: 'Panen rempah negeri jauh membanjiri pasar; gudang saudagar penuh, harga rempah jatuh, dan petani rempah negeri sendiri ikut tercekik.' },
-    { id: 'vassalCharter', name: 'Vasal Meminta Piagam', icon: '📜', desc: 'Utusan vasal terkuat datang membawa naskah piagam: hak dan kewajiban feodalnya diminta tertulis dan disegel takhta, bukan lagi sekadar sumpah lisan.' }
+    { id: 'vassalCharter', name: 'Vasal Meminta Piagam', icon: '📜', desc: 'Utusan vasal terkuat datang membawa naskah piagam: hak dan kewajiban feodalnya diminta tertulis dan disegel takhta, bukan lagi sekadar sumpah lisan.' },
+    { id: 'royalWedding', name: 'Pernikahan Agung', icon: '💍', desc: 'Dua takhta baru berbesan: utusan, pendeta, dan saudagar dua negeri berkumpul di ibu kota merayakan pernikahan antar-dinasti.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -1860,6 +1861,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   function marry(state, a, b, quiet) {
     if (!a || !b || a.id === b.id) return false;
     a.spouseId = b.id; b.spouseId = a.id;
+    a.marriedAt = absMonth(state); b.marriedAt = absMonth(state);
     if (!quiet) {
       addHistory(state, 'pernikahan',
         fullName(state, a) + ' menikah dengan ' + fullName(state, b) + '.',
@@ -2308,9 +2310,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   function aiRebellionStance(state, k, reb) {
     var pers = k.personality || {};
     if (k.gold < 60) return 'blockade';
+    /* Perundingan yang sudah berjalan jauh tidak ditinggalkan di
+     * tengah jalan hanya karena rasio bergeser sedikit. */
+    if ((reb.settlement || 0) >= 40) return 'negotiate';
     var ratio = reb.rebelPower / Math.max(1, reb.loyalPower);
     if (ratio <= 1.15 && (pers.aggression || 0.5) >= 0.5) return 'crush';
-    if (k.gold > 180 && ((pers.diplomacy || 0.5) >= 0.6 || ratio > 1.5)) return 'negotiate';
+    /* Jalan damai hanya dipilih bila sungguh bisa tercapai: melawan
+     * pemberontak jauh lebih kuat, AI bertahan/blokade, bukan membayar
+     * konsesi yang pasti gagal (audit 21:51: 1 settled dari 33). */
+    if (k.gold > 180 && ratio <= 1.9 &&
+        ((pers.diplomacy || 0.5) >= 0.6 || ratio > 1.5)) return 'negotiate';
     if (ratio <= 0.8 && k.gold > 350) return 'crush';
     if ((pers.aggression || 0.5) >= 0.75 && k.gold > 140) return 'crush';
     return 'blockade';
@@ -2486,7 +2495,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         ? (reb.hunger || 0) + 1 : Math.max(0, (reb.hunger || 0) - 2);
       refreshRebellionPowers(state, reb);
       var ratio = reb.rebelPower / Math.max(1, reb.loyalPower);
-      var delta = clamp((ratio - 1) * 10, -9, 9);
+      var delta = clamp((ratio - 1) * 13, -12, 12);
       if (reb.stance === 'crush') {
         delta -= 1.5;
         casualties(k, clamp(0.010 / Math.max(0.4, 2 - ratio), 0.003, 0.03));
@@ -2496,16 +2505,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.prosperity = clamp(p.prosperity - 0.7, 5, 100);
         });
       } else if (reb.stance === 'negotiate') {
-        delta = delta * 0.35 - 0.8;
+        delta = Math.min(delta * 0.35 - 0.8, 1.2);
         var ruler = effectiveRuler(state, k);
         /* Perundingan bukan lagi kepastian: pemberontak yang lebih
          * kuat dari pasukan setia menaikkan tuntutan tiap bulan, jadi
          * jalan damai lambat dan bisa gagal melawan pemberontakan
          * besar — crush tetap satu-satunya jalan wibawa naik. */
+        /* Lantai positif: perundingan melawan pemberontak lebih kuat
+         * lambat dan mahal, bukan mustahil secara aritmetika. */
         reb.settlement = clamp((reb.settlement || 0) + clamp(
-          9 + ((ruler ? ruler.stats.diplomacy : 10) - 10) * 0.5 +
-          (k.gold > 200 ? 2 : 0) - Math.max(0, ratio - 0.8) * 14 -
-          Math.max(0, reb.progress - 50) / 5, 0, 14), 0, 100);
+          12 + ((ruler ? ruler.stats.diplomacy : 10) - 10) * 0.5 +
+          (k.gold > 200 ? 2 : 0) - Math.max(0, ratio - 1.1) * 7 -
+          Math.max(0, reb.progress - 50) / 5, 4, 16), 0, 100);
         provs.forEach(function (p) { p.unrest = clamp(p.unrest - 2, 0, 100); });
       } else {
         delta -= 0.3 + reb.months * 0.07;
@@ -7235,21 +7246,37 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           k.government = 'empire';
           addHistory(state, 'politik', k.name + ' memproklamasikan diri sebagai kekaisaran.', k.id, k.dynastyId);
         }
-        /* Pernikahan politik antaristana. */
-        if (chance(state, pers.diplomacy * 0.25)) {
-          var allies = k.alliances.map(function (i) { return kg(state, i); })
-            .filter(function (o) { return o && o.alive && (!pk || o.id !== pk.id); });
-          if (allies.length) {
-            var o = pick(state, allies);
-            var a = state.characters.filter(function (c) {
-              return c.alive && !c.spouseId && c.dynastyId === k.dynastyId &&
-                ageOf(state, c) >= 16 && ageOf(state, c) <= 40;
-            })[0];
-            var b = a && state.characters.filter(function (c) {
-              return c.alive && !c.spouseId && c.dynastyId === o.dynastyId &&
-                c.gender !== a.gender && ageOf(state, c) >= 16 && ageOf(state, c) <= 40;
-            })[0];
-            if (a && b) marry(state, a, b);
+        /* Pernikahan politik antaristana: besan bisa mendahului
+         * piagam — sasaran sekutu dan tetangga bukan-musuh, pasangan
+         * dipilih marriagePair (umur sebaya, pewaris/anak penguasa
+         * didahulukan), dan pernikahan melahirkan aliansi bila belum
+         * ada. Dulu hanya sekutu, peluang kecil, pasangan pertama di
+         * array: antar-dinasti hanya 1-9% pasangan dunia. */
+        if (chance(state, 0.12 + pers.diplomacy * 0.22)) {
+          var targets = neighborKingdoms(state, k).filter(function (o) {
+            return o.alive && (!pk || o.id !== pk.id) &&
+              !activeWarBetween(state, k.id, o.id) &&
+              k.vassalOf !== o.id && o.vassalOf !== k.id;
+          });
+          k.alliances.forEach(function (i) {
+            var o = kg(state, i);
+            if (o && o.alive && (!pk || o.id !== pk.id) &&
+                targets.indexOf(o) < 0) targets.push(o);
+          });
+          for (var ti = 0; ti < targets.length; ti++) {
+            var o2 = targets[(ti + ri(state, 0, targets.length - 1)) % targets.length];
+            var pair = marriagePair(state, k, o2);
+            if (pair && marry(state, pair.a, pair.b)) {
+              /* Besan membuka pintu aliansi, tidak selalu menyegelnya:
+               * jaringan besan penuh membuat pemain diam dikeroyok. */
+              if (!chance(state, 0.5)) break;
+              if (k.alliances.indexOf(o2.id) < 0) k.alliances.push(o2.id);
+              if ((o2.alliances || []).indexOf(k.id) < 0) {
+                if (!o2.alliances) o2.alliances = [];
+                o2.alliances.push(k.id);
+              }
+              break;
+            }
           }
         }
       });
@@ -7327,6 +7354,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (!c.dynastyId && c.title === 'Gubernur') return; /* pejabat latar */
       var important = rulerIds[c.id] || c.id === state.player.characterId;
       var marryP = important ? 0.9 : (livingCount > 650 ? 0.05 : livingCount > 450 ? 0.14 : 0.30);
+      /* Anggota dinasti muda diberi jendela pernikahan politik dulu:
+       * tidak langsung dinikahkan ke tokoh spawn sebelum tawaran
+       * besan antar-takhta sempat datang. */
+      if (c.dynastyId && !important && age <= 27) marryP *= 0.25;
       if (chance(state, marryP)) {
         var spouse = spawnSpouse(state, c);
         marry(state, c, spouse, !(rulerIds[c.id] || c.dynastyId === state.player.dynastyId));
@@ -9434,7 +9465,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     twinHeirs: 4, merchantBankRun: 4, forestFire: 3, frozenRiver: 2,
     totalEclipse: 2, landslide: 4, heatwave: 3, sandstorm: 3, tsunami: 4,
     dynasticRelicFound: 3, harvestFair: 2, fleetReview: 2,
-    spicePriceCrash: 4, vassalCharter: 4 };
+    spicePriceCrash: 4, vassalCharter: 4, royalWedding: 2 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -9565,6 +9596,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'charterRefuse', label: 'Tolak, sumpah lisan cukup', desc: 'Takhta menolak menuliskan hak vasal: upeti tetap 10 persen, tetapi provinsi vasal gelisah dan legitimasi tuan turun.' },
       { id: 'charterOath', label: 'Tuntut sumpah ulang di singgasana', desc: 'Vasal bersumpah ulang di depan istana dan upeti naik ke 13 persen selama tiga tahun: emas masuk, provinsi vasal memanas.' },
       { id: 'ignore', label: 'Tunda jawaban istana', desc: 'Utusan vasal pulang tanpa jawaban; naskah piagamnya menunggu di meja juru tulis.' }];
+    if (kind === 'royalWedding') return [
+      { id: 'weddingFeast', label: 'Gelar jamuan dua takhta', desc: 'Jamuan, musik, dan hadiah untuk tamu besan: legitimasi, moral, dan kesetiaan Pedagang naik, kas membayar pesta.' },
+      { id: 'weddingDowry', label: 'Tuntut mahar penuh besan', desc: 'Juru tulis menagih mahar pernikahan sampai emas terakhir: kas masuk, reputasi negeri turun di mata istana asing.' },
+      { id: 'weddingBlessing', label: 'Minta berkat pendeta dua negeri', desc: 'Pendeta kedua takhta memberkati pasangan di balairung: kesetiaan Pendeta dan legitimasi naik, kas membayar persembahan.' },
+      { id: 'ignore', label: 'Rayakan seperlunya saja', desc: 'Pernikahan dirayakan sederhana tanpa titah khusus; tamu besan pulang lebih awal.' }];
     if (kind === 'harvestFair') return [
       { id: 'fairOpen', label: 'Buka pekan raya panen', desc: 'Istana membiayai panggung, hadiah lomba panen, dan jamuan pasar: legitimasi naik dan Pedagang setia, kas membayar perayaan.' },
       { id: 'fairToll', label: 'Pungut bea pekan raya', desc: 'Setiap lapak dan karavan pekan raya membayar bea istana: emas masuk kas sekarang, Pedagang menggerutu.' },
@@ -9764,6 +9800,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextMintAudience !== 'number') th.nextMintAudience = now + 38;
     if (typeof th.nextMarketAudience !== 'number') th.nextMarketAudience = now + 30;
     if (typeof th.nextGenealogyAudience !== 'number') th.nextGenealogyAudience = now + 42;
+    if (typeof th.nextMatchmakerAudience !== 'number') th.nextMatchmakerAudience = now + 24;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -9869,19 +9906,35 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     return !!d;
   }
   function marriagePair(state, k, other) {
-    function pool(dynastyId) {
+    function rank(c, kingdom) {
+      var ruler = ch(state, kingdom.rulerId);
+      if (c.id === kingdom.rulerId) return 0;
+      var heir = heirOf(state, kingdom);
+      if (heir && c.id === heir.id) return 1;
+      if (ruler && (c.fatherId === ruler.id || c.motherId === ruler.id)) return 2;
+      return 3;
+    }
+    function pool(dynastyId, kingdom) {
       return state.characters.filter(function (c) {
         return c.alive && !c.spouseId && !c.imprisoned && c.dynastyId === dynastyId &&
           ageOf(state, c) >= 16 && ageOf(state, c) <= 45;
+      }).sort(function (a, b) {
+        return rank(a, kingdom) - rank(b, kingdom) ||
+          ageOf(state, a) - ageOf(state, b) || a.id - b.id;
       });
     }
-    var mine = pool(k.dynastyId), theirs = pool(other.dynastyId);
+    var mine = pool(k.dynastyId, k), theirs = pool(other.dynastyId, other);
+    var best = null, bestScore = 1e9;
     for (var i = 0; i < mine.length; i++) {
       for (var j = 0; j < theirs.length; j++) {
-        if (mine[i].gender !== theirs[j].gender) return { a: mine[i], b: theirs[j] };
+        if (mine[i].gender === theirs[j].gender) continue;
+        var diff = Math.abs(ageOf(state, mine[i]) - ageOf(state, theirs[j]));
+        if (diff > 15) continue;
+        var score = diff + rank(mine[i], k) * 4 + rank(theirs[j], other) * 4;
+        if (score < bestScore) { bestScore = score; best = { a: mine[i], b: theirs[j] }; }
       }
     }
-    return null;
+    return best;
   }
   function maybeDiplomacyDecision(state, k, th) {
     var now = absMonth(state);
@@ -11662,6 +11715,70 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextGenealogyAudience = now + 60;
     return true;
   }
+  /* Audiensi Kepala Perjodohan Istana: kerabat dinasti lajang dan
+   * calon besan negeri tetangga sungguhan — jodohkan ke luar, ke
+   * dalam negeri, atau tolak semua demi prestise. */
+  function maybeMatchmakerDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextMatchmakerAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'matchmakerAudience'; })) return false;
+    var singles = state.characters.filter(function (c) {
+      return c.alive && !c.spouseId && !c.imprisoned &&
+        c.dynastyId === k.dynastyId && c.id !== k.rulerId &&
+        ageOf(state, c) >= 16 && ageOf(state, c) <= 40;
+    });
+    if (!singles.length) { th.nextMatchmakerAudience = now + 18; return false; }
+    var heir = heirOf(state, k);
+    singles.sort(function (a, b) {
+      var ra = heir && a.id === heir.id ? 0 : 1;
+      var rb = heir && b.id === heir.id ? 0 : 1;
+      return ra - rb || ageOf(state, a) - ageOf(state, b) || a.id - b.id;
+    });
+    var single = singles[0];
+    var foreign = null, foreignK = null;
+    neighborKingdoms(state, k).filter(function (o) {
+      return !activeWarBetween(state, k.id, o.id);
+    }).forEach(function (o) {
+      if (foreign) return;
+      var pair = marriagePair(state, k, o);
+      if (pair) { foreign = pair.b; foreignK = o; single = pair.a; }
+    });
+    var court = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+        c.id !== k.rulerId && ageOf(state, c) >= 30; });
+    var master = court.sort(function (a, b) {
+      return ((b.stats.diplomacy || 0) + (b.stats.learning || 0)) -
+        ((a.stats.diplomacy || 0) + (a.stats.learning || 0)) || a.id - b.id; })[0];
+    var masterName = master ? master.name : 'Kepala perjodohan istana';
+    var text = 'Baginda, ' + singles.length +
+      ' kerabat dinasti masih lajang, yang terdepan ' + single.name +
+      ' berumur ' + ageOf(state, single) + ' tahun' +
+      (heir && single.id === heir.id ? ' dan pewaris takhta' : '') +
+      (foreign
+        ? '; calon besan terkuat ' + foreign.name + ' dari ' + foreignK.name +
+          ' berumur ' + ageOf(state, foreign) +
+          ' tahun, anak mereka kelak memegang klaim dua takhta'
+        : '; belum ada calon besan asing yang sebaya di negeri tetangga') +
+      ', dan negeri memegang ' + (k.alliances || []).length +
+      ' aliansi. Jodohkan ke besan asing, ke dalam negeri, atau tolak semua.';
+    var choices = [
+      { id: 'matchForeign', label: 'Jodohkan ke besan asing', desc: 'Pernikahan antar-takhta mengikat aliansi dan melahirkan klaim dua takhta kelak: kas membayar mahar dan utusan.' },
+      { id: 'matchDomestic', label: 'Jodohkan ke dalam negeri', desc: 'Kerabat dinasti menikahi bangsawan negeri sendiri: kesetiaan Bangsawan naik, tanpa klaim asing baru.' },
+      { id: 'matchRefuse', label: 'Tolak semua lamaran musim ini', desc: 'Takhta menolak semua calon: prestise penguasa naik, Bangsawan menggerutu dinasti makin sempit.' },
+      { id: 'ignore', label: 'Biarkan daftar itu menunggu', desc: 'Daftar calon pasangan disimpan lagi di laci perjodohan istana.' }];
+    var d = addDecision(state, { kind: 'matchmakerAudience', key: 'matchmakerAudience',
+      kingdomId: k.id, characterId: master ? master.id : k.rulerId,
+      heirId: single.id, candidateId: foreign ? foreign.id : null,
+      targetKingdomId: foreignK ? foreignK.id : null,
+      icon: '💌', provinceId: k.capitalId, choices: choices,
+      title: 'Audiensi Kepala Perjodohan Istana ' + masterName,
+      text: '"' + text + '" — ' + masterName +
+        ', kepala perjodohan istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextMatchmakerAudience = now + 3; return false; }
+    th.nextMatchmakerAudience = now + 54;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -11704,13 +11821,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeMintDecision(state, k, th)) return;
     if (maybeMarketDecision(state, k, th)) return;
     if (maybeGenealogyDecision(state, k, th)) return;
+    if (maybeMatchmakerDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
     if (!state) return null;
     if (state.version !== 2) migrateState(state);
     var def = byId(EVENT_TYPES, type), p = prov(state, provinceId);
-    /* Plafon event aktif di atas jumlah tipe (63) supaya tipe terakhir
+    /* Plafon event aktif di atas jumlah tipe (64) supaya tipe terakhir
      * tidak mati diam-diam saat dunia ramai. */
     if (!def || !p || state.events.length >= 80) return null;
     var k = kg(state, p.ownerId);
@@ -11978,6 +12096,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         state.kingdoms.some(function (x) {
           return x.alive && x.vassalOf === ownerK.id; })) {
       add('vassalCharter', 2);
+    }
+    /* Pernikahan agung hanya sesudah pernikahan antar-dinasti
+     * sungguhan dalam setahun terakhir (marriedAt; save lama tanpa
+     * field menunggu pernikahan berikutnya). */
+    if (p.capital && ownerK && ownerK.alive &&
+        state.characters.some(function (c) {
+          if (!c.alive || !c.spouseId || c.dynastyId !== ownerK.dynastyId ||
+              typeof c.marriedAt !== 'number' ||
+              absMonth(state) - c.marriedAt > 12) return false;
+          var sp = ch(state, c.spouseId);
+          return sp && sp.alive && sp.dynastyId && sp.dynastyId !== c.dynastyId;
+        })) {
+      add('royalWedding', 3);
     }
     if (p.capital && ownerK && ownerK.alive) {
       var duelFac = (ownerK.factions || []).filter(function (f) {
@@ -12398,6 +12529,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         } else if (e.type === 'vassalCharter') {
           p.unrest = clamp(p.unrest + 0.8 * s, 0, 100);
           if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.2 * s, 1, 100);
+        } else if (e.type === 'royalWedding') {
+          p.prosperity = clamp(p.prosperity + 0.7 * s, 5, 100);
+          p.unrest = clamp(p.unrest - 0.6 * s, 0, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy + 0.25 * s, 1, 100);
         } else if (e.type === 'fleetReview') {
           p.prosperity = clamp(p.prosperity + 0.7 * s, 5, 100);
           p.unrest = clamp(p.unrest - 0.6 * s, 0, 100);
@@ -14259,7 +14394,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       /* Audit 22:51: teknologi puncak mati (Mesin Pengepungan 0/41
        * sesudah 60 thn) — laju poin dinaikkan x1,6 supaya pohon
        * penuh sungguh tercapai 55-65 tahun dengan akademi wajar. */
-      k.tech.points = round1(k.tech.points + 0.16 +
+      /* Audit 21:51: basis 0,16 membuat teknologi pertama median
+       * tahun ke-18-20 tanpa akademi; basis 0,26 mendekatkannya ke
+       * 7-10 tahun, akademi tetap mempercepat nyata. */
+      k.tech.points = round1(k.tech.points + 0.26 +
         Math.min(7, academies) * 0.06 +
         Math.max(0, Math.min(12, academies) - 7) * 0.03 +
         (ruler ? ruler.stats.learning / 300 : 0));
@@ -16332,6 +16470,72 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 6, 0, 100); });
         msg = 'Lapak istana dibuka di pasar agung di bawah ' + mkName + '; ' +
           mkGain + ' emas masuk kas, saudagar menatap lapak takhta dengan masam.';
+      }
+    } else if (choiceId === 'weddingFeast' || choiceId === 'weddingDowry' ||
+        choiceId === 'weddingBlessing') {
+      if (choiceId === 'weddingFeast') {
+        payOrCredit(state, k, 120);
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+        k.morale = clamp((k.morale || 60) + 3, 20, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        msg = 'Jamuan dua takhta digelar di ibu kota; tamu besan pulang membawa cerita kemegahan istana.';
+      } else if (choiceId === 'weddingDowry') {
+        k.gold = round1(k.gold + 150);
+        k.reputation = clamp((k.reputation || 62) - 3, 0, 100);
+        msg = 'Mahar besan ditagih penuh: 150 emas masuk kas, istana asing mencatat ketegasan juru tulis negeri.';
+      } else {
+        payOrCredit(state, k, 40);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        msg = 'Pendeta dua negeri memberkati pasangan berbesan di balairung; rakyat membaca pertanda baik.';
+      }
+    } else if (choiceId === 'matchForeign' || choiceId === 'matchDomestic' ||
+        choiceId === 'matchRefuse') {
+      var mmSingle = ch(state, d.heirId);
+      var mmMaster = ch(state, d.characterId);
+      var mmName = mmMaster ? mmMaster.name : 'Kepala perjodohan istana';
+      if (choiceId === 'matchForeign' && mmSingle && !mmSingle.spouseId) {
+        var mmForeign = ch(state, d.candidateId);
+        var mmK = kg(state, d.targetKingdomId);
+        if (mmForeign && !mmForeign.spouseId && marry(state, mmSingle, mmForeign)) {
+          payOrCredit(state, k, 80);
+          k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+          if (mmK && mmK.alive) {
+            if (k.alliances.indexOf(mmK.id) < 0) k.alliances.push(mmK.id);
+            if (!mmK.alliances) mmK.alliances = [];
+            if (mmK.alliances.indexOf(k.id) < 0) mmK.alliances.push(k.id);
+          }
+          msg = mmSingle.name + ' dijodohkan ' + mmName + ' dengan ' +
+            mmForeign.name + ' dari ' + (mmK ? mmK.name : 'negeri besan') +
+            '; dua takhta kini berbesan dan beraliansi.';
+        } else {
+          msg = 'Calon besan asing itu sudah menikah lebih dulu; daftar perjodohan disusun ulang.';
+        }
+      } else if (choiceId === 'matchDomestic' && mmSingle && !mmSingle.spouseId) {
+        var mmDom = state.characters.filter(function (c) {
+          return c.alive && !c.spouseId && !c.imprisoned &&
+            c.locationKingdomId === k.id && c.dynastyId !== k.dynastyId &&
+            c.gender !== mmSingle.gender &&
+            ageOf(state, c) >= 16 && ageOf(state, c) <= 45 &&
+            Math.abs(ageOf(state, c) - ageOf(state, mmSingle)) <= 15;
+        })[0] || spawnSpouse(state, mmSingle);
+        marry(state, mmSingle, mmDom);
+        payOrCredit(state, k, 40);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        msg = mmSingle.name + ' menikah dengan ' + mmDom.name +
+          ' dari dalam negeri; para bangsawan merasa dinasti tetap dekat.';
+      } else if (choiceId === 'matchRefuse') {
+        var mmRuler = ch(state, k.rulerId);
+        if (mmRuler) mmRuler.prestige = (mmRuler.prestige || 0) + 6;
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 3, 0, 100); });
+        msg = 'Semua lamaran musim ini ditolak takhta; ' + mmName +
+          ' menyimpan daftarnya dan istana asing menunggu.';
+      } else {
+        msg = 'Kerabat yang akan dijodohkan sudah menikah lebih dulu; daftar perjodohan disusun ulang.';
       }
     } else if (choiceId === 'archiveCopy' || choiceId === 'archiveSend' ||
         choiceId === 'archiveSeal') {
@@ -22533,6 +22737,45 @@ CivitasI18N.register('ms', 'engine', {
   "Vasal bersumpah ulang di depan istana dan upeti naik ke 13 persen selama tiga tahun: emas masuk, provinsi vasal memanas.": "Naungan bersumpah semula di hadapan istana dan ufti naik kepada 13 peratus selama tiga tahun: emas masuk, wilayah naungan memanas.",
   "Vasal Meminta Piagam": "Naungan Meminta Piagam",
   "vasal negeri": "naungan negeri",
+  " aliansi. Jodohkan ke besan asing, ke dalam negeri, atau tolak semua.": " perikatan. Jodohkan kepada besan asing, ke dalam negeri, atau tolak semua.",
+  " dan pewaris takhta": " dan pewaris takhta",
+  " dari dalam negeri; para bangsawan merasa dinasti tetap dekat.": " dari dalam negeri; para bangsawan berasa dinasti kekal dekat.",
+  " dijodohkan ": " dijodohkan ",
+  " kerabat dinasti masih lajang, yang terdepan ": " kerabat dinasti masih bujang, yang terdepan ",
+  " menyimpan daftarnya dan istana asing menunggu.": " menyimpan senarainya dan istana asing menunggu.",
+  " tahun, anak mereka kelak memegang klaim dua takhta": " tahun, anak mereka kelak memegang tuntutan dua takhta",
+  ", dan negeri memegang ": ", dan negeri memegang ",
+  ", kepala perjodohan istana, menghadap langsung di singgasana.": ", ketua perjodohan istana, menghadap sendiri di singgahsana.",
+  "; belum ada calon besan asing yang sebaya di negeri tetangga": "; belum ada calon besan asing yang sebaya di negeri jiran",
+  "; calon besan terkuat ": "; calon besan terkuat ",
+  "; dua takhta kini berbesan dan beraliansi.": "; dua takhta kini berbesan dan berperikatan.",
+  "Audiensi Kepala Perjodohan Istana ": "Audiensi Ketua Perjodohan Istana ",
+  "Biarkan daftar itu menunggu": "Biarkan senarai itu menunggu",
+  "Calon besan asing itu sudah menikah lebih dulu; daftar perjodohan disusun ulang.": "Calon besan asing itu sudah berkahwin lebih dahulu; senarai perjodohan disusun semula.",
+  "Daftar calon pasangan disimpan lagi di laci perjodohan istana.": "Senarai calon pasangan disimpan semula di laci perjodohan istana.",
+  "Dua takhta baru berbesan: utusan, pendeta, dan saudagar dua negeri berkumpul di ibu kota merayakan pernikahan antar-dinasti.": "Dua takhta baharu berbesan: utusan, pendeta, dan saudagar dua negeri berkumpul di ibu kota meraikan perkahwinan antara dinasti.",
+  "Gelar jamuan dua takhta": "Adakan jamuan dua takhta",
+  "Jamuan dua takhta digelar di ibu kota; tamu besan pulang membawa cerita kemegahan istana.": "Jamuan dua takhta diadakan di ibu kota; tetamu besan pulang membawa cerita kemegahan istana.",
+  "Jamuan, musik, dan hadiah untuk tamu besan: legitimasi, moral, dan kesetiaan Pedagang naik, kas membayar pesta.": "Jamuan, muzik, dan hadiah untuk tetamu besan: keabsahan, moral, dan kesetiaan Pedagang naik, perbendaharaan membayar pesta.",
+  "Jodohkan ke besan asing": "Jodohkan kepada besan asing",
+  "Jodohkan ke dalam negeri": "Jodohkan ke dalam negeri",
+  "Juru tulis menagih mahar pernikahan sampai emas terakhir: kas masuk, reputasi negeri turun di mata istana asing.": "Juru tulis menagih mahar perkahwinan sampai emas terakhir: perbendaharaan masuk, reputasi negeri turun di mata istana asing.",
+  "Kepala perjodohan istana": "Ketua perjodohan istana",
+  "Kerabat dinasti menikahi bangsawan negeri sendiri: kesetiaan Bangsawan naik, tanpa klaim asing baru.": "Kerabat dinasti mengahwini bangsawan negeri sendiri: kesetiaan Bangsawan naik, tanpa tuntutan asing baharu.",
+  "Kerabat yang akan dijodohkan sudah menikah lebih dulu; daftar perjodohan disusun ulang.": "Kerabat yang akan dijodohkan sudah berkahwin lebih dahulu; senarai perjodohan disusun semula.",
+  "Mahar besan ditagih penuh: 150 emas masuk kas, istana asing mencatat ketegasan juru tulis negeri.": "Mahar besan ditagih penuh: 150 emas masuk perbendaharaan, istana asing mencatat ketegasan juru tulis negeri.",
+  "Minta berkat pendeta dua negeri": "Minta berkat pendeta dua negeri",
+  "Pendeta dua negeri memberkati pasangan berbesan di balairung; rakyat membaca pertanda baik.": "Pendeta dua negeri memberkati pasangan berbesan di balairung; rakyat membaca pertanda baik.",
+  "Pendeta kedua takhta memberkati pasangan di balairung: kesetiaan Pendeta dan legitimasi naik, kas membayar persembahan.": "Pendeta kedua takhta memberkati pasangan di balairung: kesetiaan Pendeta dan keabsahan naik, perbendaharaan membayar persembahan.",
+  "Pernikahan Agung": "Perkahwinan Agung",
+  "Pernikahan antar-takhta mengikat aliansi dan melahirkan klaim dua takhta kelak: kas membayar mahar dan utusan.": "Perkahwinan antara takhta mengikat perikatan dan melahirkan tuntutan dua takhta kelak: perbendaharaan membayar mahar dan utusan.",
+  "Pernikahan dirayakan sederhana tanpa titah khusus; tamu besan pulang lebih awal.": "Perkahwinan diraikan sederhana tanpa titah khusus; tetamu besan pulang lebih awal.",
+  "Rayakan seperlunya saja": "Raikan seperlunya sahaja",
+  "Semua lamaran musim ini ditolak takhta; ": "Semua lamaran musim ini ditolak takhta; ",
+  "Takhta menolak semua calon: prestise penguasa naik, Bangsawan menggerutu dinasti makin sempit.": "Takhta menolak semua calon: prestij pemerintah naik, Bangsawan menggerutu dinasti makin sempit.",
+  "Tolak semua lamaran musim ini": "Tolak semua lamaran musim ini",
+  "Tuntut mahar penuh besan": "Tuntut mahar penuh besan",
+  "negeri besan": "negeri besan",
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -22641,7 +22884,6 @@ CivitasI18N.register('ms', 'ui', {
   " emas/bulan untuk ": " emas/bulan untuk ",
   " emas/bulan).": " emas/bulan).",
   " emas/bulan). Naikkan pajak atau bea seperlunya, kurangi beban terbesar itu, tunda pembangunan baru, dan bangun hanya yang bersih per bulannya positif.": " emas/bulan). Naikkan cukai atau duti secukupnya, kurangkan beban terbesar itu, tangguhkan pembinaan baharu, dan bina hanya yang bersih bulanannya positif.",
-  " emas/orang · rawat ": " emas/orang · selenggara ",
   " generasi": " generasi",
   " generasi · ": " generasi · ",
   " Harga ": " Harga ",
@@ -24928,6 +25170,25 @@ CivitasI18N.register('ms', 'ui', {
   "Tidak ada kreditur bernama yang tercatat.": "Tidak ada pemiutang bernama yang tercatat.",
   "Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender; kecepatan 16× dibuka bundle Percepat Waktu. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.": "Butang jeda dan 1×–8× di bahagian atas menggerakkan kalendar; kelajuan 16× dibuka bundle Percepat Masa. Kerajaan AI membina, berkahwin, berperang, dan runtuh walaupun kamu diam.",
   "Utang negeri ": "Hutang negeri ",
+  " (termasuk inflasi ": " (termasuk inflasi ",
+  " anak berdarah dua takhta": " anak berdarah dua takhta",
+  " dari garis pernikahan dan leluhur": " daripada garis perkahwinan dan leluhur",
+  " emas per bulan. Titah ini tidak bisa dibatalkan.": " emas sebulan. Titah ini tidak boleh dibatalkan.",
+  " pasangan antar-dinasti. Perang melawan negeri besan memutus ikatan ini dan anak-anak mereka memegang klaim dua takhta.": " pasangan antara dinasti. Perang melawan negeri besan memutuskan ikatan ini dan anak-anak mereka memegang tuntutan dua takhta.",
+  " persen)": " peratus)",
+  " tidak mengembalikan emas rekrutnya; rawat turun ": " tidak mengembalikan emas rekrutnya; rawat turun ",
+  " · belum beraliansi": " · belum berperikatan",
+  " · beraliansi dengan negeri besan": " · berperikatan dengan negeri besan",
+  " · rawat ": " · rawat ",
+  "). Hapus slot lama, ekspor, atau ambil Premium Civitas untuk 24 slot. Berkas impor tidak hilang dari tanganmu": "). Hapus slot lama, eksport, atau ambil Premium Civitas untuk 24 slot. Berkas import tidak hilang dari tanganmu",
+  "Belum ada besan antar-dinasti; audiensi perjodohan dan tawaran pernikahan diplomasi bisa membukanya.": "Belum ada besan antara dinasti; audiensi perjodohan dan tawaran perkahwinan diplomasi boleh membukanya.",
+  "Bubarkan Pasukan Ini?": "Bubarkan Pasukan Ini?",
+  "Buku Besan Dinasti": "Buku Besan Dinasti",
+  "Ikatan besan hidup dinastimu: ": "Ikatan besan hidup dinastimu: ",
+  "Membubarkan ": "Membubarkan ",
+  "Ya, Bubarkan": "Ya, Bubarkan",
+  "besan antar-dinasti · ": "besan antara dinasti · ",
+  "memegang klaim atas ": "memegang tuntutan atas ",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -27811,6 +28072,45 @@ CivitasI18N.register('en', 'engine', {
   "Vasal bersumpah ulang di depan istana dan upeti naik ke 13 persen selama tiga tahun: emas masuk, provinsi vasal memanas.": "The vassal swears anew before the court and tribute rises to 13 percent for three years: gold comes in, vassal provinces heat up.",
   "Vasal Meminta Piagam": "Vassal Requests a Charter",
   "vasal negeri": "vassal of the realm",
+  " aliansi. Jodohkan ke besan asing, ke dalam negeri, atau tolak semua.": " alliances. Match them to a foreign in-law, within the realm, or refuse them all.",
+  " dan pewaris takhta": " and heir to the throne",
+  " dari dalam negeri; para bangsawan merasa dinasti tetap dekat.": " from within the realm; the nobles feel the dynasty stays close.",
+  " dijodohkan ": " was matched by ",
+  " kerabat dinasti masih lajang, yang terdepan ": " dynasty kin are still unmarried, foremost ",
+  " menyimpan daftarnya dan istana asing menunggu.": " files the list away and foreign courts wait.",
+  " tahun, anak mereka kelak memegang klaim dua takhta": " years old, their children will one day hold claims to two thrones",
+  ", dan negeri memegang ": ", and the realm holds ",
+  ", kepala perjodohan istana, menghadap langsung di singgasana.": ", master of court matchmaking, stands before the throne in person.",
+  "; belum ada calon besan asing yang sebaya di negeri tetangga": "; no foreign in-law candidate of like age in neighboring realms yet",
+  "; calon besan terkuat ": "; the strongest in-law candidate is ",
+  "; dua takhta kini berbesan dan beraliansi.": "; the two thrones are now in-laws and allies.",
+  "Audiensi Kepala Perjodohan Istana ": "Audience with the Master of Court Matchmaking ",
+  "Biarkan daftar itu menunggu": "Let that list wait",
+  "Calon besan asing itu sudah menikah lebih dulu; daftar perjodohan disusun ulang.": "That foreign in-law candidate married first; the matchmaking list is redrawn.",
+  "Daftar calon pasangan disimpan lagi di laci perjodohan istana.": "The list of candidates is filed back into the matchmaking drawer.",
+  "Dua takhta baru berbesan: utusan, pendeta, dan saudagar dua negeri berkumpul di ibu kota merayakan pernikahan antar-dinasti.": "Two thrones are newly in-laws: envoys, clergy, and merchants of both realms gather in the capital to celebrate the inter-dynasty marriage.",
+  "Gelar jamuan dua takhta": "Hold a feast of two thrones",
+  "Jamuan dua takhta digelar di ibu kota; tamu besan pulang membawa cerita kemegahan istana.": "A feast of two thrones is held in the capital; in-law guests go home telling of the court splendor.",
+  "Jamuan, musik, dan hadiah untuk tamu besan: legitimasi, moral, dan kesetiaan Pedagang naik, kas membayar pesta.": "Feast, music, and gifts for the in-law guests: legitimacy, morale, and Merchant loyalty rise, the treasury pays for the party.",
+  "Jodohkan ke besan asing": "Match to a foreign in-law",
+  "Jodohkan ke dalam negeri": "Match within the realm",
+  "Juru tulis menagih mahar pernikahan sampai emas terakhir: kas masuk, reputasi negeri turun di mata istana asing.": "Scribes collect the marriage dowry to the last coin: gold comes in, realm reputation falls in foreign courts.",
+  "Kepala perjodohan istana": "Master of court matchmaking",
+  "Kerabat dinasti menikahi bangsawan negeri sendiri: kesetiaan Bangsawan naik, tanpa klaim asing baru.": "Dynasty kin marries a noble of our own realm: Noble loyalty rises, with no new foreign claim.",
+  "Kerabat yang akan dijodohkan sudah menikah lebih dulu; daftar perjodohan disusun ulang.": "The kin to be matched married first; the matchmaking list is redrawn.",
+  "Mahar besan ditagih penuh: 150 emas masuk kas, istana asing mencatat ketegasan juru tulis negeri.": "The in-law dowry is collected in full: 150 gold enters the treasury, foreign courts note our scribes firmness.",
+  "Minta berkat pendeta dua negeri": "Ask blessings of both realms clergy",
+  "Pendeta dua negeri memberkati pasangan berbesan di balairung; rakyat membaca pertanda baik.": "Clergy of both realms bless the in-law couple in the hall; the people read a good omen.",
+  "Pendeta kedua takhta memberkati pasangan di balairung: kesetiaan Pendeta dan legitimasi naik, kas membayar persembahan.": "Clergy of both thrones bless the couple in the hall: Clergy loyalty and legitimacy rise, the treasury pays the offering.",
+  "Pernikahan Agung": "Grand Wedding",
+  "Pernikahan antar-takhta mengikat aliansi dan melahirkan klaim dua takhta kelak: kas membayar mahar dan utusan.": "A marriage between thrones binds an alliance and births claims to two thrones one day: the treasury pays dowry and envoys.",
+  "Pernikahan dirayakan sederhana tanpa titah khusus; tamu besan pulang lebih awal.": "The wedding is celebrated simply with no special decree; in-law guests leave early.",
+  "Rayakan seperlunya saja": "Celebrate only as needed",
+  "Semua lamaran musim ini ditolak takhta; ": "Every proposal this season is refused by the throne; ",
+  "Takhta menolak semua calon: prestise penguasa naik, Bangsawan menggerutu dinasti makin sempit.": "The throne refuses every candidate: ruler prestige rises, Nobles grumble the dynasty narrows.",
+  "Tolak semua lamaran musim ini": "Refuse every proposal this season",
+  "Tuntut mahar penuh besan": "Demand the full in-law dowry",
+  "negeri besan": "the in-law realm",
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -29297,7 +29597,6 @@ CivitasI18N.register('en', 'ui', {
   "Militer komandan": "Commander's skill",
   "Medan, benteng, jarak logistik, moral, dan komandan ikut menentukan pertempuran — jumlah saja tidak cukup.": "Terrain, fortresses, logistical distance, morale, and commanders all help decide a battle — numbers alone are not enough.",
   " Harga ": " Price ",
-  " emas/orang · rawat ": " gold/person · upkeep ",
   "/bulan · daya ": "/month · power ",
   "Jumlah ": "Number of ",
   "Rekrut": "Recruit",
@@ -30270,6 +30569,25 @@ CivitasI18N.register('en', 'ui', {
   "Tidak ada kreditur bernama yang tercatat.": "No named creditor is recorded.",
   "Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender; kecepatan 16× dibuka bundle Percepat Waktu. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.": "The pause button and 1×–8× at the top move the calendar; 16× speed is opened by the Time Acceleration bundle. AI kingdoms build, marry, war, and collapse while you sit still.",
   "Utang negeri ": "Realm debt ",
+  " (termasuk inflasi ": " (including inflation of ",
+  " anak berdarah dua takhta": " children of two thrones blood",
+  " dari garis pernikahan dan leluhur": " from marriage and ancestral lines",
+  " emas per bulan. Titah ini tidak bisa dibatalkan.": " gold per month. This decree cannot be undone.",
+  " pasangan antar-dinasti. Perang melawan negeri besan memutus ikatan ini dan anak-anak mereka memegang klaim dua takhta.": " inter-dynasty couples. War against an in-law realm breaks this bond and their children hold claims to two thrones.",
+  " persen)": " percent)",
+  " tidak mengembalikan emas rekrutnya; rawat turun ": " returns no recruiting gold; upkeep falls by ",
+  " · belum beraliansi": " · not yet allied",
+  " · beraliansi dengan negeri besan": " · allied with the in-law realm",
+  " · rawat ": " · upkeep ",
+  "). Hapus slot lama, ekspor, atau ambil Premium Civitas untuk 24 slot. Berkas impor tidak hilang dari tanganmu": "). Delete an old slot, export, or take Civitas Premium for 24 slots. The import file stays in your hands",
+  "Belum ada besan antar-dinasti; audiensi perjodohan dan tawaran pernikahan diplomasi bisa membukanya.": "No inter-dynasty in-laws yet; a matchmaking audience and diplomacy marriage offers can open it.",
+  "Bubarkan Pasukan Ini?": "Disband These Troops?",
+  "Buku Besan Dinasti": "Book of Dynasty In-Laws",
+  "Ikatan besan hidup dinastimu: ": "Your dynasty living in-law bonds: ",
+  "Membubarkan ": "Disbanding ",
+  "Ya, Bubarkan": "Yes, Disband",
+  "besan antar-dinasti · ": "inter-dynasty in-laws · ",
+  "memegang klaim atas ": "holds claims over ",
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -33211,6 +33529,45 @@ CivitasI18N.register('zh', 'engine', {
   "Vasal bersumpah ulang di depan istana dan upeti naik ke 13 persen selama tiga tahun: emas masuk, provinsi vasal memanas.": "附庸在宫廷前重新宣誓，贡赋三年内升至13%：金币流入，附庸行省升温。",
   "Vasal Meminta Piagam": "附庸请求特许状",
   "vasal negeri": "王国附庸",
+  " aliansi. Jodohkan ke besan asing, ke dalam negeri, atau tolak semua.": "个联盟。将他们许配给外国姻亲、国内，或全部拒绝。",
+  " dan pewaris takhta": "，也是王位继承人",
+  " dari dalam negeri; para bangsawan merasa dinasti tetap dekat.": "，来自国内；贵族们觉得王朝依然亲近。",
+  " dijodohkan ": "由以下之人撮合：",
+  " kerabat dinasti masih lajang, yang terdepan ": "名王朝亲族尚未婚配，最前的是",
+  " menyimpan daftarnya dan istana asing menunggu.": "收起名单，外国宫廷只能等待。",
+  " tahun, anak mereka kelak memegang klaim dua takhta": "岁，他们的孩子将来将握有两座王座的宣称权",
+  ", dan negeri memegang ": "，王国握有",
+  ", kepala perjodohan istana, menghadap langsung di singgasana.": "，宫廷婚配主管，亲自来到御座前。",
+  "; belum ada calon besan asing yang sebaya di negeri tetangga": "；邻国尚无年龄相仿的外国姻亲候选人",
+  "; calon besan terkuat ": "；最强的姻亲候选人是",
+  "; dua takhta kini berbesan dan beraliansi.": "；两座王座如今结为姻亲并结盟。",
+  "Audiensi Kepala Perjodohan Istana ": "接见宫廷婚配主管 ",
+  "Biarkan daftar itu menunggu": "让那份名单等着",
+  "Calon besan asing itu sudah menikah lebih dulu; daftar perjodohan disusun ulang.": "那位外国姻亲候选人已先行成婚；婚配名单重新拟定。",
+  "Daftar calon pasangan disimpan lagi di laci perjodohan istana.": "候选人名单被收回宫廷婚配抽屉。",
+  "Dua takhta baru berbesan: utusan, pendeta, dan saudagar dua negeri berkumpul di ibu kota merayakan pernikahan antar-dinasti.": "两座王座新结姻亲：两国使者、神职与商人齐聚首都，庆祝王朝间联姻。",
+  "Gelar jamuan dua takhta": "举办两座王座的宴席",
+  "Jamuan dua takhta digelar di ibu kota; tamu besan pulang membawa cerita kemegahan istana.": "首都举办两座王座的宴席；姻亲宾客带着宫廷盛况的故事回家。",
+  "Jamuan, musik, dan hadiah untuk tamu besan: legitimasi, moral, dan kesetiaan Pedagang naik, kas membayar pesta.": "为姻亲宾客设宴、奏乐、赠礼：合法性、士气与商人忠诚上升，国库支付宴席。",
+  "Jodohkan ke besan asing": "许配给外国姻亲",
+  "Jodohkan ke dalam negeri": "许配给国内",
+  "Juru tulis menagih mahar pernikahan sampai emas terakhir: kas masuk, reputasi negeri turun di mata istana asing.": "书记把婚嫁聘礼追讨到最后一枚金币：金币入库，王国在外国宫廷的声誉下降。",
+  "Kepala perjodohan istana": "宫廷婚配主管",
+  "Kerabat dinasti menikahi bangsawan negeri sendiri: kesetiaan Bangsawan naik, tanpa klaim asing baru.": "王朝亲族迎娶本国贵族：贵族忠诚上升，且无新的外国宣称权。",
+  "Kerabat yang akan dijodohkan sudah menikah lebih dulu; daftar perjodohan disusun ulang.": "将要许配的亲族已先行成婚；婚配名单重新拟定。",
+  "Mahar besan ditagih penuh: 150 emas masuk kas, istana asing mencatat ketegasan juru tulis negeri.": "姻亲聘礼全额追讨：150金币入库，外国宫廷记下了我国书记的强硬。",
+  "Minta berkat pendeta dua negeri": "请两国神职祝福",
+  "Pendeta dua negeri memberkati pasangan berbesan di balairung; rakyat membaca pertanda baik.": "两国神职在大厅祝福姻亲夫妇；人民读出吉兆。",
+  "Pendeta kedua takhta memberkati pasangan di balairung: kesetiaan Pendeta dan legitimasi naik, kas membayar persembahan.": "两座王座的神职在大厅祝福夫妇：神职忠诚与合法性上升，国库支付供品。",
+  "Pernikahan Agung": "盛大婚礼",
+  "Pernikahan antar-takhta mengikat aliansi dan melahirkan klaim dua takhta kelak: kas membayar mahar dan utusan.": "王座间联姻缔结联盟，将来诞生两座王座的宣称权：国库支付聘礼与使者。",
+  "Pernikahan dirayakan sederhana tanpa titah khusus; tamu besan pulang lebih awal.": "婚礼简单庆祝，无特别敕令；姻亲宾客提前回家。",
+  "Rayakan seperlunya saja": "只按需要庆祝",
+  "Semua lamaran musim ini ditolak takhta; ": "本季所有提亲都被王座拒绝；",
+  "Takhta menolak semua calon: prestise penguasa naik, Bangsawan menggerutu dinasti makin sempit.": "王座拒绝所有候选人：统治者威望上升，贵族抱怨王朝日益狭窄。",
+  "Tolak semua lamaran musim ini": "拒绝本季所有提亲",
+  "Tuntut mahar penuh besan": "索要全部姻亲聘礼",
+  "negeri besan": "姻亲之国",
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -33385,7 +33742,6 @@ CivitasI18N.register('zh', 'ui', {
   " emas.": "黄金。",
   " emas. Kreditur bisa diajak berunding: utang dipotong besar, wibawa yang membayar. Pendapatan bulanan juga tetap mengalir.": "黄金。可以与债权人谈判：大幅削减债务，代价是威望。每月收入也会继续流入。",
   " emas/bulan selama ": "黄金/月，持续 ",
-  " emas/orang · rawat ": "黄金/人 · 照料 ",
   " generasi": "代",
   " generasi · ": "代 · ",
   " Harga ": " 价格 ",
@@ -35642,6 +35998,25 @@ CivitasI18N.register('zh', 'ui', {
   "Tidak ada kreditur bernama yang tercatat.": "没有记录在案的具名债权人。",
   "Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender; kecepatan 16× dibuka bundle Percepat Waktu. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.": "顶部的暂停按钮与1×–8×推动日历；16×速度由时间加速包开启。你静坐时AI王国也会建造、联姻、战争与崩溃。",
   "Utang negeri ": "王国债务 ",
+  " (termasuk inflasi ": "（含通胀",
+  " anak berdarah dua takhta": "名两座王座血脉的孩子",
+  " dari garis pernikahan dan leluhur": "，来自联姻与祖先血脉",
+  " emas per bulan. Titah ini tidak bisa dibatalkan.": "金币/月。此敕令不可撤销。",
+  " pasangan antar-dinasti. Perang melawan negeri besan memutus ikatan ini dan anak-anak mereka memegang klaim dua takhta.": "对王朝间夫妇。对姻亲之国开战会断裂此纽带，他们的孩子握有两座王座的宣称权。",
+  " persen)": "%）",
+  " tidak mengembalikan emas rekrutnya; rawat turun ": "不退还招募金币；维护费下降",
+  " · belum beraliansi": " · 尚未结盟",
+  " · beraliansi dengan negeri besan": " · 已与姻亲之国结盟",
+  " · rawat ": " · 维护 ",
+  "). Hapus slot lama, ekspor, atau ambil Premium Civitas untuk 24 slot. Berkas impor tidak hilang dari tanganmu": "）。删除旧存档位、导出，或购买 Civitas 高级版获得24个存档位。导入文件仍在你手中",
+  "Belum ada besan antar-dinasti; audiensi perjodohan dan tawaran pernikahan diplomasi bisa membukanya.": "尚无王朝间姻亲；婚配接见与外交联姻提议可以开启它。",
+  "Bubarkan Pasukan Ini?": "解散这些部队？",
+  "Buku Besan Dinasti": "王朝姻亲之书",
+  "Ikatan besan hidup dinastimu: ": "你王朝在世的姻亲纽带：",
+  "Membubarkan ": "解散",
+  "Ya, Bubarkan": "是，解散",
+  "besan antar-dinasti · ": "王朝间姻亲 · ",
+  "memegang klaim atas ": "握有对以下之地的宣称权：",
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -41521,7 +41896,15 @@ function importSave(file) {
     if (problem) throw new Error(problem);
     var rec = { id: 'slot-' + Date.now(), name: (data && data.name) || file.name.replace(/\.json$/i, ''),
       savedAt: Date.now(), meta: slotMeta(state), state: state };
-    return storePut(rec).then(function () { return rec; });
+    /* Batas slot manual berlaku juga untuk impor: berkas yang sama
+     * tidak bisa diekspor-impor berulang melewati janji Premium. */
+    return storeAll().then(function (rows) {
+      var manual = (rows || []).filter(function (r) { return r.id !== 'autosave'; }).length;
+      if (manual >= saveSlotLimit())
+        throw new Error('slot manual penuh (' + manual + '/' + saveSlotLimit() +
+          '). Hapus slot lama, ekspor, atau ambil Premium Civitas untuk 24 slot. Berkas impor tidak hilang dari tanganmu');
+      return storePut(rec);
+    }).then(function () { return rec; });
   }).then(function (rec) {
     homeSaves = null;
     var goImport = function () { closeDialog(); enterGame(rec.state, 'overview'); };
@@ -47114,8 +47497,12 @@ function viewMilitary() {
       return '<div class="unit"><span class="ic">' + icon(icons[u.id] || 'sword') + '</span>' +
         '<div><div class="t" style="font-family:var(--serif);font-size:16px">' + esc(u.name) +
         ' <span class="chip">' + num((k.army || {})[u.id]) + '</span></div>' +
-        '<div class="small muted">' + esc(u.desc || '') + ' Harga ' + u.cost +
-        ' emas/orang · rawat ' + u.upkeep + '/bulan · daya ' + u.power + '</div></div>' +
+        '<div class="small muted">' + esc(u.desc || '') + ' Harga ' +
+        fmt1(u.cost * (1 + (k.inflation || 0))) +
+        ' emas/orang' + ((k.inflation || 0) > 0.005
+          ? ' (termasuk inflasi ' + num((k.inflation || 0) * 100) + ' persen)'
+          : '') +
+        ' · rawat ' + u.upkeep + '/bulan · daya ' + u.power + '</div></div>' +
         '<div class="ctl"><input type="number" id="unit-' + esc(u.id) + '" min="1" step="10" value="' +
         (u.id === 'siege' || u.id === 'navy' ? 10 : 100) + '" inputmode="numeric" aria-label="Jumlah ' + esc(u.name) + '">' +
         '<button class="btn primary sm" data-act="recruit" data-u="' + esc(u.id) + '">Rekrut</button>' +
@@ -47326,6 +47713,64 @@ function debtCharterBookHTML(k) {
     (vasRows || '<p class="small muted">Belum ada vasal yang tunduk di bawah segel takhta.</p>') +
     '</div>';
 }
+/* Buku Besan Dinasti: pasangan antar-dinasti hidup, anak berdarah
+ * dua takhta, dan klaim yang diwarisi dari pernikahan — semua dari
+ * state sungguhan, supaya perang ke besan tidak dinyatakan buta. */
+function inlawBookHTML(k) {
+  if (!k) return '';
+  var chars = S.characters || [];
+  var byIdMap = {};
+  chars.forEach(function (c) { byIdMap[c.id] = c; });
+  var dynastyKingdom = {};
+  (S.kingdoms || []).forEach(function (x) {
+    if (x.alive !== false && x.dynastyId) dynastyKingdom[x.dynastyId] = x;
+  });
+  var seen = {}, rows = [];
+  chars.forEach(function (c) {
+    if (!c.alive || !c.spouseId || seen[c.id]) return;
+    var sp = byIdMap[c.spouseId];
+    if (!sp || !sp.alive) return;
+    seen[c.id] = 1; seen[sp.id] = 1;
+    if (!c.dynastyId || !sp.dynastyId || c.dynastyId === sp.dynastyId) return;
+    if (c.dynastyId !== k.dynastyId && sp.dynastyId !== k.dynastyId) return;
+    var mine = c.dynastyId === k.dynastyId ? c : sp;
+    var theirs = mine === c ? sp : c;
+    var home = dynastyKingdom[theirs.dynastyId];
+    var kids = (mine.children || []).filter(function (id) {
+      var kc = byIdMap[id];
+      return kc && kc.alive &&
+        (kc.fatherId === theirs.id || kc.motherId === theirs.id);
+    }).length;
+    rows.push('<div class="row-item"><div class="grow"><div class="t">' +
+      esc(mine.name) + ' &amp; ' + esc(theirs.name) +
+      (home ? ' <span class="chip green">' + esc(home.name) + '</span>' : '') +
+      '</div><div class="small muted">besan antar-dinasti · ' + num(kids) +
+      ' anak berdarah dua takhta' +
+      (home && (k.alliances || []).map(String).indexOf(String(home.id)) >= 0
+        ? ' · beraliansi dengan negeri besan' : ' · belum beraliansi') +
+      '</div></div></div>');
+  });
+  var claimRows = chars.filter(function (c) {
+    return c.alive && c.dynastyId === k.dynastyId &&
+      arrOf(c.claims).length;
+  }).slice(0, 8).map(function (c) {
+    var names = arrOf(c.claims).map(function (id) {
+      var x = (S.kingdoms || []).filter(function (y) {
+        return String(y.id) === String(id); })[0];
+      return x ? x.name : null;
+    }).filter(Boolean);
+    if (!names.length) return '';
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(c.name) + '</div><div class="small muted">memegang klaim atas ' +
+      esc(names.join(', ')) + ' dari garis pernikahan dan leluhur</div></div></div>';
+  }).join('');
+  return '<div class="panel"><h2>Buku Besan Dinasti</h2>' +
+    '<p class="small muted">Ikatan besan hidup dinastimu: ' + num(rows.length) +
+    ' pasangan antar-dinasti. Perang melawan negeri besan memutus ikatan ini dan anak-anak mereka memegang klaim dua takhta.</p>' +
+    (rows.join('') ||
+      '<p class="small muted">Belum ada besan antar-dinasti; audiensi perjodohan dan tawaran pernikahan diplomasi bisa membukanya.</p>') +
+    claimRows + '</div>';
+}
 function viewDiplomacy() {
   var k = myKingdom();
   var neighbours = k ? (safe(function () { return E.neighborKingdoms(S, k); }, []) || []) : [];
@@ -47386,7 +47831,7 @@ function viewDiplomacy() {
         num(x.reputation) + '</div></div></div>';
     }).join('') : '<p class="small muted">Tidak ada negeri asing yang tercatat.</p>') +
     '</div>';
-  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + watchHTML + sheetHTML + envoyBookHTML(k, alive) + debtCharterBookHTML(k) + landBookHTML(k) +
+  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + watchHTML + sheetHTML + envoyBookHTML(k, alive) + inlawBookHTML(k) + debtCharterBookHTML(k) + landBookHTML(k) +
     '<div class="panel">' + (asset('throne') ? '<img class="banner-img" alt="" src="' + esc(asset('throne')) + '">' : '') +
     '<h2>Balai Para Duta</h2>' +
     '<p class="small muted">' + (k ? 'Aliansi, pernikahan politik, vasal, dan perang — semua diputuskan dari meja ini.'
@@ -48163,7 +48608,23 @@ document.addEventListener('click', function (ev) {
     case 'recruit': case 'disband': {
       var u = el.getAttribute('data-u');
       var unitCount = readAmount('unit-' + u, 'jumlah pasukan', 5000);
-      if (unitCount != null) doAction({ type: act, unit: u, count: unitCount });
+      if (unitCount == null) break;
+      if (act === 'disband') {
+        /* Bubarkan tidak bisa dibatalkan dan tanpa pengembalian emas:
+         * salah ketuk jempol tidak boleh menghapus pasukan. */
+        var unitDef = constList(E.UNITS).filter(function (x) { return x.id === u; })[0];
+        confirmSheet('Bubarkan Pasukan Ini?',
+          'Membubarkan ' + num(unitCount) + ' ' +
+          (unitDef ? unitDef.name : 'pasukan') +
+          ' tidak mengembalikan emas rekrutnya; rawat turun ' +
+          fmt1(unitCount * (unitDef ? unitDef.upkeep : 0)) +
+          ' emas per bulan. Titah ini tidak bisa dibatalkan.',
+          'Ya, Bubarkan', function () {
+            doAction({ type: 'disband', unit: u, count: unitCount });
+          });
+      } else {
+        doAction({ type: act, unit: u, count: unitCount });
+      }
       break;
     }
     case 'set-government': doAction({ type: 'setGovernment', government: ($('#pol-gov') || {}).value }); break;
