@@ -1349,6 +1349,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 .build-max-row{padding:10px 12px}
 .build-max-row .build-max{margin:4px 0 0}
 
+/* Ikhtisar: kartu keputusan ringkas + Meja Banding Dua Calon */
+.decision-compact-list{display:flex;flex-direction:column;gap:8px}
+.decision-compact{justify-content:flex-start;text-align:left;min-height:44px}
+.compare-desk{margin:10px 0;padding:10px;border:1px solid var(--line,#c9b48a);border-radius:10px}
+.compare-table{width:100%;border-collapse:collapse}
+.compare-table th,.compare-table td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line,#e3d5b8)}
+
 </style>
 </head>
 <body>
@@ -1586,7 +1593,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'tsunami', name: 'Tsunami', icon: '🌊', desc: 'Gelombang raksasa menyapu pelabuhan dan perkampungan nelayan; perahu, gudang ikan, dan jalan pesisir porak-poranda.' },
     { id: 'dynasticRelicFound', name: 'Relik Dinasti Ditemukan', icon: '🏺', desc: 'Penggalian fondasi di ibu kota menemukan pusaka pendiri dinasti yang lama hilang; pendeta dan bangsawan berebut menafsirkan pertandanya.' },
     { id: 'harvestFair', name: 'Pekan Raya Panen', icon: '🌾', desc: 'Panen melimpah dan pasar provinsi ramai: pedagang, petani, dan penghibur berkumpul merayakan surplus musim ini.' },
-    { id: 'fleetReview', name: 'Tinjauan Armada', icon: '⛵', desc: 'Kapal-kapal perang negeri berkumpul di pelabuhan untuk diperiksa takhta: layar, meriam, dan awaknya dinilai di depan rakyat pesisir.' }
+    { id: 'fleetReview', name: 'Tinjauan Armada', icon: '⛵', desc: 'Kapal-kapal perang negeri berkumpul di pelabuhan untuk diperiksa takhta: layar, meriam, dan awaknya dinilai di depan rakyat pesisir.' },
+    { id: 'spicePriceCrash', name: 'Harga Rempah Runtuh', icon: '🌶', desc: 'Panen rempah negeri jauh membanjiri pasar; gudang saudagar penuh, harga rempah jatuh, dan petani rempah negeri sendiri ikut tercekik.' },
+    { id: 'vassalCharter', name: 'Vasal Meminta Piagam', icon: '📜', desc: 'Utusan vasal terkuat datang membawa naskah piagam: hak dan kewajiban feodalnya diminta tertulis dan disegel takhta, bukan lagi sekadar sumpah lisan.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -1807,6 +1816,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   }
   function newKingdom(state, o) {
     var pers = o.personality || pick(state, PERSONALITIES);
+    /* Kekaisaran tidak lahir di negeri kecil: undian tetap sama
+     * (RNG dunia tidak bergeser), hasil empire dialihkan monarki —
+     * pemain pun dilarang empire di bawah 8 provinsi. */
+    var gov0 = o.government || pick(state, GOVERNMENTS).id;
+    if (gov0 === 'empire' && !o.government) gov0 = 'monarchy';
     var given = givenName(o.name);
     var k = {
       id: state.nextIds.kingdom++,
@@ -1815,7 +1829,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       dynastyId: o.dynastyId, rulerId: o.rulerId,
       color: o.color || COLORS[(state.kingdoms.length) % COLORS.length],
       capitalId: o.capitalId || null,
-      government: o.government || pick(state, GOVERNMENTS).id,
+      government: gov0,
       succession: o.succession || pick(state, SUCCESSION).id,
       gold: o.gold != null ? o.gold : ri(state, 250, 600),
       debt: 0, taxRate: 0.22, customsRate: 0.1,
@@ -2741,11 +2755,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * bangunan ekonomi harus benar-benar menaikkan hasil tanah jauh di
      * atas biaya rawatnya, termasuk pasar yang dulu tidak dihitung di
      * sini sama sekali. Hasil menurun tetap ada di provinceOutput. */
-    var bonus = (b.farm || 0) * 0.13 + (b.ranch || 0) * 0.11 +
-      (b.workshop || 0) * 0.19 + (b.market || 0) * 0.08 +
-      (b.roads || 0) * 0.09 + (b.academy || 0) * 0.05;
-    bonus += (b.mine || 0) * (p.resource === 'gold' || p.resource === 'iron' ? 0.28 : 0.09);
-    bonus += (b.port || 0) * (p.coastal ? 0.18 : 0.04);
+    /* ROI per jenis diukur ulang (audit 20:51: pasar balik modal 63
+     * bulan, tambang 350, pelabuhan pedalaman tetap untung separuh
+     * pesisir). Pasar menurun sesudah tingkat 2, tambang tanpa
+     * besi/emas nyaris tak berharga, pelabuhan pedalaman nol —
+     * sungai besar separuh. Ladang/bengkel dinaikkan sedikit supaya
+     * katalog ekonomi berkumpul di kisaran balik modal wajar. */
+    var mktLv = b.market || 0;
+    var bonus = (b.farm || 0) * 0.16 + (b.ranch || 0) * 0.14 +
+      (b.workshop || 0) * 0.24 +
+      (Math.min(2, mktLv) * 0.08 + Math.max(0, mktLv - 2) * 0.045) +
+      (b.roads || 0) * 0.10 + (b.academy || 0) * 0.05;
+    bonus += (b.mine || 0) * (p.resource === 'gold' || p.resource === 'iron' ? 0.28 : 0.08);
+    bonus += (b.port || 0) * (p.coastal ? 0.18 : p.terrain === 'river' ? 0.09 : 0.04);
     return bonus;
   }
   /* Tingkat kota: desa -> metropolis, dari penduduk + infrastruktur.
@@ -2802,7 +2824,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var noble = (k.factions || []).filter(function (f) {
       return f.name === 'Bangsawan';
     })[0];
-    var nobleHold = l.taxPrivilege === 'rendah' && noble && noble.loyalty < 35
+    var nobleHold = l.taxPrivilege === 'rendah' && noble && noble.loyalty < 45
       ? 0.92 : 1.0;
     return {
       tax: (l.taxPrivilege === 'tinggi' ? 0.85 : (l.taxPrivilege === 'rendah' ? 1.12 : 1.0)) *
@@ -5123,6 +5145,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
   /* Cache basis feodal per bulan (WeakMap, tidak masuk save): laporan
    * tuan tidak perlu menghitung ulang laporan penuh tiap vasalnya. */
   var feudalBaseCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  /* Tarif upeti feodal tuan: dasar 10%, piagam vasal menurunkannya
+   * ke 7% selama 60 bulan, sumpah ulang menaikkannya ke 13% selama
+   * 36 bulan. Field opsional — save lama tanpa field = 10%. */
+  function feudalRateOf(state, overlord) {
+    if (!overlord || overlord.feudalRate == null ||
+        overlord.feudalRateUntil == null ||
+        absMonth(state) >= overlord.feudalRateUntil) return 0.1;
+    return clamp(overlord.feudalRate, 0.03, 0.2);
+  }
   function monthlyReport(state, kingdomId, feudalDepth) {
     if (state && state.version !== 2) migrateState(state);
     var k = kg(state, kingdomId);
@@ -5156,8 +5187,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var governor = ch(state, k.governors[mrp.id]);
       var gMod = governor && governor.alive ? 0.92 + governor.stats.stewardship / 80 : 1;
       tax += out * taxRateEff * gov.taxMod * laws.tax * steward * gMod;
-      var tradeBase = out * (0.09 + (mrp.buildings.market || 0) * 0.05 +
-        (mrp.buildings.port || 0) * 0.045 + (mrp.coastal ? 0.03 : 0));
+      var mrMkt = mrp.buildings.market || 0;
+      var tradeBase = out * (0.09 +
+        (Math.min(2, mrMkt) * 0.05 + Math.max(0, mrMkt - 2) * 0.028) +
+        (mrp.buildings.port || 0) * (mrp.coastal ? 0.045
+          : mrp.terrain === 'river' ? 0.022 : 0.015) +
+        (mrp.coastal ? 0.03 : 0));
       trade += tradeBase * 0.54 * cvol;
       customs += tradeBase * (k.customsRate * 2.7) * cvol;
     }
@@ -5259,7 +5294,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     /* Monumen prestise dirawat nyata tiap bulan (tukang, penjaga,
      * upacara) — sink kas akhir yang terlihat di baris pemeliharaan. */
     maintenance += Math.pow(k.monumentLevel || 0, 2) * 1.2;
-    var court = 4 + Object.keys(k.governors).length * 0.4 +
+    var court = (4 + Object.keys(k.governors).length * 0.4) *
+      /* Dewan lemah tidak gratis: pejabat tak terkendali membengkakkan
+       * biaya istana 15% (audit 19:51 kombinasi hukum dominan). */
+      ((k.laws && k.laws.council === 'lemah') ? 1.15 : 1) +
       (k.fiscal ? k.fiscal.relief * provs.length * 0.7 : 0) + (k.spies || 0) * 1.2 +
       /* Istana yang duduk di atas timbunan emas jadi boros dan bocor:
        * pesta, hadiah, dan pejabat yang ikut mencicipi. Menimbun tetap
@@ -5296,7 +5334,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * sendiri (kedalaman berbatas anti-siklus vasal). */
     var feudalBase = tax + customs + trade;
     var overlord = k.vassalOf ? kg(state, k.vassalOf) : null;
-    var feudalOut = overlord && overlord.alive ? feudalBase * 0.1 : 0;
+    var feudalOut = overlord && overlord.alive
+      ? feudalBase * feudalRateOf(state, overlord) : 0;
     var feudalIn = 0;
     var fbMonth = absMonth(state), fbCache = null;
     if (feudalBaseCache) {
@@ -5315,7 +5354,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           var vr = monthlyReport(state, o.id, (feudalDepth || 0) + 1);
           base = vr.breakdown.tax + vr.breakdown.customs + vr.breakdown.trade;
         }
-        feudalIn += base * 0.1;
+        feudalIn += base * feudalRateOf(state, k);
       });
     }
     var income = tax + customs + trade + tributeIn + feudalIn;
@@ -6789,6 +6828,38 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (lawDone.length) {
       addHistory(state, 'politik', k.name + ' mengubah hukum — ' + lawDone.join(', ') + '.', k.id, k.dynastyId);
     }
+    /* AI memilih bentuk pemerintahan dari keadaan (audit 19:51:
+     * dulu hanya 4 perubahan/4 dunia/60 thn, distribusi = undian
+     * lahir, empire lahir di negeri 3 provinsi). Dicek tahunan
+     * dengan jeda envoyAt 10 tahun dan harga transisi yang sama
+     * seperti pemain; empire tetap butuh provinsi besar. */
+    if (!k.envoyAt) k.envoyAt = {};
+    var govWait = absMonth(state) - (k.envoyAt['aiGov'] || -99999);
+    if (govWait >= 120 && provs.length >= 2) {
+      var wantGov = null;
+      if (provs.length >= 14 && k.government !== 'empire') wantGov = 'empire';
+      else if (k.government === 'empire' && provs.length < 8) wantGov = 'monarchy';
+      else if ((pers.aggression || 0.5) > 0.72 && k.gold > 700 &&
+          k.legitimacy > 55 && k.government !== 'absolutist' &&
+          k.government !== 'empire') wantGov = 'absolutist';
+      else if (k.legitimacy < 42 && k.government !== 'constitutional' &&
+          k.government !== 'empire') wantGov = 'constitutional';
+      else if (avgUnrest > 52 && nobleLoyalty < 42 &&
+          k.government !== 'feudal' && k.government !== 'empire') wantGov = 'feudal';
+      if (wantGov && wantGov !== k.government) {
+        var aiGovCost = 150 + provs.length * 25;
+        if (k.gold > aiGovCost + 120) {
+          k.envoyAt['aiGov'] = absMonth(state);
+          k.gold = round1(k.gold - aiGovCost);
+          provs.forEach(function (q) { q.unrest = clamp(q.unrest + 6, 0, 100); });
+          k.legitimacy = clamp(k.legitimacy - 6, 1, 100);
+          k.government = wantGov;
+          var govDef = byId(GOVERNMENTS, wantGov);
+          addHistory(state, 'politik', k.name + ' berubah menjadi ' +
+            (govDef ? govDef.name : wantGov) + '.', k.id, k.dynastyId);
+        }
+      }
+    }
   }
 
   /* Diplomasi aktif AI-vs-AI: hadiah, ancaman, demobilisasi damai.
@@ -8065,10 +8136,26 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           return no(lawFlipNo(lawFlipWait(state, k, 'government')));
         }
         markLawFlip(state, k, 'government');
+        /* Transisi pemerintahan nyata harganya (audit 19:51):
+         * absolutist unggul kas +25/bulan atas monarchy dan dulu
+         * ganti bentuk nyaris gratis. Kini kas 150 + 25/provinsi,
+         * keresahan +6 semua provinsi, faksi yang dirugikan -8 —
+         * balik modal belasan bulan, bukan seketika. */
+        var govProvs = kingdomProvinces(state, k.id);
+        var govCost = 150 + govProvs.length * 25;
+        payOrCredit(state, k, govCost);
+        govProvs.forEach(function (q) {
+          q.unrest = clamp(q.unrest + 6, 0, 100); });
+        var hurtFaction = g.id === 'absolutist' || g.id === 'constitutional'
+          ? 'Bangsawan' : g.id === 'elective' ? 'Pendeta' : null;
+        if (hurtFaction) k.factions.forEach(function (f) {
+          if (f.name === hurtFaction) f.loyalty = clamp(f.loyalty - 8, 0, 100); });
         k.government = g.id;
         k.legitimacy = clamp(k.legitimacy - 6, 1, 100);
         addHistory(state, 'politik', k.name + ' berubah menjadi ' + g.name + '.', k.id, k.dynastyId);
-        return ok('Pemerintahan kini ' + g.name + '. ' + g.desc);
+        return ok('Pemerintahan kini ' + g.name + '. ' + g.desc +
+          ' Peralihan menelan ' + govCost +
+          ' emas dan provinsi gelisah selama pejabat lama diganti.');
       }
       case 'setLaw': {
         if (!k) return no('Kamu tidak sedang memerintah kerajaan.');
@@ -9312,7 +9399,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var price = state.market.prices[r.commodity] || 1;
       var from = prov(state, r.fromProvinceId), to = prov(state, r.toProvinceId);
       var facilities = 1 + ((from && from.buildings.market) || 0) * 0.12 +
-        ((from && from.buildings.port) || 0) * 0.12 + ((to && to.buildings.market) || 0) * 0.06;
+        ((from && from.buildings.port) || 0) *
+          (from && from.coastal ? 0.12 : from && from.terrain === 'river' ? 0.06 : 0) +
+        ((to && to.buildings.market) || 0) * 0.06;
       /* Selisih harga lokal nyata: rute ke pasar yang lapar lebih untung,
        * rute yang merugi menyusut — berbatas -6% s.d. +12%. */
       var marginMod = 1 + clamp(r.priceMargin || 0, -20, 42) / 350;
@@ -9344,7 +9433,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     monasteryLandDispute: 4, saltCrisis: 5,
     twinHeirs: 4, merchantBankRun: 4, forestFire: 3, frozenRiver: 2,
     totalEclipse: 2, landslide: 4, heatwave: 3, sandstorm: 3, tsunami: 4,
-    dynasticRelicFound: 3, harvestFair: 2, fleetReview: 2 };
+    dynasticRelicFound: 3, harvestFair: 2, fleetReview: 2,
+    spicePriceCrash: 4, vassalCharter: 4 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -9354,7 +9444,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'bridgeCollapse', 'harborSilting', 'nobleDuel', 'feudalLevyRefusal',
     'royalHuntAccident', 'monasteryLandDispute', 'saltCrisis',
     'twinHeirs', 'merchantBankRun', 'forestFire', 'frozenRiver',
-    'totalEclipse', 'landslide', 'heatwave', 'sandstorm', 'tsunami'];
+    'totalEclipse', 'landslide', 'heatwave', 'sandstorm', 'tsunami',
+    'spicePriceCrash', 'vassalCharter'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -9464,6 +9555,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'fleetDrill', label: 'Latihan tempur laut terbuka', desc: 'Armada berlatih manuver dan tembakan di laut lepas: mutu pasukan naik, sebagian perbekalan habis.' },
       { id: 'fleetEscort', label: 'Kawal kafilah dagang laut', desc: 'Kapal perang mengawal rute dagang musim ini: emas bea dan kesetiaan Pedagang naik.' },
       { id: 'ignore', label: 'Biarkan armada berlabuh biasa', desc: 'Tinjauan dibatalkan; kapal-kapal tetap di tambatan tanpa titah.' }];
+    if (kind === 'spicePriceCrash') return [
+      { id: 'spiceBuyStock', label: 'Beli stok rempah saudagar', desc: 'Istana membeli gudang rempah yang tak laku dengan harga dasar: Pedagang selamat dan stok negeri naik, kas membayar.' },
+      { id: 'spiceExport', label: 'Kirim rempah ke pasar jauh', desc: 'Karavan dan kapal istana membawa rempah ke negeri yang masih mahal: emas masuk, sebagian muatan hilang di jalan.' },
+      { id: 'spicePlantShift', label: 'Alihkan petani ke tanaman pangan', desc: 'Petani rempah dibantu beralih ke padi dan sayur musim ini: pangan lebih aman, Pedagang rempah menggerutu.' },
+      { id: 'ignore', label: 'Biarkan harga mencari jalannya', desc: 'Pasar dibiarkan jatuh sendiri; gudang penuh dan petani rempah menanggung musim buruk ini.' }];
+    if (kind === 'vassalCharter') return [
+      { id: 'charterGrant', label: 'Segel piagam vasal', desc: 'Piagam tertulis menurunkan upeti feodal ke 7 persen selama lima tahun: vasal setia dan legitimasi tuan naik, kas menerima lebih sedikit.' },
+      { id: 'charterRefuse', label: 'Tolak, sumpah lisan cukup', desc: 'Takhta menolak menuliskan hak vasal: upeti tetap 10 persen, tetapi provinsi vasal gelisah dan legitimasi tuan turun.' },
+      { id: 'charterOath', label: 'Tuntut sumpah ulang di singgasana', desc: 'Vasal bersumpah ulang di depan istana dan upeti naik ke 13 persen selama tiga tahun: emas masuk, provinsi vasal memanas.' },
+      { id: 'ignore', label: 'Tunda jawaban istana', desc: 'Utusan vasal pulang tanpa jawaban; naskah piagamnya menunggu di meja juru tulis.' }];
     if (kind === 'harvestFair') return [
       { id: 'fairOpen', label: 'Buka pekan raya panen', desc: 'Istana membiayai panggung, hadiah lomba panen, dan jamuan pasar: legitimasi naik dan Pedagang setia, kas membayar perayaan.' },
       { id: 'fairToll', label: 'Pungut bea pekan raya', desc: 'Setiap lapak dan karavan pekan raya membayar bea istana: emas masuk kas sekarang, Pedagang menggerutu.' },
@@ -9661,6 +9762,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextArmoryAudience !== 'number') th.nextArmoryAudience = now + 34;
     if (typeof th.nextCartographerAudience !== 'number') th.nextCartographerAudience = now + 36;
     if (typeof th.nextMintAudience !== 'number') th.nextMintAudience = now + 38;
+    if (typeof th.nextMarketAudience !== 'number') th.nextMarketAudience = now + 30;
+    if (typeof th.nextGenealogyAudience !== 'number') th.nextGenealogyAudience = now + 42;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -11468,6 +11571,97 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextMintAudience = now + 54;
     return true;
   }
+  /* Audiensi Kepala Pasar Agung: provinsi berpasar, stok rempah dan
+   * pangan ibu kota, bea cukai, dan kesetiaan Pedagang nyata —
+   * piagam pasar, timbangan jujur, atau lapak istana. */
+  function maybeMarketDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextMarketAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'marketAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var markets = provs.filter(function (p) {
+      return p.buildings && (p.buildings.market || 0) >= 1; });
+    if (markets.length < 3) { th.nextMarketAudience = now + 18; return false; }
+    var cap = prov(state, k.capitalId) || markets[0];
+    var spice = cap && cap.stocks ? Math.round(cap.stocks.spices || 0) : 0;
+    var merch = (k.factions || []).filter(function (f) {
+      return f.name === 'Pedagang'; })[0];
+    var court = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+        c.id !== k.rulerId && ageOf(state, c) >= 26; });
+    var master = court.sort(function (a, b) {
+      return ((b.stats.stewardship || 0) + (b.stats.diplomacy || 0)) -
+        ((a.stats.stewardship || 0) + (a.stats.diplomacy || 0)) || a.id - b.id; })[0];
+    var masterName = master ? master.name : 'Kepala pasar agung istana';
+    var text = 'Baginda, ' + markets.length +
+      ' provinsi berpasar berdagang di bawah panji takhta, stok rempah ibu kota ' +
+      spice + ' karung, bea cukai ' +
+      Math.round((k.customsRate == null ? 0.1 : k.customsRate) * 100) +
+      ' persen, dan kesetiaan Pedagang ' +
+      Math.round(merch ? merch.loyalty : 50) +
+      ' dari seratus. Piagamkan pasar-pasar itu, periksa timbangan dan takaran, atau buka lapak istana sendiri.';
+    var choices = [
+      { id: 'marketCharter', label: 'Piagamkan pasar negeri', desc: 'Piagam istana melindungi lapak dan karavan: kemakmuran provinsi berpasar dan kesetiaan Pedagang naik, kas membayar segel dan penjaga pasar.' },
+      { id: 'marketScales', label: 'Periksa timbangan dan takaran', desc: 'Timbangan pasar ditera ulang di depan saksi: legitimasi naik dan keresahan provinsi berpasar turun, Pedagang yang curang menggerutu.' },
+      { id: 'marketStall', label: 'Buka lapak istana di pasar agung', desc: 'Lapak milik takhta menjual stok istana langsung: emas masuk kas sekarang, Pedagang merasa disaingi penguasanya sendiri.' },
+      { id: 'ignore', label: 'Biarkan pasar berjalan sendiri', desc: 'Pasar negeri tetap ramai tanpa titah baru dari singgasana.' }];
+    var d = addDecision(state, { kind: 'marketAudience', key: 'marketAudience',
+      kingdomId: k.id, characterId: master ? master.id : k.rulerId,
+      icon: '⚖', provinceId: cap ? cap.id : k.capitalId, choices: choices,
+      title: 'Audiensi Kepala Pasar Agung ' + masterName,
+      text: '"' + text + '" — ' + masterName +
+        ', kepala pasar agung, menghadap langsung di singgasana.' });
+    if (!d) { th.nextMarketAudience = now + 3; return false; }
+    th.nextMarketAudience = now + 54;
+    return true;
+  }
+  /* Audiensi Kepala Juru Arsip & Silsilah: ukuran kronik, karakter
+   * tercatat hidup/mati, provinsi paling asing, dan vasal nyata —
+   * salin silsilah, kirim juru arsip, atau segel arsip perang. */
+  function maybeGenealogyDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextGenealogyAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'genealogyAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    if (provs.length < 3) { th.nextGenealogyAudience = now + 18; return false; }
+    var foreign = provs.slice().sort(function (a, b) {
+      return (b.identityTension || 0) - (a.identityTension || 0) || a.id - b.id; })[0];
+    var aliveN = state.characters.filter(function (c) { return c.alive; }).length;
+    var deadN = state.characters.length - aliveN;
+    var vassals = state.kingdoms.filter(function (x) {
+      return x.alive && x.vassalOf === k.id; });
+    var court = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+        c.id !== k.rulerId && ageOf(state, c) >= 26; });
+    var master = court.sort(function (a, b) {
+      return ((b.stats.learning || 0) + (b.stats.stewardship || 0)) -
+        ((a.stats.learning || 0) + (a.stats.stewardship || 0)) || a.id - b.id; })[0];
+    var masterName = master ? master.name : 'Kepala juru arsip istana';
+    var text = 'Baginda, kronik negeri mencatat ' + state.history.length +
+      ' peristiwa, silsilah dunia memuat ' + aliveN + ' nama hidup dan ' +
+      deadN + ' nama wafat, provinsi paling asing ' +
+      (foreign ? foreign.name : 'ibu kota') + ' bertegangan identitas ' +
+      Math.round(foreign ? (foreign.identityTension || 0) : 0) +
+      ' dari seratus, dan ' + vassals.length +
+      ' vasal tunduk di bawah segel takhta. Salin silsilah dinasti, kirim juru arsip ke provinsi asing itu, atau segel arsip perang lama.';
+    var choices = [
+      { id: 'archiveCopy', label: 'Salin silsilah dinasti', desc: 'Juru tulis menyalin silsilah dan kronik dinasti ke perkamen baru: legitimasi naik, kas membayar perkamen dan tinta emas.' },
+      { id: 'archiveSend', label: 'Kirim juru arsip ke provinsi asing', desc: 'Juru arsip istana menetap di provinsi paling asing: budaya dan iman istana menguat di sana, keresahan naik sesaat.' },
+      { id: 'archiveSeal', label: 'Segel arsip perang lama', desc: 'Arsip perang lama disegel dan diringkas juru tulis: legitimasi dan prestise penguasa naik, kas membayar segel lilin.' },
+      { id: 'ignore', label: 'Biarkan arsip berdebu', desc: 'Ruang arsip tetap sunyi tanpa titah baru dari singgasana.' }];
+    var d = addDecision(state, { kind: 'genealogyAudience', key: 'genealogyAudience',
+      kingdomId: k.id, characterId: master ? master.id : k.rulerId,
+      icon: '🗂', provinceId: foreign ? foreign.id : k.capitalId,
+      choices: choices,
+      title: 'Audiensi Kepala Juru Arsip & Silsilah ' + masterName,
+      text: '"' + text + '" — ' + masterName +
+        ', kepala juru arsip dan silsilah, menghadap langsung di singgasana.' });
+    if (!d) { th.nextGenealogyAudience = now + 3; return false; }
+    th.nextGenealogyAudience = now + 60;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -11508,13 +11702,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeArmoryDecision(state, k, th)) return;
     if (maybeCartographerDecision(state, k, th)) return;
     if (maybeMintDecision(state, k, th)) return;
+    if (maybeMarketDecision(state, k, th)) return;
+    if (maybeGenealogyDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
     if (!state) return null;
     if (state.version !== 2) migrateState(state);
     var def = byId(EVENT_TYPES, type), p = prov(state, provinceId);
-    /* Plafon event aktif di atas jumlah tipe (61) supaya tipe terakhir
+    /* Plafon event aktif di atas jumlah tipe (63) supaya tipe terakhir
      * tidak mati diam-diam saat dunia ramai. */
     if (!def || !p || state.events.length >= 80) return null;
     var k = kg(state, p.ownerId);
@@ -11770,6 +11966,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (p.coastal && p.buildings && (p.buildings.port || 0) >= 1 &&
         ownerK && ownerK.alive && ownerK.army &&
         (ownerK.army.navy || 0) >= 8) add('fleetReview', 1);
+    /* Harga rempah runtuh hanya di provinsi pasar yang sungguh
+     * menimbun rempah — bukan di negeri tanpa rempah sama sekali. */
+    if (p.buildings && (p.buildings.market || 0) >= 2 && ownerK &&
+        ownerK.alive && p.stocks && (p.stocks.spices || 0) >= 8) {
+      add('spicePriceCrash', (p.stocks.spices || 0) >= 20 ? 3 : 2);
+    }
+    /* Vasal meminta piagam hanya di ibu kota tuan yang sungguh
+     * punya vasal hidup — tuntutan feodal, bukan event acak. */
+    if (p.capital && ownerK && ownerK.alive &&
+        state.kingdoms.some(function (x) {
+          return x.alive && x.vassalOf === ownerK.id; })) {
+      add('vassalCharter', 2);
+    }
     if (p.capital && ownerK && ownerK.alive) {
       var duelFac = (ownerK.factions || []).filter(function (f) {
         return f.name === 'Bangsawan';
@@ -11882,6 +12091,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'heatwave' && commodity === 'grain') mod *= 1 - 0.10 * s;
       else if (e.type === 'heatwave' && commodity === 'goods') mod *= 1 - 0.04 * s;
       else if (e.type === 'sandstorm' && (commodity === 'goods' || commodity === 'spices')) mod *= 1 - 0.13 * s;
+      else if (e.type === 'spicePriceCrash' && commodity === 'spices') mod *= 1 - 0.35 * s;
       else if (e.type === 'sandstorm' && commodity === 'grain') mod *= 1 - 0.06 * s;
       else if (e.type === 'tsunami' && (commodity === 'grain' || commodity === 'goods')) mod *= 1 - 0.14 * s;
       else if (['fire', 'quake', 'storm', 'bandits', 'pirates'].indexOf(e.type) >= 0) mod *= 1 - 0.05 * s;
@@ -12178,6 +12388,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           if (k && k.alive) k.factions.forEach(function (f) {
             if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 0.5 * s, 0, 100);
           });
+        } else if (e.type === 'spicePriceCrash') {
+          p.unrest = clamp(p.unrest + 1.1 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 1.0 * s, 5, 100);
+          if (p.stocks) p.stocks.spices = round2((p.stocks.spices || 0) * (1 + 0.04 * s));
+          if (k && k.alive) k.factions.forEach(function (f) {
+            if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 0.7 * s, 0, 100);
+          });
+        } else if (e.type === 'vassalCharter') {
+          p.unrest = clamp(p.unrest + 0.8 * s, 0, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.2 * s, 1, 100);
         } else if (e.type === 'fleetReview') {
           p.prosperity = clamp(p.prosperity + 0.7 * s, 5, 100);
           p.unrest = clamp(p.unrest - 0.6 * s, 0, 100);
@@ -14964,6 +15184,64 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         }
       }
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'spiceBuyStock' || choiceId === 'spiceExport' ||
+        choiceId === 'spicePlantShift') {
+      var spProv = prov(state, d.provinceId);
+      var spStock = spProv && spProv.stocks ? (spProv.stocks.spices || 0) : 0;
+      if (choiceId === 'spiceBuyStock') {
+        var spCost = clamp(Math.round(50 + spStock * 3), 50, 380);
+        payOrCredit(state, k, spCost);
+        if (spProv) { spProv.unrest = clamp(spProv.unrest - 6, 0, 100);
+          spProv.prosperity = clamp(spProv.prosperity + 3, 5, 100); }
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 7, 0, 100); });
+        msg = 'Istana membeli stok rempah saudagar seharga ' + spCost +
+          ' emas; gudang pasar kembali bergerak dan harga dasar menahan petani rempah.';
+      } else if (choiceId === 'spiceExport') {
+        var spGain = clamp(Math.round(60 + spStock * 2.4), 60, 420);
+        k.gold = round1(k.gold + spGain);
+        if (spProv && spProv.stocks)
+          spProv.stocks.spices = round2(Math.max(0, spStock * 0.55));
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 4, 0, 100); });
+        msg = 'Rempah negeri dikirim ke pasar jauh; ' + spGain +
+          ' emas pulang ke kas dan gudang yang penuh mulai kosong.';
+      } else {
+        payOrCredit(state, k, 70);
+        if (spProv) { spProv.foodSecurity = clamp((spProv.foodSecurity || 50) + 8, 0, 100);
+          spProv.unrest = clamp(spProv.unrest - 4, 0, 100); }
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 3, 0, 100); });
+        msg = 'Petani rempah dibantu beralih ke tanaman pangan musim ini; dapur provinsi lebih aman walau saudagar rempah menggerutu.';
+      }
+    } else if (choiceId === 'charterGrant' || choiceId === 'charterRefuse' ||
+        choiceId === 'charterOath') {
+      var vcVassals = state.kingdoms.filter(function (x) {
+        return x.alive && x.vassalOf === k.id; });
+      var vcVassal = vcVassals.sort(function (a, b) {
+        return kingdomProvinces(state, b.id).length -
+          kingdomProvinces(state, a.id).length || a.id - b.id; })[0];
+      var vcName = vcVassal ? vcVassal.name : 'vasal negeri';
+      if (choiceId === 'charterGrant') {
+        payOrCredit(state, k, 60);
+        k.feudalRate = 0.07; k.feudalRateUntil = absMonth(state) + 60;
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        if (vcVassal) vcVassal.legitimacy = clamp(vcVassal.legitimacy + 4, 1, 100);
+        msg = 'Piagam ' + vcName + ' disegel takhta; upeti feodal turun ke 7 persen selama lima tahun dan sumpah vasal kini tertulis.';
+      } else if (choiceId === 'charterRefuse') {
+        k.legitimacy = clamp(k.legitimacy - 2, 1, 100);
+        if (vcVassal) kingdomProvinces(state, vcVassal.id).forEach(function (q) {
+          q.unrest = clamp(q.unrest + 6, 0, 100); });
+        msg = 'Piagam ' + vcName + ' ditolak; upeti tetap 10 persen, tetapi provinsi vasal pulang dengan hati panas.';
+      } else {
+        var vcGain = clamp(Math.round(50 + vcVassals.length * 40), 50, 300);
+        k.gold = round1(k.gold + vcGain);
+        k.feudalRate = 0.13; k.feudalRateUntil = absMonth(state) + 36;
+        if (vcVassal) kingdomProvinces(state, vcVassal.id).forEach(function (q) {
+          q.unrest = clamp(q.unrest + 8, 0, 100); });
+        msg = vcName + ' bersumpah ulang di singgasana dan menyerahkan ' +
+          vcGain + ' emas; upeti feodal naik ke 13 persen selama tiga tahun.';
+      }
     } else if (choiceId === 'fleetParade' || choiceId === 'fleetDrill' ||
         choiceId === 'fleetEscort') {
       var fleetSev = ev ? (ev.severity || 1) : 1;
@@ -16022,6 +16300,76 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = choiceId === 'counterSiegeOrder'
         ? 'Titah ditandatangani: panglima menyeberangi perbatasan membuka front kedua. Kas membayar konvoi dan pasukan berkorban tiap bulan selama pengepungan balasan berjalan.'
         : 'Pasukan ditahan menjaga perbatasan; tidak ada front kedua dalam perang ini dan kas disimpan untuk pertahanan.';
+    } else if (choiceId === 'marketCharter' || choiceId === 'marketScales' ||
+        choiceId === 'marketStall') {
+      var mkCh = ch(state, d.characterId);
+      var mkName = mkCh ? mkCh.name : 'Kepala pasar agung istana';
+      var mkMarkets = kingdomProvinces(state, k.id).filter(function (x) {
+        return x.buildings && (x.buildings.market || 0) >= 1; });
+      if (choiceId === 'marketCharter') {
+        var mkCost = clamp(Math.round(60 + mkMarkets.length * 30), 60, 420);
+        payOrCredit(state, k, mkCost);
+        mkMarkets.forEach(function (x) {
+          x.prosperity = clamp(x.prosperity + 3, 5, 100); });
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 7, 0, 100); });
+        msg = 'Pasar negeri dipiagamkan di bawah ' + mkName + ' seharga ' +
+          mkCost + ' emas; lapak dan karavan berdagang di bawah perlindungan takhta.';
+      } else if (choiceId === 'marketScales') {
+        payOrCredit(state, k, 50);
+        mkMarkets.forEach(function (x) {
+          x.unrest = clamp(x.unrest - 4, 0, 100); });
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 2, 0, 100); });
+        msg = 'Timbangan dan takaran pasar ditera ulang di bawah ' + mkName +
+          '; pembeli pulang dengan kantong yang jujur.';
+      } else {
+        var mkGain = clamp(Math.round(70 + mkMarkets.length * 35), 70, 460);
+        k.gold = round1(k.gold + mkGain);
+        k.legitimacy = clamp(k.legitimacy - 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 6, 0, 100); });
+        msg = 'Lapak istana dibuka di pasar agung di bawah ' + mkName + '; ' +
+          mkGain + ' emas masuk kas, saudagar menatap lapak takhta dengan masam.';
+      }
+    } else if (choiceId === 'archiveCopy' || choiceId === 'archiveSend' ||
+        choiceId === 'archiveSeal') {
+      var arCh = ch(state, d.characterId);
+      var arName = arCh ? arCh.name : 'Kepala juru arsip istana';
+      var arProv = prov(state, d.provinceId);
+      if (choiceId === 'archiveCopy') {
+        var arCost = clamp(Math.round(40 + state.history.length / 25), 40, 320);
+        payOrCredit(state, k, arCost);
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+        msg = 'Silsilah dinasti disalin di bawah ' + arName + ' seharga ' +
+          arCost + ' emas; nama leluhur terbaca jelas di perkamen baru.';
+      } else if (choiceId === 'archiveSend') {
+        payOrCredit(state, k, 70);
+        if (arProv) {
+          ensureProvinceIdentity(state, arProv);
+          if (arProv.cultureShares && k.culture)
+            arProv.cultureShares[k.culture] =
+              clamp((arProv.cultureShares[k.culture] || 0) + 6, 0, 100);
+          if (arProv.faithShares && k.faith)
+            arProv.faithShares[k.faith] =
+              clamp((arProv.faithShares[k.faith] || 0) + 4, 0, 100);
+          arProv.cultureShares = normalizeShares(arProv.cultureShares);
+          arProv.faithShares = normalizeShares(arProv.faithShares);
+          syncProvinceIdentity(state, arProv);
+          arProv.unrest = clamp(arProv.unrest + 3, 0, 100);
+        }
+        msg = 'Juru arsip ' + arName + ' menetap di ' +
+          (arProv ? arProv.name : 'provinsi asing') +
+          '; bahasa dan iman istana mulai terdengar di pasarnya.';
+      } else {
+        payOrCredit(state, k, 45);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        var arRuler = ch(state, k.rulerId);
+        if (arRuler) arRuler.prestige = (arRuler.prestige || 0) + 8;
+        msg = 'Arsip perang lama disegel di bawah ' + arName +
+          '; kemenangan leluhur diringkas dan kekalahan lama berhenti dibacakan.';
+      }
     } else if (choiceId === 'mintFull' || choiceId === 'mintDebase' ||
         choiceId === 'mintSeal') {
       var mintCh = ch(state, d.characterId);
@@ -17732,7 +18080,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     warPreview: warPreview, siegeStrength: siegeStrength,
     sabotageDefensePreview: sabotageDefensePreview,
     throneSecurityPreview: throneSecurityPreview,
-    supplyConvoyPreview: supplyConvoyPreview, seasonMod: seasonMod
+    supplyConvoyPreview: supplyConvoyPreview, seasonMod: seasonMod,
+    feudalRateOf: feudalRateOf, creditLimit: creditLimit
   };
 });
 
@@ -22105,6 +22454,85 @@ CivitasI18N.register('ms', 'engine', {
   "Seluruh armada berlayar melewati dermaga istana: legitimasi dan moral naik, kas membayar perayaan laut.": "Seluruh armada belayar melepasi dermaga istana: keabsahan dan semangat meningkat, perbendaharaan membayar perayaan laut.",
   "Tinjauan Armada": "Tinjauan Armada",
   "Tinjauan dibatalkan; kapal-kapal tetap di tambatan tanpa titah.": "Tinjauan dibatalkan; kapal-kapal kekal di tambatan tanpa titah.",
+  " dari seratus. Piagamkan pasar-pasar itu, periksa timbangan dan takaran, atau buka lapak istana sendiri.": " daripada seratus. Piagamkan pasar-pasar itu, periksa timbangan dan takaran, atau buka gerai istana sendiri.",
+  " emas dan provinsi gelisah selama pejabat lama diganti.": " emas dan wilayah gelisah semasa pegawai lama diganti.",
+  " emas masuk kas, saudagar menatap lapak takhta dengan masam.": " emas masuk perbendaharaan, saudagar memandang gerai takhta dengan masam.",
+  " emas pulang ke kas dan gudang yang penuh mulai kosong.": " emas pulang ke perbendaharaan dan gudang yang penuh mula kosong.",
+  " emas; gudang pasar kembali bergerak dan harga dasar menahan petani rempah.": " emas; gudang pasar kembali bergerak dan harga dasar menahan petani rempah.",
+  " emas; lapak dan karavan berdagang di bawah perlindungan takhta.": " emas; gerai dan kafilah berdagang di bawah perlindungan takhta.",
+  " karung, bea cukai ": " karung, duti kastam ",
+  " Peralihan menelan ": " Peralihan menelan ",
+  " persen, dan kesetiaan Pedagang ": " peratus, dan kesetiaan Pedagang ",
+  " provinsi berpasar berdagang di bawah panji takhta, stok rempah ibu kota ": " wilayah berpasar berdagang di bawah panji takhta, stok rempah ibu kota ",
+  ", kepala pasar agung, menghadap langsung di singgasana.": ", ketua pasar agung, menghadap sendiri di singgahsana.",
+  "; pembeli pulang dengan kantong yang jujur.": "; pembeli pulang dengan kantong yang jujur.",
+  "Alihkan petani ke tanaman pangan": "Alihkan petani kepada tanaman makanan",
+  "Audiensi Kepala Pasar Agung ": "Audiensi Ketua Pasar Agung ",
+  "Beli stok rempah saudagar": "Beli stok rempah saudagar",
+  "Biarkan harga mencari jalannya": "Biarkan harga mencari jalannya",
+  "Biarkan pasar berjalan sendiri": "Biarkan pasar berjalan sendiri",
+  "Buka lapak istana di pasar agung": "Buka gerai istana di pasar agung",
+  "Harga Rempah Runtuh": "Harga Rempah Runtuh",
+  "Istana membeli gudang rempah yang tak laku dengan harga dasar: Pedagang selamat dan stok negeri naik, kas membayar.": "Istana membeli gudang rempah yang tidak laku dengan harga dasar: Pedagang selamat dan stok negeri meningkat, perbendaharaan membayar.",
+  "Istana membeli stok rempah saudagar seharga ": "Istana membeli stok rempah saudagar seharga ",
+  "Karavan dan kapal istana membawa rempah ke negeri yang masih mahal: emas masuk, sebagian muatan hilang di jalan.": "Kafilah dan kapal istana membawa rempah ke negeri yang masih mahal: emas masuk, sebahagian muatan hilang di jalan.",
+  "Kepala pasar agung istana": "Ketua pasar agung istana",
+  "Kirim rempah ke pasar jauh": "Kirim rempah ke pasar jauh",
+  "Lapak istana dibuka di pasar agung di bawah ": "Gerai istana dibuka di pasar agung di bawah ",
+  "Lapak milik takhta menjual stok istana langsung: emas masuk kas sekarang, Pedagang merasa disaingi penguasanya sendiri.": "Gerai milik takhta menjual stok istana secara langsung: emas masuk perbendaharaan sekarang, Pedagang berasa disaingi pemerintahnya sendiri.",
+  "Panen rempah negeri jauh membanjiri pasar; gudang saudagar penuh, harga rempah jatuh, dan petani rempah negeri sendiri ikut tercekik.": "Tuaian rempah negeri jauh membanjiri pasar; gudang saudagar penuh, harga rempah jatuh, dan petani rempah negeri sendiri turut tercekik.",
+  "Pasar dibiarkan jatuh sendiri; gudang penuh dan petani rempah menanggung musim buruk ini.": "Pasar dibiarkan jatuh sendiri; gudang penuh dan petani rempah menanggung musim buruk ini.",
+  "Pasar negeri dipiagamkan di bawah ": "Pasar negeri dipiagamkan di bawah ",
+  "Pasar negeri tetap ramai tanpa titah baru dari singgasana.": "Pasar negeri kekal ramai tanpa titah baharu dari singgahsana.",
+  "Petani rempah dibantu beralih ke padi dan sayur musim ini: pangan lebih aman, Pedagang rempah menggerutu.": "Petani rempah dibantu beralih kepada padi dan sayur musim ini: makanan lebih selamat, Pedagang rempah merungut.",
+  "Petani rempah dibantu beralih ke tanaman pangan musim ini; dapur provinsi lebih aman walau saudagar rempah menggerutu.": "Petani rempah dibantu beralih kepada tanaman makanan musim ini; dapur wilayah lebih selamat walaupun saudagar rempah merungut.",
+  "Piagam istana melindungi lapak dan karavan: kemakmuran provinsi berpasar dan kesetiaan Pedagang naik, kas membayar segel dan penjaga pasar.": "Piagam istana melindungi gerai dan kafilah: kemakmuran wilayah berpasar dan kesetiaan Pedagang meningkat, perbendaharaan membayar meterai dan pengawal pasar.",
+  "Piagamkan pasar negeri": "Piagamkan pasar negeri",
+  "Rempah negeri dikirim ke pasar jauh; ": "Rempah negeri dihantar ke pasar jauh; ",
+  "Timbangan dan takaran pasar ditera ulang di bawah ": "Timbangan dan takaran pasar ditera semula di bawah ",
+  "Timbangan pasar ditera ulang di depan saksi: legitimasi naik dan keresahan provinsi berpasar turun, Pedagang yang curang menggerutu.": "Timbangan pasar ditera semula di hadapan saksi: keabsahan meningkat dan keresahan wilayah berpasar menurun, Pedagang yang curang merungut.",
+  " bersumpah ulang di singgasana dan menyerahkan ": " bersumpah semula di singgahsana dan menyerahkan ",
+  " bertegangan identitas ": " bertegangan identiti ",
+  " dari seratus, dan ": " daripada seratus, dan ",
+  " disegel takhta; upeti feodal turun ke 7 persen selama lima tahun dan sumpah vasal kini tertulis.": " dimeterai takhta; ufti feudal turun kepada 7 peratus selama lima tahun dan sumpah naungan kini tertulis.",
+  " ditolak; upeti tetap 10 persen, tetapi provinsi vasal pulang dengan hati panas.": " ditolak; ufti kekal 10 peratus, tetapi wilayah naungan pulang dengan hati panas.",
+  " emas; nama leluhur terbaca jelas di perkamen baru.": " emas; nama leluhur terbaca jelas pada perkamen baharu.",
+  " emas; upeti feodal naik ke 13 persen selama tiga tahun.": " emas; ufti feudal naik kepada 13 peratus selama tiga tahun.",
+  " menetap di ": " menetap di ",
+  " nama hidup dan ": " nama hidup dan ",
+  " nama wafat, provinsi paling asing ": " nama wafat, wilayah paling asing ",
+  " peristiwa, silsilah dunia memuat ": " peristiwa, salasilah dunia memuat ",
+  " vasal tunduk di bawah segel takhta. Salin silsilah dinasti, kirim juru arsip ke provinsi asing itu, atau segel arsip perang lama.": " naungan tunduk di bawah meterai takhta. Salin salasilah dinasti, hantar juru arkib ke wilayah asing itu, atau meterai arkib perang lama.",
+  ", kepala juru arsip dan silsilah, menghadap langsung di singgasana.": ", ketua juru arkib dan salasilah, menghadap sendiri di singgahsana.",
+  "; bahasa dan iman istana mulai terdengar di pasarnya.": "; bahasa dan iman istana mula kedengaran di pasarnya.",
+  "; kemenangan leluhur diringkas dan kekalahan lama berhenti dibacakan.": "; kemenangan leluhur diringkaskan dan kekalahan lama berhenti dibacakan.",
+  "Arsip perang lama disegel dan diringkas juru tulis: legitimasi dan prestise penguasa naik, kas membayar segel lilin.": "Arkib perang lama dimeterai dan diringkaskan juru tulis: keabsahan dan prestij pemerintah naik, perbendaharaan membayar meterai lilin.",
+  "Arsip perang lama disegel di bawah ": "Arkib perang lama dimeterai di bawah ",
+  "Audiensi Kepala Juru Arsip & Silsilah ": "Audiensi Ketua Juru Arkib & Salasilah ",
+  "Baginda, kronik negeri mencatat ": "Baginda, kronik negeri mencatat ",
+  "Biarkan arsip berdebu": "Biarkan arkib berdebu",
+  "Juru arsip ": "Juru arkib ",
+  "Juru arsip istana menetap di provinsi paling asing: budaya dan iman istana menguat di sana, keresahan naik sesaat.": "Juru arkib istana menetap di wilayah paling asing: budaya dan iman istana menguat di sana, keresahan naik seketika.",
+  "Juru tulis menyalin silsilah dan kronik dinasti ke perkamen baru: legitimasi naik, kas membayar perkamen dan tinta emas.": "Juru tulis menyalin salasilah dan kronik dinasti ke perkamen baharu: keabsahan naik, perbendaharaan membayar perkamen dan dakwat emas.",
+  "Kepala juru arsip istana": "Ketua juru arkib istana",
+  "Kirim juru arsip ke provinsi asing": "Hantar juru arkib ke wilayah asing",
+  "Piagam ": "Piagam ",
+  "Piagam tertulis menurunkan upeti feodal ke 7 persen selama lima tahun: vasal setia dan legitimasi tuan naik, kas menerima lebih sedikit.": "Piagam bertulis menurunkan ufti feudal kepada 7 peratus selama lima tahun: naungan setia dan keabsahan tuan naik, perbendaharaan menerima lebih sedikit.",
+  "provinsi asing": "wilayah asing",
+  "Ruang arsip tetap sunyi tanpa titah baru dari singgasana.": "Ruang arkib kekal sunyi tanpa titah baharu dari singgahsana.",
+  "Salin silsilah dinasti": "Salin salasilah dinasti",
+  "Segel arsip perang lama": "Meterai arkib perang lama",
+  "Segel piagam vasal": "Meterai piagam naungan",
+  "Silsilah dinasti disalin di bawah ": "Salasilah dinasti disalin di bawah ",
+  "Takhta menolak menuliskan hak vasal: upeti tetap 10 persen, tetapi provinsi vasal gelisah dan legitimasi tuan turun.": "Takhta menolak menuliskan hak naungan: ufti kekal 10 peratus, tetapi wilayah naungan gelisah dan keabsahan tuan turun.",
+  "Tolak, sumpah lisan cukup": "Tolak, sumpah lisan cukup",
+  "Tunda jawaban istana": "Tunda jawapan istana",
+  "Tuntut sumpah ulang di singgasana": "Tuntut sumpah semula di singgahsana",
+  "Utusan vasal pulang tanpa jawaban; naskah piagamnya menunggu di meja juru tulis.": "Utusan naungan pulang tanpa jawapan; naskhah piagamnya menunggu di meja juru tulis.",
+  "Utusan vasal terkuat datang membawa naskah piagam: hak dan kewajiban feodalnya diminta tertulis dan disegel takhta, bukan lagi sekadar sumpah lisan.": "Utusan naungan terkuat datang membawa naskhah piagam: hak dan kewajipan feudal diminta bertulis dan dimeterai takhta, bukan lagi sekadar sumpah lisan.",
+  "Vasal bersumpah ulang di depan istana dan upeti naik ke 13 persen selama tiga tahun: emas masuk, provinsi vasal memanas.": "Naungan bersumpah semula di hadapan istana dan ufti naik kepada 13 peratus selama tiga tahun: emas masuk, wilayah naungan memanas.",
+  "Vasal Meminta Piagam": "Naungan Meminta Piagam",
+  "vasal negeri": "naungan negeri",
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -22590,7 +23018,6 @@ CivitasI18N.register('ms', 'ui', {
   "Biarkan surat palsu itu terkirim, Baginda. Siapa yang bergerak sesudahnya akan menunjukkan jaringan mereka sendiri.": "Biarkan surat palsu itu dihantar, Baginda. Sesiapa yang bergerak selepasnya akan menunjukkan rangkaian mereka sendiri.",
   "biasa saja": "biasa sahaja",
   "Biaya bangun": "Kos pembinaan",
-  "Biaya ilmu & wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan.": "Kos ilmu & kewibawaan, bukan pelaburan perbendaharaan — keabsahan dan pegawai yang dibayar, bukan pendapatan.",
   "Biaya kini": "Kos kini",
   "Biaya krisis / bulan": "Kos krisis / bulan",
   "Biaya krisis kini ": "Kos krisis kini ",
@@ -22930,7 +23357,6 @@ CivitasI18N.register('ms', 'ui', {
   "Jatuh ke pihak bertahan lewat pengepungan balasan: ": "Jatuh ke pihak bertahan melalui pengepungan balasan: ",
   "Jean Clouet": "Jean Clouet",
   "Jeda": "Jeda",
-  "Jeda dan 1×–8× menggerakkan kalender. Dunia AI membangun, menikah, berperang, dan runtuh walau kamu diam — jeda kapan pun untuk membaca.": "Jeda dan 1×–8× menggerakkan kalendar. Dunia AI membina, berkahwin, berperang dan runtuh walaupun anda diam — jeda pada bila-bila masa untuk membaca.",
   "Jiwa tercatat": "Jiwa direkodkan",
   "Jual persediaan istana yang menganggur sebelum meminjam lagi, Baginda. Utang baru harus jadi pintu terakhir, bukan yang pertama.": "Jual persediaan istana yang tidak digunakan sebelum meminjam lagi, Baginda. Hutang baharu mesti menjadi pintu terakhir, bukan yang pertama.",
   "Jul": "Jul",
@@ -23848,7 +24274,6 @@ CivitasI18N.register('ms', 'ui', {
   "Toko Kerajaan": "Kedai Diraja",
   "Toko Kerajaan (opsional)": "Kedai Diraja (pilihan)",
   "Toko Kerajaan Corinth Interactive": "Kedai Diraja Corinth Interactive",
-  "Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.": "Butang jeda dan 1×–8× di bahagian atas menggerakkan kalender. Kerajaan AI membina, berkahwin, berperang, dan runtuh walaupun anda diam.",
   "Top Up": "Tambah Nilai",
   "Top Up dibayar manual lewat WhatsApp resmi; bundle diberikan admin sesudah pembayaran, lalu disinkron saat online dan bekerja offline. Tidak ada yang wajib dibeli — game penuh tanpa bayar.": "Tambah Nilai dibayar secara manual melalui WhatsApp rasmi; pakej diberikan pentadbir selepas pembayaran, kemudian disegerakkan semasa dalam talian dan berfungsi luar talian. Tiada apa-apa yang wajib dibeli — permainan penuh tanpa bayaran.",
   "Top Up — Toko Kerajaan": "Tambah Nilai — Kedai Diraja",
@@ -24462,6 +24887,47 @@ CivitasI18N.register('ms', 'ui', {
   "Tidak ada bangunan yang terjangkau kas saat ini.": "Tiada bangunan yang mampu dibayar perbendaharaan ketika ini.",
   "tingkat maksimum": "tahap maksimum",
   "Wajah-wajah dinasti yang masih hidup, penguasa bertakhta lebih dulu lalu yang tertua. Ketuk potret mana pun untuk membuka lembarnya.": "Wajah-wajah dinasti yang masih hidup, pemerintah bertakhta dahulu kemudian yang tertua. Ketik potret mana-mana untuk membuka lembarannya.",
+  " calon menunggu di Dinasti — bandingkan mahar, prestise, dan aliansinya di Meja Banding Dua Calon sebelum memilih.": " calon menunggu di Dinasti — bandingkan mahar, prestij, dan perikatannya di Meja Banding Dua Calon sebelum memilih.",
+  " Satu calon sudah di meja: ": " Satu calon sudah di meja: ",
+  "Aliansi terikat": "Perikatan terikat",
+  "Bandingkan": "Bandingkan",
+  "Calon Pernikahan ": "Calon Perkahwinan ",
+  "Di Meja Banding ✓": "Di Meja Banding ✓",
+  "Kartu lain menunggu — ketuk untuk membukanya:": "Kad lain menunggu — ketik untuk membukanya:",
+  "Keluarga kerajaan": "Keluarga diraja",
+  "Keputusan istana": "Keputusan istana",
+  "Ketuk Bandingkan pada dua kartu calon untuk melihat mahar, prestise, hubungan, dan kemampuan mereka berdampingan sebelum segel pernikahan ditekan.": "Ketik Bandingkan pada dua kad calon untuk melihat mahar, prestij, hubungan, dan keupayaan mereka berdampingan sebelum meterai perkahwinan ditekan.",
+  "Meja Banding Dua Calon": "Meja Banding Dua Calon",
+  "Tidak": "Tidak",
+  "Umur": "Umur",
+  "Ya": "Ya",
+  " dari plafon kredit ": " daripada siling kredit ",
+  " dari seratus; akademi mempercepat budaya dan iman istana menyebar di sini.": " daripada seratus; akademi mempercepat budaya dan iman istana merebak di sini.",
+  " emas per bulan · legitimasi ": " emas sebulan · keabsahan ",
+  " persen dari pajak, bea, dan dagang vasal.": " peratus daripada cukai, duti, dan dagangan naungan.",
+  " persen per tahun": " peratus setahun",
+  " Piagam vasal bisa menurunkannya, sumpah ulang menaikkannya.": " Piagam naungan boleh menurunkannya, sumpah semula menaikkannya.",
+  " provinsi · upeti feodal ": " wilayah · ufti feudal ",
+  " Tarif piagam ini berlaku sampai tahun ": " Tarif piagam ini berkuat kuasa sehingga tahun ",
+  "; tarif upeti feodal yang berlaku ": "; tarif ufti feudal yang berkuat kuasa ",
+  "Aliansi, pakta, upeti, sabotase pertahanan, dan Meja Keamanan Takhta berada di balai ini. Pratinjau perang memperlihatkan kekuatan efektif sebelum kamu menyatakan perang.": "Perikatan, pakta, ufti, sabotaj pertahanan, dan Meja Keselamatan Takhta berada di balai ini. Pratonton perang memperlihatkan kekuatan berkesan sebelum kamu mengisytiharkan perang.",
+  "Audiensi istana dan konvoi pasokan": "Audiensi istana dan konvoi bekalan",
+  "Belum ada vasal yang tunduk di bawah segel takhta.": "Belum ada naungan yang tunduk di bawah meterai takhta.",
+  "Biaya ilmu & wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan. Di provinsi ini tegangan identitas ": "Kos ilmu & wibawa, bukan pelaburan perbendaharaan — keabsahan dan pegawai yang dibayar, bukan pendapatan. Di wilayah ini tegangan identiti ",
+  "Buku Utang & Piagam Vasal": "Buku Hutang & Piagam Naungan",
+  "Delapan komoditas, harga, stok, dan rute dagang terbaca di sini. Beli pangan saat murah, buka lumbung saat rakyat lapar, dan kartu bangunan memperlihatkan balik modal sebelum kamu membangun.": "Lapan komoditi, harga, stok, dan laluan dagangan terbaca di sini. Beli makanan semasa murah, buka jelapang semasa rakyat lapar, dan kad bangunan memperlihatkan pulang modal sebelum kamu membina.",
+  "Di Diplomasi, baris negeri musuh punya sabotase pertahanan: benteng dan garnisunnya dilemahkan sebelum perang. Penguasa juga bisa mati mendadak oleh racun atau penyergapan — Meja Keamanan Takhta di Diplomasi memperlihatkan risikonya dan cara menurunkannya, dan suksesi tetap berjalan ke pewaris.": "Di Diplomasi, baris negeri musuh mempunyai sabotaj pertahanan: kubu dan garnisunnya dilemahkan sebelum perang. Pemerintah juga boleh mati mengejut oleh racun atau serang hendap — Meja Keselamatan Takhta di Diplomasi memperlihatkan risikonya dan cara menurunkannya, dan pewarisan tetap berjalan kepada pewaris.",
+  "Jeda dan 1×–8× menggerakkan kalender; 16× dibuka bundle Percepat Waktu. Dunia AI membangun, menikah, berperang, dan runtuh walau kamu diam — jeda kapan pun untuk membaca.": "Jeda dan 1×–8× menggerakkan kalendar; 16× dibuka bundle Percepat Masa. Dunia AI membina, berkahwin, berperang, dan runtuh walaupun kamu diam — jeda bila-bila masa untuk membaca.",
+  "Kebijakan dan Faksi": "Kebijakan dan Faksi",
+  "Membaca pratinjau perang": "Membaca pratonton perang",
+  "Pasar dan Lumbung": "Pasar dan Jelapang",
+  "Pejabat istana berkala menghadap membawa angka nyata kerajaanmu — pasar, gudang senjata, arsip, dan lain-lain — dengan pilihan yang berefek sungguhan. Saat pengepungan lapar, tombol konvoi pasokan di Militer mengirim bekal ke pasukanmu.": "Pegawai istana berkala menghadap membawa angka nyata kerajaanmu — pasar, gudang senjata, arkib, dan lain-lain — dengan pilihan yang berkesan sungguhan. Semasa pengepungan lapar, butang konvoi bekalan di Ketenteraan menghantar bekalan kepada pasukanmu.",
+  "Perdagangan, dinas militer, pangan, hukum, dan pemerintahan ditetapkan di Politik — tiap pilihan ada untung dan harganya, dan faksi Bangsawan, Pendeta, Pedagang menanggapi.": "Perdagangan, dinas ketenteraan, makanan, undang-undang, dan pemerintahan ditetapkan di Politik — setiap pilihan ada untung dan harganya, dan faksi Bangsawan, Pendeta, Pedagang menanggapi.",
+  "Sabotase, racun, dan keamanan takhta": "Sabotaj, racun, dan keselamatan takhta",
+  "Sebelum menyatakan perang, pratinjau memperlihatkan kekuatan efektif, bukan sekadar jumlah pasukan: bertahan dapat bonus milisi, benteng, medan, dan sekutu, jadi penyerang butuh kira-kira dua kali pasukan — lebih banyak lagi melawan pegunungan, benteng kuat, atau sekutu yang turun.": "Sebelum mengisytiharkan perang, pratonton memperlihatkan kekuatan berkesan, bukan sekadar jumlah pasukan: bertahan mendapat bonus milisi, kubu, medan, dan sekutu, jadi penyerang memerlukan kira-kira dua kali pasukan — lebih banyak lagi melawan pergunungan, kubu kuat, atau sekutu yang turun.",
+  "Tidak ada kreditur bernama yang tercatat.": "Tidak ada pemiutang bernama yang tercatat.",
+  "Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender; kecepatan 16× dibuka bundle Percepat Waktu. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.": "Butang jeda dan 1×–8× di bahagian atas menggerakkan kalendar; kelajuan 16× dibuka bundle Percepat Masa. Kerajaan AI membina, berkahwin, berperang, dan runtuh walaupun kamu diam.",
+  "Utang negeri ": "Hutang negeri ",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -27266,6 +27732,85 @@ CivitasI18N.register('en', 'engine', {
   "Seluruh armada berlayar melewati dermaga istana: legitimasi dan moral naik, kas membayar perayaan laut.": "The whole fleet sails past the palace quay: legitimacy and morale rise, the treasury paying for the sea celebration.",
   "Tinjauan Armada": "Fleet Review",
   "Tinjauan dibatalkan; kapal-kapal tetap di tambatan tanpa titah.": "The review is cancelled; the ships stay at their moorings without a decree.",
+  " dari seratus. Piagamkan pasar-pasar itu, periksa timbangan dan takaran, atau buka lapak istana sendiri.": " of a hundred. Charter those markets, inspect the scales and measures, or open a palace stall of your own.",
+  " emas dan provinsi gelisah selama pejabat lama diganti.": " gold, and the provinces fret while the old officials are replaced.",
+  " emas masuk kas, saudagar menatap lapak takhta dengan masam.": " gold enters the treasury; the merchants eye the throne stall sourly.",
+  " emas pulang ke kas dan gudang yang penuh mulai kosong.": " gold comes home to the treasury and the full warehouses begin to empty.",
+  " emas; gudang pasar kembali bergerak dan harga dasar menahan petani rempah.": " gold; the market warehouses move again and the floor price steadies the spice farmers.",
+  " emas; lapak dan karavan berdagang di bawah perlindungan takhta.": " gold; stalls and caravans trade under the protection of the throne.",
+  " karung, bea cukai ": " sacks, customs duty ",
+  " Peralihan menelan ": " The transition swallows ",
+  " persen, dan kesetiaan Pedagang ": " percent, and Merchant loyalty ",
+  " provinsi berpasar berdagang di bawah panji takhta, stok rempah ibu kota ": " market provinces trade under the throne banner, the capital spice stock is ",
+  ", kepala pasar agung, menghadap langsung di singgasana.": ", master of the great market, stands before the throne in person.",
+  "; pembeli pulang dengan kantong yang jujur.": "; buyers go home with honest pockets.",
+  "Alihkan petani ke tanaman pangan": "Shift the farmers to food crops",
+  "Audiensi Kepala Pasar Agung ": "Audience with the Master of the Great Market ",
+  "Beli stok rempah saudagar": "Buy up the merchants spice stock",
+  "Biarkan harga mencari jalannya": "Let the price find its own way",
+  "Biarkan pasar berjalan sendiri": "Let the market run itself",
+  "Buka lapak istana di pasar agung": "Open a palace stall in the great market",
+  "Harga Rempah Runtuh": "Spice Price Collapse",
+  "Istana membeli gudang rempah yang tak laku dengan harga dasar: Pedagang selamat dan stok negeri naik, kas membayar.": "The palace buys the unsold spice warehouses at a floor price: the Merchants survive and realm stock rises, the treasury pays.",
+  "Istana membeli stok rempah saudagar seharga ": "The palace buys the merchants spice stock for ",
+  "Karavan dan kapal istana membawa rempah ke negeri yang masih mahal: emas masuk, sebagian muatan hilang di jalan.": "Palace caravans and ships carry the spices to realms where they are still dear: gold comes in, some cargo is lost on the road.",
+  "Kepala pasar agung istana": "Master of the palace great market",
+  "Kirim rempah ke pasar jauh": "Send the spices to distant markets",
+  "Lapak istana dibuka di pasar agung di bawah ": "A palace stall is opened in the great market under ",
+  "Lapak milik takhta menjual stok istana langsung: emas masuk kas sekarang, Pedagang merasa disaingi penguasanya sendiri.": "A stall owned by the throne sells palace stock directly: gold enters the treasury now, the Merchants feel outcompeted by their own ruler.",
+  "Panen rempah negeri jauh membanjiri pasar; gudang saudagar penuh, harga rempah jatuh, dan petani rempah negeri sendiri ikut tercekik.": "A spice harvest in a far realm floods the market; merchant warehouses are full, spice prices fall, and the realm own spice farmers are squeezed too.",
+  "Pasar dibiarkan jatuh sendiri; gudang penuh dan petani rempah menanggung musim buruk ini.": "The market is left to fall on its own; warehouses stay full and spice farmers bear this bad season.",
+  "Pasar negeri dipiagamkan di bawah ": "The realm markets are chartered under ",
+  "Pasar negeri tetap ramai tanpa titah baru dari singgasana.": "The realm markets stay busy with no new decree from the throne.",
+  "Petani rempah dibantu beralih ke padi dan sayur musim ini: pangan lebih aman, Pedagang rempah menggerutu.": "Spice farmers are helped to switch to rice and vegetables this season: food is safer, spice Merchants grumble.",
+  "Petani rempah dibantu beralih ke tanaman pangan musim ini; dapur provinsi lebih aman walau saudagar rempah menggerutu.": "Spice farmers are helped to switch to food crops this season; province kitchens are safer though the spice merchants grumble.",
+  "Piagam istana melindungi lapak dan karavan: kemakmuran provinsi berpasar dan kesetiaan Pedagang naik, kas membayar segel dan penjaga pasar.": "A palace charter protects stalls and caravans: market province prosperity and Merchant loyalty rise, the treasury pays for seals and market guards.",
+  "Piagamkan pasar negeri": "Charter the realm markets",
+  "Rempah negeri dikirim ke pasar jauh; ": "The realm spices are sent to distant markets; ",
+  "Timbangan dan takaran pasar ditera ulang di bawah ": "Market scales and measures are recalibrated under ",
+  "Timbangan pasar ditera ulang di depan saksi: legitimasi naik dan keresahan provinsi berpasar turun, Pedagang yang curang menggerutu.": "Market scales are recalibrated before witnesses: legitimacy rises and market province unrest falls, cheating Merchants grumble.",
+  " bersumpah ulang di singgasana dan menyerahkan ": " swore anew before the throne and handed over ",
+  " bertegangan identitas ": " has identity tension ",
+  " dari seratus, dan ": " of a hundred, and ",
+  " disegel takhta; upeti feodal turun ke 7 persen selama lima tahun dan sumpah vasal kini tertulis.": " was sealed by the throne; feudal tribute falls to 7 percent for five years and the vassal oath is now written.",
+  " ditolak; upeti tetap 10 persen, tetapi provinsi vasal pulang dengan hati panas.": " was refused; tribute stays at 10 percent, but the vassal provinces go home hot-hearted.",
+  " emas; nama leluhur terbaca jelas di perkamen baru.": " gold; the ancestors names read clearly on new parchment.",
+  " emas; upeti feodal naik ke 13 persen selama tiga tahun.": " gold; feudal tribute rises to 13 percent for three years.",
+  " menetap di ": " settles in ",
+  " nama hidup dan ": " living names and ",
+  " nama wafat, provinsi paling asing ": " dead names, the most foreign province ",
+  " peristiwa, silsilah dunia memuat ": " events, the world genealogy holds ",
+  " vasal tunduk di bawah segel takhta. Salin silsilah dinasti, kirim juru arsip ke provinsi asing itu, atau segel arsip perang lama.": " vassals bow beneath the throne seal. Copy the dynasty genealogy, send an archivist to that foreign province, or seal the old war archive.",
+  ", kepala juru arsip dan silsilah, menghadap langsung di singgasana.": ", master of archives and genealogy, stands before the throne in person.",
+  "; bahasa dan iman istana mulai terdengar di pasarnya.": "; the court language and faith begin to be heard in its market.",
+  "; kemenangan leluhur diringkas dan kekalahan lama berhenti dibacakan.": "; ancestral victories are summarized and old defeats stop being read aloud.",
+  "Arsip perang lama disegel dan diringkas juru tulis: legitimasi dan prestise penguasa naik, kas membayar segel lilin.": "The old war archive is sealed and summarized by the scribes: legitimacy and ruler prestige rise, the treasury pays for wax seals.",
+  "Arsip perang lama disegel di bawah ": "The old war archive was sealed under ",
+  "Audiensi Kepala Juru Arsip & Silsilah ": "Audience with the Master of Archives & Genealogy ",
+  "Baginda, kronik negeri mencatat ": "Majesty, the realm chronicle records ",
+  "Biarkan arsip berdebu": "Let the archive gather dust",
+  "Juru arsip ": "The archivist ",
+  "Juru arsip istana menetap di provinsi paling asing: budaya dan iman istana menguat di sana, keresahan naik sesaat.": "A court archivist settles in the most foreign province: court culture and faith strengthen there, unrest rises for a while.",
+  "Juru tulis menyalin silsilah dan kronik dinasti ke perkamen baru: legitimasi naik, kas membayar perkamen dan tinta emas.": "Scribes copy the dynasty genealogy and chronicle onto new parchment: legitimacy rises, the treasury pays for parchment and gold ink.",
+  "Kepala juru arsip istana": "Master of the court archives",
+  "Kirim juru arsip ke provinsi asing": "Send an archivist to the foreign province",
+  "Piagam ": "The charter of ",
+  "Piagam tertulis menurunkan upeti feodal ke 7 persen selama lima tahun: vasal setia dan legitimasi tuan naik, kas menerima lebih sedikit.": "A written charter lowers feudal tribute to 7 percent for five years: the vassal stays loyal and overlord legitimacy rises, the treasury receives less.",
+  "provinsi asing": "foreign province",
+  "Ruang arsip tetap sunyi tanpa titah baru dari singgasana.": "The archive room stays silent with no new decree from the throne.",
+  "Salin silsilah dinasti": "Copy the dynasty genealogy",
+  "Segel arsip perang lama": "Seal the old war archive",
+  "Segel piagam vasal": "Seal the vassal charter",
+  "Silsilah dinasti disalin di bawah ": "The dynasty genealogy was copied under ",
+  "Takhta menolak menuliskan hak vasal: upeti tetap 10 persen, tetapi provinsi vasal gelisah dan legitimasi tuan turun.": "The throne refuses to write down vassal rights: tribute stays at 10 percent, but vassal provinces fret and overlord legitimacy falls.",
+  "Tolak, sumpah lisan cukup": "Refuse, a spoken oath is enough",
+  "Tunda jawaban istana": "Delay the court answer",
+  "Tuntut sumpah ulang di singgasana": "Demand a renewed oath before the throne",
+  "Utusan vasal pulang tanpa jawaban; naskah piagamnya menunggu di meja juru tulis.": "The vassal envoy goes home without an answer; the charter draft waits on the scribes desk.",
+  "Utusan vasal terkuat datang membawa naskah piagam: hak dan kewajiban feodalnya diminta tertulis dan disegel takhta, bukan lagi sekadar sumpah lisan.": "The strongest vassal envoy arrives bearing a charter draft: feudal rights and duties are asked in writing under the throne seal, no longer a spoken oath alone.",
+  "Vasal bersumpah ulang di depan istana dan upeti naik ke 13 persen selama tiga tahun: emas masuk, provinsi vasal memanas.": "The vassal swears anew before the court and tribute rises to 13 percent for three years: gold comes in, vassal provinces heat up.",
+  "Vasal Meminta Piagam": "Vassal Requests a Charter",
+  "vasal negeri": "vassal of the realm",
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -27386,7 +27931,6 @@ CivitasI18N.register('en', 'ui', {
   "Bangunan & infrastruktur menaikkan pajak dan perdagangan di atas — hasilnya sudah termasuk di baris-baris itu, bukan pendapatan terpisah.": "Buildings & infrastructure raise the tax and trade above — their returns are already in those lines, not separate income.",
   "Bersih bangunan / bulan": "Building net / month",
   "Biaya bangun": "Build cost",
-  "Biaya ilmu & wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan.": "A cost of learning & prestige, not a treasury investment — you are paying for legitimacy and officials, not income.",
   "Biaya pertahanan, bukan investasi kas — benteng membeli waktu saat pengepungan, bukan pendapatan.": "A defence cost, not a treasury investment — a fort buys time in a siege, not income.",
   "Bukan investasi kas.": "Not a treasury investment.",
   "Gratis (kredit bangunan)": "Free (building credit)",
@@ -27650,7 +28194,6 @@ CivitasI18N.register('en', 'ui', {
   "Kredit & Tentang": "Credits & About",
   "Sepenuhnya bisa dimainkan offline, tanpa akun.": "Fully playable offline, with no account.",
   "Waktu berjalan, dunia hidup": "Time flows, the world lives",
-  "Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.": "The pause and 1×–8× buttons at the top drive the calendar. AI kingdoms build, marry, wage war, and fall even while you stand still.",
   "Kamu adalah dinasti, bukan satu orang": "You are a dynasty, not one person",
   "Penguasa menua dan wafat; kamu lanjut sebagai pewarisnya. Jaga anak, hak waris, dan urutan suksesi di tab Dinasti.": "Rulers age and die; you carry on as their heir. Tend your children, inheritance rights, and the order of succession in the Dynasty tab.",
   "Peta adalah papan caturmu": "The map is your chessboard",
@@ -28842,7 +29385,6 @@ CivitasI18N.register('en', 'ui', {
   "Arsip tidak terbaca: ": "The archive could not be read: ",
   ". Kamu bisa mulai baru atau impor berkas.": ". You can start anew or import a file.",
   "Waktu di Tanganmu": "Time in Your Hands",
-  "Jeda dan 1×–8× menggerakkan kalender. Dunia AI membangun, menikah, berperang, dan runtuh walau kamu diam — jeda kapan pun untuk membaca.": "Pause and 1×–8× drive the calendar. The AI world builds, marries, wages war, and falls even while you stand still — pause at any time to read.",
   "Nadi Kerajaan": "The Kingdom's Pulse",
   "Keputusan menunggu, kas, legitimasi, dan provinsi selalu di depan. Di HP bilah ini bisa digeser — panah kecil di tepi menandai masih ada perang, utang, atau era di ujungnya.": "Waiting decisions, treasury, legitimacy, and provinces are always in front. On a phone this bar scrolls — a small arrow at the edge marks war, debt, or an era still at its end.",
   "Sembilan Balai": "Nine Halls",
@@ -29687,6 +30229,47 @@ CivitasI18N.register('en', 'ui', {
   "Tidak ada bangunan yang terjangkau kas saat ini.": "No building is affordable from the treasury right now.",
   "tingkat maksimum": "maximum level",
   "Wajah-wajah dinasti yang masih hidup, penguasa bertakhta lebih dulu lalu yang tertua. Ketuk potret mana pun untuk membuka lembarnya.": "The living faces of the dynasty, the reigning ruler first, then the eldest. Tap any portrait to open their sheet.",
+  " calon menunggu di Dinasti — bandingkan mahar, prestise, dan aliansinya di Meja Banding Dua Calon sebelum memilih.": " suitors wait in Dynasty — compare their dowry, prestige, and alliance at the Two-Suitor Comparison Desk before choosing.",
+  " Satu calon sudah di meja: ": " One suitor is already on the desk: ",
+  "Aliansi terikat": "Alliance bound",
+  "Bandingkan": "Compare",
+  "Calon Pernikahan ": "Marriage Suitors ",
+  "Di Meja Banding ✓": "On the Comparison Desk ✓",
+  "Kartu lain menunggu — ketuk untuk membukanya:": "Other cards are waiting — tap to open them:",
+  "Keluarga kerajaan": "Royal family",
+  "Keputusan istana": "Palace decision",
+  "Ketuk Bandingkan pada dua kartu calon untuk melihat mahar, prestise, hubungan, dan kemampuan mereka berdampingan sebelum segel pernikahan ditekan.": "Tap Compare on two suitor cards to see their dowry, prestige, relation, and abilities side by side before the marriage seal is pressed.",
+  "Meja Banding Dua Calon": "Two-Suitor Comparison Desk",
+  "Tidak": "No",
+  "Umur": "Age",
+  "Ya": "Yes",
+  " dari plafon kredit ": " of a credit ceiling of ",
+  " dari seratus; akademi mempercepat budaya dan iman istana menyebar di sini.": " of a hundred; an academy speeds court culture and faith spreading here.",
+  " emas per bulan · legitimasi ": " gold per month · legitimacy ",
+  " persen dari pajak, bea, dan dagang vasal.": " percent of vassal tax, customs, and trade.",
+  " persen per tahun": " percent per year",
+  " Piagam vasal bisa menurunkannya, sumpah ulang menaikkannya.": " A vassal charter can lower it, a renewed oath raises it.",
+  " provinsi · upeti feodal ": " provinces · feudal tribute ",
+  " Tarif piagam ini berlaku sampai tahun ": " This charter rate applies until year ",
+  "; tarif upeti feodal yang berlaku ": "; the feudal tribute rate in force is ",
+  "Aliansi, pakta, upeti, sabotase pertahanan, dan Meja Keamanan Takhta berada di balai ini. Pratinjau perang memperlihatkan kekuatan efektif sebelum kamu menyatakan perang.": "Alliances, pacts, tribute, defense sabotage, and the Throne Security Desk are in this hall. The war preview shows effective strength before you declare war.",
+  "Audiensi istana dan konvoi pasokan": "Court audiences and supply convoys",
+  "Belum ada vasal yang tunduk di bawah segel takhta.": "No vassal yet bows beneath the throne seal.",
+  "Biaya ilmu & wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan. Di provinsi ini tegangan identitas ": "A cost of learning & prestige, not a treasury investment — legitimacy and officials are what you pay for, not income. In this province identity tension is ",
+  "Buku Utang & Piagam Vasal": "Book of Debt & Vassal Charters",
+  "Delapan komoditas, harga, stok, dan rute dagang terbaca di sini. Beli pangan saat murah, buka lumbung saat rakyat lapar, dan kartu bangunan memperlihatkan balik modal sebelum kamu membangun.": "Eight commodities, prices, stocks, and trade routes read here. Buy food while cheap, open the granary when people hunger, and building cards show payback before you build.",
+  "Di Diplomasi, baris negeri musuh punya sabotase pertahanan: benteng dan garnisunnya dilemahkan sebelum perang. Penguasa juga bisa mati mendadak oleh racun atau penyergapan — Meja Keamanan Takhta di Diplomasi memperlihatkan risikonya dan cara menurunkannya, dan suksesi tetap berjalan ke pewaris.": "In Diplomacy, an enemy realm row has defense sabotage: its fortresses and garrisons are weakened before war. A ruler can also die suddenly by poison or ambush — the Throne Security Desk in Diplomacy shows the risk and how to lower it, and succession still passes to the heir.",
+  "Jeda dan 1×–8× menggerakkan kalender; 16× dibuka bundle Percepat Waktu. Dunia AI membangun, menikah, berperang, dan runtuh walau kamu diam — jeda kapan pun untuk membaca.": "Pause and 1×–8× move the calendar; 16× is opened by the Time Acceleration bundle. AI kingdoms build, marry, war, and collapse while you sit still — pause any time to read.",
+  "Kebijakan dan Faksi": "Policies and Factions",
+  "Membaca pratinjau perang": "Reading the war preview",
+  "Pasar dan Lumbung": "Market and Granary",
+  "Pejabat istana berkala menghadap membawa angka nyata kerajaanmu — pasar, gudang senjata, arsip, dan lain-lain — dengan pilihan yang berefek sungguhan. Saat pengepungan lapar, tombol konvoi pasokan di Militer mengirim bekal ke pasukanmu.": "Court officials periodically attend bearing your realm real numbers — market, armory, archive, and more — with choices that truly take effect. When a siege starves, the supply convoy button in Military sends provisions to your troops.",
+  "Perdagangan, dinas militer, pangan, hukum, dan pemerintahan ditetapkan di Politik — tiap pilihan ada untung dan harganya, dan faksi Bangsawan, Pendeta, Pedagang menanggapi.": "Trade, military service, food, law, and government are set in Politics — every choice has its gain and price, and the Noble, Clergy, and Merchant factions respond.",
+  "Sabotase, racun, dan keamanan takhta": "Sabotage, poison, and throne security",
+  "Sebelum menyatakan perang, pratinjau memperlihatkan kekuatan efektif, bukan sekadar jumlah pasukan: bertahan dapat bonus milisi, benteng, medan, dan sekutu, jadi penyerang butuh kira-kira dua kali pasukan — lebih banyak lagi melawan pegunungan, benteng kuat, atau sekutu yang turun.": "Before declaring war, the preview shows effective strength, not just troop counts: defenders gain militia, fortress, terrain, and ally bonuses, so an attacker needs roughly twice the troops — more against mountains, strong fortresses, or allies who join.",
+  "Tidak ada kreditur bernama yang tercatat.": "No named creditor is recorded.",
+  "Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender; kecepatan 16× dibuka bundle Percepat Waktu. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.": "The pause button and 1×–8× at the top move the calendar; 16× speed is opened by the Time Acceleration bundle. AI kingdoms build, marry, war, and collapse while you sit still.",
+  "Utang negeri ": "Realm debt ",
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -32549,6 +33132,85 @@ CivitasI18N.register('zh', 'engine', {
   "Seluruh armada berlayar melewati dermaga istana: legitimasi dan moral naik, kas membayar perayaan laut.": "整个舰队驶过宫廷码头：合法性与士气上升，国库承担海上庆典费用。",
   "Tinjauan Armada": "舰队检阅",
   "Tinjauan dibatalkan; kapal-kapal tetap di tambatan tanpa titah.": "检阅取消；船只在没有敕令的情况下停留在系泊处。",
+  " dari seratus. Piagamkan pasar-pasar itu, periksa timbangan dan takaran, atau buka lapak istana sendiri.": "/100。请为这些市场颁发特许状、检查秤与量器，或开设宫廷自己的摊位。",
+  " emas dan provinsi gelisah selama pejabat lama diganti.": "金币，旧官员被更换期间各行省人心浮动。",
+  " emas masuk kas, saudagar menatap lapak takhta dengan masam.": "金币进入国库，商人们酸溜溜地看着王座摊位。",
+  " emas pulang ke kas dan gudang yang penuh mulai kosong.": "金币回到国库，满仓的仓库开始清空。",
+  " emas; gudang pasar kembali bergerak dan harga dasar menahan petani rempah.": "金币；市场仓库重新运转，保底价稳住了香料农。",
+  " emas; lapak dan karavan berdagang di bawah perlindungan takhta.": "金币；摊位与商队在王座保护下贸易。",
+  " karung, bea cukai ": "袋，关税",
+  " Peralihan menelan ": "。过渡耗费",
+  " persen, dan kesetiaan Pedagang ": "%，商人忠诚度",
+  " provinsi berpasar berdagang di bawah panji takhta, stok rempah ibu kota ": "个有市场的行省在王座旗帜下贸易，首都香料库存",
+  ", kepala pasar agung, menghadap langsung di singgasana.": "，大市场主管，亲自来到御座前觐见。",
+  "; pembeli pulang dengan kantong yang jujur.": "；买家带着诚实的口袋回家。",
+  "Alihkan petani ke tanaman pangan": "让农民改种粮食作物",
+  "Audiensi Kepala Pasar Agung ": "觐见大市场主管 ",
+  "Beli stok rempah saudagar": "收购商人的香料库存",
+  "Biarkan harga mencari jalannya": "让价格自行寻找出路",
+  "Biarkan pasar berjalan sendiri": "让市场自行运转",
+  "Buka lapak istana di pasar agung": "在大市场开设宫廷摊位",
+  "Harga Rempah Runtuh": "香料价格崩塌",
+  "Istana membeli gudang rempah yang tak laku dengan harga dasar: Pedagang selamat dan stok negeri naik, kas membayar.": "宫廷以保底价收购卖不出的香料仓库：商人得救，国家库存上升，国库承担费用。",
+  "Istana membeli stok rempah saudagar seharga ": "宫廷以以下价格收购商人的香料库存：",
+  "Karavan dan kapal istana membawa rempah ke negeri yang masih mahal: emas masuk, sebagian muatan hilang di jalan.": "宫廷商队与船只把香料运往仍然昂贵的国度：金币流入，部分货物在途中损失。",
+  "Kepala pasar agung istana": "宫廷大市场主管",
+  "Kirim rempah ke pasar jauh": "把香料运往远方市场",
+  "Lapak istana dibuka di pasar agung di bawah ": "宫廷摊位在大市场开设，主持者为",
+  "Lapak milik takhta menjual stok istana langsung: emas masuk kas sekarang, Pedagang merasa disaingi penguasanya sendiri.": "王座拥有的摊位直接出售宫廷库存：金币立即进入国库，商人觉得被自己的君主抢了生意。",
+  "Panen rempah negeri jauh membanjiri pasar; gudang saudagar penuh, harga rempah jatuh, dan petani rempah negeri sendiri ikut tercekik.": "远方国度的香料丰收涌入市场；商人仓库爆满，香料价格下跌，本国香料农也受挤压。",
+  "Pasar dibiarkan jatuh sendiri; gudang penuh dan petani rempah menanggung musim buruk ini.": "市场被放任自行下跌；仓库依然爆满，香料农承受这个坏季节。",
+  "Pasar negeri dipiagamkan di bawah ": "全国市场在以下之人主持下获得特许状：",
+  "Pasar negeri tetap ramai tanpa titah baru dari singgasana.": "全国市场依然热闹，御座没有新敕令。",
+  "Petani rempah dibantu beralih ke padi dan sayur musim ini: pangan lebih aman, Pedagang rempah menggerutu.": "香料农本季得到帮助改种水稻和蔬菜：粮食更安全，香料商人抱怨。",
+  "Petani rempah dibantu beralih ke tanaman pangan musim ini; dapur provinsi lebih aman walau saudagar rempah menggerutu.": "香料农本季得到帮助改种粮食作物；行省厨房更安全，尽管香料商人抱怨。",
+  "Piagam istana melindungi lapak dan karavan: kemakmuran provinsi berpasar dan kesetiaan Pedagang naik, kas membayar segel dan penjaga pasar.": "宫廷特许状保护摊位与商队：有市场行省的繁荣与商人忠诚度上升，国库支付印章与市场守卫费用。",
+  "Piagamkan pasar negeri": "为全国市场颁发特许状",
+  "Rempah negeri dikirim ke pasar jauh; ": "全国香料被运往远方市场；",
+  "Timbangan dan takaran pasar ditera ulang di bawah ": "市场秤与量器在以下之人主持下重新校准：",
+  "Timbangan pasar ditera ulang di depan saksi: legitimasi naik dan keresahan provinsi berpasar turun, Pedagang yang curang menggerutu.": "市场秤在见证人面前重新校准：合法性上升，有市场行省的动荡下降，作弊的商人抱怨。",
+  " bersumpah ulang di singgasana dan menyerahkan ": "在御座前重新宣誓，并交出了",
+  " bertegangan identitas ": "的身份张力为",
+  " dari seratus, dan ": "/100，并且",
+  " disegel takhta; upeti feodal turun ke 7 persen selama lima tahun dan sumpah vasal kini tertulis.": "已由王座盖印；封建贡赋五年内降至7%，附庸誓言如今有了文字记录。",
+  " ditolak; upeti tetap 10 persen, tetapi provinsi vasal pulang dengan hati panas.": "被拒绝；贡赋仍为10%，但附庸行省带着怒气回家。",
+  " emas; nama leluhur terbaca jelas di perkamen baru.": "金币；祖先的名字在新羊皮纸上清晰可读。",
+  " emas; upeti feodal naik ke 13 persen selama tiga tahun.": "金币；封建贡赋三年内升至13%。",
+  " menetap di ": "定居在",
+  " nama hidup dan ": "个在世名字和",
+  " nama wafat, provinsi paling asing ": "个已故名字，最陌生的行省",
+  " peristiwa, silsilah dunia memuat ": "件事件，世界谱系载有",
+  " vasal tunduk di bawah segel takhta. Salin silsilah dinasti, kirim juru arsip ke provinsi asing itu, atau segel arsip perang lama.": "个附庸臣服于王座印玺之下。抄录王朝谱系、派档案官前往那陌生行省，或封存旧战争档案。",
+  ", kepala juru arsip dan silsilah, menghadap langsung di singgasana.": "，档案与谱系主管，亲自来到御座前。",
+  "; bahasa dan iman istana mulai terdengar di pasarnya.": "；宫廷语言与信仰开始在其市场上被听见。",
+  "; kemenangan leluhur diringkas dan kekalahan lama berhenti dibacakan.": "；祖先的胜利被摘要，旧日的败绩不再被宣读。",
+  "Arsip perang lama disegel dan diringkas juru tulis: legitimasi dan prestise penguasa naik, kas membayar segel lilin.": "旧战争档案由书记封存并摘要：合法性与统治者威望上升，国库支付蜡封费用。",
+  "Arsip perang lama disegel di bawah ": "旧战争档案在以下之人主持下封存：",
+  "Audiensi Kepala Juru Arsip & Silsilah ": "接见档案与谱系主管 ",
+  "Baginda, kronik negeri mencatat ": "陛下，王国编年史记载了",
+  "Biarkan arsip berdebu": "让档案积灰",
+  "Juru arsip ": "档案官",
+  "Juru arsip istana menetap di provinsi paling asing: budaya dan iman istana menguat di sana, keresahan naik sesaat.": "宫廷档案官定居最陌生的行省：宫廷文化与信仰在那里增强，动荡暂时上升。",
+  "Juru tulis menyalin silsilah dan kronik dinasti ke perkamen baru: legitimasi naik, kas membayar perkamen dan tinta emas.": "书记把王朝谱系与编年史抄到新羊皮纸上：合法性上升，国库支付羊皮纸与金墨费用。",
+  "Kepala juru arsip istana": "宫廷档案主管",
+  "Kirim juru arsip ke provinsi asing": "派档案官前往陌生行省",
+  "Piagam ": "以下之人的特许状：",
+  "Piagam tertulis menurunkan upeti feodal ke 7 persen selama lima tahun: vasal setia dan legitimasi tuan naik, kas menerima lebih sedikit.": "书面特许状把封建贡赋五年内降至7%：附庸保持忠诚，宗主合法性上升，国库收入减少。",
+  "provinsi asing": "陌生行省",
+  "Ruang arsip tetap sunyi tanpa titah baru dari singgasana.": "档案室依然寂静，御座没有新敕令。",
+  "Salin silsilah dinasti": "抄录王朝谱系",
+  "Segel arsip perang lama": "封存旧战争档案",
+  "Segel piagam vasal": "为附庸特许状盖印",
+  "Silsilah dinasti disalin di bawah ": "王朝谱系在以下之人主持下抄录：",
+  "Takhta menolak menuliskan hak vasal: upeti tetap 10 persen, tetapi provinsi vasal gelisah dan legitimasi tuan turun.": "王座拒绝把附庸权利写成文字：贡赋仍为10%，但附庸行省不安，宗主合法性下降。",
+  "Tolak, sumpah lisan cukup": "拒绝，口头誓言足够",
+  "Tunda jawaban istana": "推迟宫廷答复",
+  "Tuntut sumpah ulang di singgasana": "要求在御座前重新宣誓",
+  "Utusan vasal pulang tanpa jawaban; naskah piagamnya menunggu di meja juru tulis.": "附庸使者无答而归；特许状草稿留在书记桌上。",
+  "Utusan vasal terkuat datang membawa naskah piagam: hak dan kewajiban feodalnya diminta tertulis dan disegel takhta, bukan lagi sekadar sumpah lisan.": "最强附庸的使者带着特许状草稿而来：要求封建权利与义务以文字并由王座盖印，不再只是口头誓言。",
+  "Vasal bersumpah ulang di depan istana dan upeti naik ke 13 persen selama tiga tahun: emas masuk, provinsi vasal memanas.": "附庸在宫廷前重新宣誓，贡赋三年内升至13%：金币流入，附庸行省升温。",
+  "Vasal Meminta Piagam": "附庸请求特许状",
+  "vasal negeri": "王国附庸",
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -32641,7 +33303,6 @@ CivitasI18N.register('zh', 'ui', {
   "Bangunan & infrastruktur menaikkan pajak dan perdagangan di atas — hasilnya sudah termasuk di baris-baris itu, bukan pendapatan terpisah.": "建筑与基础设施会提高上方的税收和贸易——其收益已包含在这些项目中，并非单独收入。",
   "Bersih bangunan / bulan": "建筑净额 / 月",
   "Biaya bangun": "建造成本",
-  "Biaya ilmu & wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan.": "这是学识与威望的开支，并非金库投资——你支付的是合法性与官员，而非收入。",
   "Biaya pertahanan, bukan investasi kas — benteng membeli waktu saat pengepungan, bukan pendapatan.": "这是防御开支，并非金库投资——要塞在围城中换取时间，而非收入。",
   "Bukan investasi kas.": "并非金库投资。",
   "Gratis (kredit bangunan)": "免费（建筑额度）",
@@ -33354,7 +34015,6 @@ CivitasI18N.register('zh', 'ui', {
   "Jatuh ke pihak bertahan lewat pengepungan balasan: ": "通过反击围攻落入守方：",
   "Jean Clouet": "Jean Clouet",
   "Jeda": "暂停",
-  "Jeda dan 1×–8× menggerakkan kalender. Dunia AI membangun, menikah, berperang, dan runtuh walau kamu diam — jeda kapan pun untuk membaca.": "暂停和1×–8×推动历法。即使你不动，AI 世界也会建设、联姻、交战和崩塌 —— 随时暂停阅读。",
   "Jiwa tercatat": "记录的灵魂",
   "Jul": "7月",
   "Juli": "7月",
@@ -34166,7 +34826,6 @@ CivitasI18N.register('zh', 'ui', {
   "Toko Kerajaan": "王家商店",
   "Toko Kerajaan (opsional)": "王家商店（可选）",
   "Toko Kerajaan Corinth Interactive": "Corinth Interactive 王家商店",
-  "Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.": "上方的暂停和1×–8× 按钮推动历法。即使你不动，AI 王国也会建设、联姻、交战和崩塌。",
   "Top Up": "充值",
   "Top Up dibayar manual lewat WhatsApp resmi; bundle diberikan admin sesudah pembayaran, lalu disinkron saat online dan bekerja offline. Tidak ada yang wajib dibeli — game penuh tanpa bayar.": "充值通过官方 WhatsApp 手动付款；付款后礼包由管理员授予，在线时同步并可离线使用。没有任何必须购买的内容 —— 不付费也能完整游玩。",
   "Top Up — Toko Kerajaan": "充值 — 王家商店",
@@ -34942,6 +35601,47 @@ CivitasI18N.register('zh', 'ui', {
   "Tidak ada bangunan yang terjangkau kas saat ini.": "目前没有国库可负担的建筑。",
   "tingkat maksimum": "最高等级",
   "Wajah-wajah dinasti yang masih hidup, penguasa bertakhta lebih dulu lalu yang tertua. Ketuk potret mana pun untuk membuka lembarnya.": "王朝尚在人世的面孔，在位君主在前，其次是最年长者。点按任意肖像打开其页面。",
+  " calon menunggu di Dinasti — bandingkan mahar, prestise, dan aliansinya di Meja Banding Dua Calon sebelum memilih.": "位候选人在王朝页等待——选择前先在双候选人比较桌比较他们的嫁妆、威望与联盟。",
+  " Satu calon sudah di meja: ": " 一位候选人已在桌上：",
+  "Aliansi terikat": "联盟已绑定",
+  "Bandingkan": "比较",
+  "Calon Pernikahan ": "婚姻候选人 ",
+  "Di Meja Banding ✓": "已在比较桌 ✓",
+  "Kartu lain menunggu — ketuk untuk membukanya:": "其他卡片在等待——点按打开：",
+  "Keluarga kerajaan": "王室家族",
+  "Keputusan istana": "宫廷决定",
+  "Ketuk Bandingkan pada dua kartu calon untuk melihat mahar, prestise, hubungan, dan kemampuan mereka berdampingan sebelum segel pernikahan ditekan.": "点按两位候选人卡片上的“比较”，在按下婚姻印章前并排查看他们的嫁妆、威望、关系与能力。",
+  "Meja Banding Dua Calon": "双候选人比较桌",
+  "Tidak": "否",
+  "Umur": "年龄",
+  "Ya": "是",
+  " dari plafon kredit ": "，信用上限为",
+  " dari seratus; akademi mempercepat budaya dan iman istana menyebar di sini.": "/100；学院会加速宫廷文化与信仰在此传播。",
+  " emas per bulan · legitimasi ": "金币/月 · 合法性 ",
+  " persen dari pajak, bea, dan dagang vasal.": "%，取自附庸的税收、关税与贸易。",
+  " persen per tahun": "%（年）",
+  " Piagam vasal bisa menurunkannya, sumpah ulang menaikkannya.": " 附庸特许状可降低它，重新宣誓则提高它。",
+  " provinsi · upeti feodal ": "个行省 · 封建贡赋 ",
+  " Tarif piagam ini berlaku sampai tahun ": " 此特许税率有效至年份 ",
+  "; tarif upeti feodal yang berlaku ": "；现行封建贡赋税率为",
+  "Aliansi, pakta, upeti, sabotase pertahanan, dan Meja Keamanan Takhta berada di balai ini. Pratinjau perang memperlihatkan kekuatan efektif sebelum kamu menyatakan perang.": "联盟、条约、贡赋、防御破坏与王座安全桌都在此厅。战争预览在你宣战前显示有效实力。",
+  "Audiensi istana dan konvoi pasokan": "宫廷接见与补给车队",
+  "Belum ada vasal yang tunduk di bawah segel takhta.": "尚无附庸臣服于王座印玺之下。",
+  "Biaya ilmu & wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan. Di provinsi ini tegangan identitas ": "这是学识与威望的代价，不是国库投资——你支付的是合法性与官员，不是收入。此行省身份张力为",
+  "Buku Utang & Piagam Vasal": "债务与附庸特许状之书",
+  "Delapan komoditas, harga, stok, dan rute dagang terbaca di sini. Beli pangan saat murah, buka lumbung saat rakyat lapar, dan kartu bangunan memperlihatkan balik modal sebelum kamu membangun.": "八种商品、价格、库存与贸易路线在此可读。便宜时买粮，人民饥饿时开仓，建筑卡在建造前显示回本时间。",
+  "Di Diplomasi, baris negeri musuh punya sabotase pertahanan: benteng dan garnisunnya dilemahkan sebelum perang. Penguasa juga bisa mati mendadak oleh racun atau penyergapan — Meja Keamanan Takhta di Diplomasi memperlihatkan risikonya dan cara menurunkannya, dan suksesi tetap berjalan ke pewaris.": "在外交页，敌国行有防御破坏：其要塞与驻军在战前被削弱。统治者也可能因毒药或伏击突然死亡——外交页的王座安全桌显示风险及降低方法，继承仍传给继承人。",
+  "Jeda dan 1×–8× menggerakkan kalender; 16× dibuka bundle Percepat Waktu. Dunia AI membangun, menikah, berperang, dan runtuh walau kamu diam — jeda kapan pun untuk membaca.": "暂停与1×–8×推动日历；16×由时间加速包开启。你静坐时AI王国也会建造、联姻、战争与崩溃——随时暂停阅读。",
+  "Kebijakan dan Faksi": "政策与派系",
+  "Membaca pratinjau perang": "读懂战争预览",
+  "Pasar dan Lumbung": "市场与粮仓",
+  "Pejabat istana berkala menghadap membawa angka nyata kerajaanmu — pasar, gudang senjata, arsip, dan lain-lain — dengan pilihan yang berefek sungguhan. Saat pengepungan lapar, tombol konvoi pasokan di Militer mengirim bekal ke pasukanmu.": "宫廷官员定期带着王国真实数字觐见——市场、军械库、档案等——选择会真正生效。围城缺粮时，军事页的补给车队按钮为你的部队送去补给。",
+  "Perdagangan, dinas militer, pangan, hukum, dan pemerintahan ditetapkan di Politik — tiap pilihan ada untung dan harganya, dan faksi Bangsawan, Pendeta, Pedagang menanggapi.": "贸易、兵役、粮食、法律与政体在政治页设定——每个选择都有收益与代价，贵族、神职与商人派系会作出反应。",
+  "Sabotase, racun, dan keamanan takhta": "破坏、毒药与王座安全",
+  "Sebelum menyatakan perang, pratinjau memperlihatkan kekuatan efektif, bukan sekadar jumlah pasukan: bertahan dapat bonus milisi, benteng, medan, dan sekutu, jadi penyerang butuh kira-kira dua kali pasukan — lebih banyak lagi melawan pegunungan, benteng kuat, atau sekutu yang turun.": "宣战前，预览显示有效实力，不只是兵力数字：守方获得民兵、要塞、地形与盟友加成，因此攻方大约需要两倍兵力——面对山地、坚固要塞或参战盟友时需要更多。",
+  "Tidak ada kreditur bernama yang tercatat.": "没有记录在案的具名债权人。",
+  "Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender; kecepatan 16× dibuka bundle Percepat Waktu. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.": "顶部的暂停按钮与1×–8×推动日历；16×速度由时间加速包开启。你静坐时AI王国也会建造、联姻、战争与崩溃。",
+  "Utang negeri ": "王国债务 ",
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -39992,7 +40692,7 @@ function renderTutorial() {
   screen = 'tutorial';
   externalNameContext(protectableNames(profileKeeps()));
   var rows = [
-    ['Waktu berjalan, dunia hidup', 'Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.'],
+    ['Waktu berjalan, dunia hidup', 'Tombol jeda dan 1×–8× di bagian atas menggerakkan kalender; kecepatan 16× dibuka bundle Percepat Waktu. Kerajaan AI membangun, menikah, berperang, dan runtuh walau kamu diam.'],
     ['Kamu adalah dinasti, bukan satu orang', 'Penguasa menua dan wafat; kamu lanjut sebagai pewarisnya. Jaga anak, hak waris, dan urutan suksesi di tab Dinasti.'],
     ['Peta adalah papan caturmu', 'Ketuk provinsi untuk melihat tanah, sumber daya, dan kerusuhannya, lalu bangun ladang, tambang, pasar, jalan, atau benteng.'],
     ['Emas dan legitimasi', 'Pajak tinggi mengisi kas tetapi memanaskan rakyat. Pesta kerajaan, gubernur yang cakap, dan faksi yang setia menjaga takhta tetap kokoh.'],
@@ -40009,6 +40709,9 @@ function renderTutorial() {
     ['Faksi bernama dan kebijakan kerajaan', 'Bangsawan, Pendeta, dan Pedagang kini dipimpin orang bernama yang bisa kamu jamu dengan emas untuk menaikkan kesetiaan faksinya. Di Politik kamu juga menetapkan perdagangan terbuka atau proteksi, dinas militer sukarela atau wajib, dan pangan pasar atau cadangan lumbung — tiap pilihan ada untung dan harganya.'],
     ['Kronik, gelar, dan tingkat kota', 'Sejarah dan Dinasti memuat Kronik Dinasti: ringkasan dari kejadian sungguhan, daftar penguasa, dan prestasi. Penguasa bisa memperoleh gelar seperti Sang Penakluk atau Yang Adil dari prestasinya. Provinsi tumbuh dari Desa sampai Metropolis menurut penduduk dan infrastrukturnya — terlihat di detail provinsi.'],
     ['Toko Kerajaan (opsional)', 'Top Up dibayar manual lewat WhatsApp resmi; bundle diberikan admin sesudah pembayaran, lalu disinkron saat online dan bekerja offline. Tidak ada yang wajib dibeli — game penuh tanpa bayar.'],
+    ['Sabotase, racun, dan keamanan takhta', 'Di Diplomasi, baris negeri musuh punya sabotase pertahanan: benteng dan garnisunnya dilemahkan sebelum perang. Penguasa juga bisa mati mendadak oleh racun atau penyergapan — Meja Keamanan Takhta di Diplomasi memperlihatkan risikonya dan cara menurunkannya, dan suksesi tetap berjalan ke pewaris.'],
+    ['Membaca pratinjau perang', 'Sebelum menyatakan perang, pratinjau memperlihatkan kekuatan efektif, bukan sekadar jumlah pasukan: bertahan dapat bonus milisi, benteng, medan, dan sekutu, jadi penyerang butuh kira-kira dua kali pasukan — lebih banyak lagi melawan pegunungan, benteng kuat, atau sekutu yang turun.'],
+    ['Audiensi istana dan konvoi pasokan', 'Pejabat istana berkala menghadap membawa angka nyata kerajaanmu — pasar, gudang senjata, arsip, dan lain-lain — dengan pilihan yang berefek sungguhan. Saat pengepungan lapar, tombol konvoi pasokan di Militer mengirim bekal ke pasukanmu.'],
     ['Save dan skor', 'Permainan tersimpan otomatis di perangkat, bisa banyak slot, diekspor dan diimpor. Skor leaderboard diantrekan saat offline dan terkirim saat kamu masuk dan terhubung.']
   ];
   app.innerHTML = '<div class="page">' + pageHead('Cara Bermain', 'Lembar-lembar pertama seorang penguasa') +
@@ -41933,7 +42636,9 @@ function buildCardHTML(p, b, mine) {
       ? '<p class="build-kind">' + (b.id === 'fort'
           ? 'Biaya pertahanan, bukan investasi kas — benteng membeli waktu saat pengepungan, bukan pendapatan.'
           : b.id === 'academy'
-            ? 'Biaya ilmu &amp; wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan.'
+            ? 'Biaya ilmu &amp; wibawa, bukan investasi kas — legitimasi dan pejabat yang dibayar, bukan pendapatan. Di provinsi ini tegangan identitas ' +
+              num(p.identityTension == null ? 0 : p.identityTension) +
+              ' dari seratus; akademi mempercepat budaya dan iman istana menyebar di sini.'
             : 'Bukan investasi kas.') + '</p>'
       : '') +
     '<div class="build-grid">' +
@@ -42084,14 +42789,42 @@ function decisionExpiryHTML(d) {
     '</p>';
 }
 function decisionsHTML() {
+  /* Ikhtisar tidak lagi ditelan antrean (audit UI 19:51: 3 kartu
+   * penuh ±1.500px sebelum nama kerajaan terlihat). Kartu paling
+   * mendesak tampil penuh; sisanya baris ringkas satu ketuk yang
+   * membuka kartu/modal yang sama. Urut sisa bulan, keparahan
+   * sebagai pemutus seri supaya krisis tidak di bawah audiensi. */
   var rows = pendingList().slice().sort(function (a, b) {
-    return decisionMonthsLeft(a) - decisionMonthsLeft(b);
+    return decisionMonthsLeft(a) - decisionMonthsLeft(b) ||
+      (Number(b.severity) || 0) - (Number(a.severity) || 0);
   });
   if (!rows.length) return '';
+  var compact = rows.slice(1).map(function (d) {
+    return '<button class="btn light decision-compact" data-act="open-decision" data-id="' +
+      esc(d.id) + '">' + esc(d.icon || '📜') + ' ' + esc(d.title || 'Keputusan istana') +
+      ' <span class="chip' + (decisionMonthsLeft(d) <= 1 ? ' red' : '') + '">Sisa ' +
+      decisionMonthsLeft(d) + ' bulan</span></button>';
+  }).join('');
   return '<div class="panel crisis decision-panel" id="pending-decisions"><h2>' + icon('seal') +
     ' Keputusan Menunggu (' + rows.length + ')</h2>' +
     '<p class="small muted">Istana menanti titahmu. Pilih sekarang, atau biarkan menunggu sambil kamu membaca peta.</p>' +
-    rows.map(function (d) { return decisionCardHTML(d, false); }).join('') + '</div>';
+    decisionCardHTML(rows[0], false) +
+    (compact ? '<p class="small muted">Kartu lain menunggu — ketuk untuk membukanya:</p>' +
+      '<div class="decision-compact-list">' + compact + '</div>' : '') + '</div>';
+}
+/* Baris calon pasangan di Ikhtisar: satu baris ajakan, bukan 4 kartu
+ * penuh (±1.600px) yang mengulang panel Dinasti persis sama. */
+function marriageSummaryHTML() {
+  var c = me();
+  if (!c || !c.alive || c.spouseId || age(c) < 16) return marriageHTML(4);
+  var all = marriageList();
+  if (!all.length) return marriageHTML(4);
+  return '<div class="panel marriage-panel" id="marriage-panel"><h2>Calon Pernikahan' +
+    ' <span class="chip">' + all.length + ' calon</span></h2>' +
+    '<p class="small muted">' + all.length +
+    ' calon menunggu di Dinasti — bandingkan mahar, prestise, dan aliansinya di Meja Banding Dua Calon sebelum memilih.</p>' +
+    '<div class="btn-row"><button class="btn primary" data-act="tab" data-v="dynasty">' +
+    'Lihat Semua ' + all.length + ' Calon di Dinasti</button></div></div>';
 }
 function openDecision(id) {
   var rows = pendingList();
@@ -42109,7 +42842,13 @@ function openDecision(id) {
 function maybeShowDecision() {
   if (!S || screen !== 'game') return;
   if (document.getElementById('dialog-root').children.length) return;
-  var d = pendingList().filter(function (x) { return !decisionShown[String(x.id)]; })[0];
+  var fresh = pendingList().filter(function (x) {
+    return !decisionShown[String(x.id)]; });
+  /* Kartu penting naik singgasana duluan: kartu ringan (migran,
+   * festival) yang lahir sebulan yang sama tidak boleh menelan
+   * adegan diplomasi/krisis di belakang lembarnya. */
+  var d = fresh.filter(function (x) { return throneImportant(x); })[0] ||
+    fresh[0];
   if (!d) return;
   if (speed) setSpeed(0);          /* jeda sinematik, tanpa mengunci */
   refreshHUD();
@@ -44305,6 +45044,34 @@ function marriageList() {
   return (E && typeof E.marriageCandidates === 'function')
     ? arrOf(safe(function () { return E.marriageCandidates(S); }, [])) : [];
 }
+var compareSuitors = [];   /* id calon yang sedang dibandingkan (bukan save) */
+function compareSuitorsHTML(all) {
+  var picked = compareSuitors.map(function (id) {
+    return all.filter(function (x) { return String(x.characterId) === String(id); })[0];
+  }).filter(Boolean);
+  if (picked.length < 2)
+    return '<div class="compare-desk" id="compare-desk"><h3>Meja Banding Dua Calon</h3>' +
+      '<p class="small muted">Ketuk Bandingkan pada dua kartu calon untuk melihat mahar, prestise, hubungan, dan kemampuan mereka berdampingan sebelum segel pernikahan ditekan.' +
+      (picked.length === 1 ? ' Satu calon sudah di meja: ' + esc(picked[0].name) + '.' : '') +
+      '</p></div>';
+  var row = function (label, fn) {
+    return '<tr><th>' + label + '</th><td>' + esc(fn(picked[0])) +
+      '</td><td>' + esc(fn(picked[1])) + '</td></tr>';
+  };
+  return '<div class="compare-desk" id="compare-desk"><h3>Meja Banding Dua Calon</h3>' +
+    '<div class="table-wrap"><table class="compare-table"><thead><tr><th></th><th>' +
+    esc(picked[0].name) + '</th><th>' + esc(picked[1].name) + '</th></tr></thead><tbody>' +
+    row('Umur', function (x) { return num(x.age) + ' tahun'; }) +
+    row('Mahar masuk', function (x) { return num(x.dowry) + ' emas'; }) +
+    row('Prestise', function (x) { return num(x.prestige); }) +
+    row('Hubungan denganmu', function (x) { return signed(x.relation); }) +
+    row('Keluarga kerajaan', function (x) { return x.royal ? 'Ya' : 'Tidak'; }) +
+    row('Aliansi terikat', function (x) { return x.allianceLikely ? 'Ya' : 'Tidak'; }) +
+    Object.keys(STAT_ID).map(function (st) {
+      return row(STAT_ID[st], function (x) { return num(objOf(x.stats)[st]); });
+    }).join('') +
+    '</tbody></table></div></div>';
+}
 function marriageHTML(limit) {
   var c = me();
   if (!c || !c.alive || c.spouseId) return '';
@@ -44350,13 +45117,18 @@ function marriageHTML(limit) {
       '<div class="btn-row"><button class="btn primary" data-act="marry-candidate" data-id="' +
       esc(x.characterId) + '">Nikahi ' + esc(x.name) + '</button>' +
       (person ? '<button class="btn light" data-act="char" data-id="' + esc(person.id) +
-        '">Lembarnya</button>' : '') + '</div></article>';
+        '">Lembarnya</button>' : '') +
+      '<button class="btn light" data-act="compare-suitor" data-id="' +
+      esc(x.characterId) + '">' +
+      (compareSuitors.indexOf(String(x.characterId)) >= 0
+        ? 'Di Meja Banding ✓' : 'Bandingkan') + '</button></div></article>';
   };
   return '<div class="panel marriage-panel" id="marriage-panel"><h2>Calon Pernikahan' +
     (all.length ? ' <span class="chip">' + all.length + ' calon</span>' : '') + '</h2>' +
     '<p class="small muted">Pilih sendiri pasanganmu. Mahar masuk ke ' +
     (k ? 'kas kerajaan' : 'emas pribadimu') + '; calon dari keluarga kerajaan lain bisa ' +
     'membawa aliansi. Pernikahan ditanyakan sekali lagi sebelum segel ditekan.</p>' +
+    (!limit && rows.length ? compareSuitorsHTML(all) : '') +
     (rows.length ? '<div class="suitor-grid">' + rows.map(card).join('') + '</div>' +
         (all.length > rows.length
           ? '<div class="btn-row"><button class="btn light" data-act="tab" data-v="dynasty">' +
@@ -44863,7 +45635,7 @@ function viewOverview() {
   var k = myKingdom(), d = myDynasty(), st = statsOf(S), c = me();
   var heir = k ? safe(function () { return E.heirOf(S, k); }, null) : null;
   var wars = S.wars.filter(function (w) { return w.active !== false; });
-  return '<div class="stack">' + decisionsHTML() + regencyBannerHTML(k) + wayOutHTML() + marriageHTML(4) +
+  return '<div class="stack">' + decisionsHTML() + regencyBannerHTML(k) + wayOutHTML() + marriageSummaryHTML() +
   '<div class="cols"><div class="stack">' +
     '<div class="panel">' +
     (asset(k ? 'throne' : 'castle') ? '<img class="banner-img" alt="" src="' + esc(asset(k ? 'throne' : 'castle')) + '">' : '') +
@@ -46511,6 +47283,49 @@ function envoyBookHTML(k, alive) {
     (rows || '<p class="small muted">Belum ada utusan hadiah, ancaman, upeti, atau koalisi yang tercatat.</p>') +
     truces + casus + tributes + '</div>';
 }
+/* Buku Utang & Piagam Vasal: kreditur, bunga, plafon, penalti, dan
+ * per vasal upeti feodal per bulan + tarif piagam yang berlaku —
+ * semua dari angka mesin, bukan teks hiasan. */
+function debtCharterBookHTML(k) {
+  if (!k) return '';
+  var rate = E.feudalRateOf ? E.feudalRateOf(S, k) : 0.1;
+  var limit = E.creditLimit ? safe(function () {
+    return E.creditLimit(S, k); }, null) : null;
+  var credRows = arrOf(k.creditors).map(function (c) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(c.name || 'Kreditur') + '</div><div class="small muted">pinjaman ' +
+      fmt1(c.amount) + ' emas' +
+      (hasNum(c.rate) ? ' · bunga ' +
+        fmt1(Number(c.rate) <= 1 ? Number(c.rate) * 100 : c.rate) +
+        ' persen per tahun' : '') + '</div></div></div>';
+  }).join('');
+  var vassals = (S.kingdoms || []).filter(function (x) {
+    return x.alive !== false && String(x.vassalOf) === String(k.id); });
+  var vasRows = vassals.map(function (x) {
+    var rep = E.monthlyReport ? safe(function () {
+      return E.monthlyReport(S, x.id); }, null) : null;
+    var out = rep && rep.breakdown ? rep.breakdown.feudalOut : 0;
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x.name) + ' <span class="chip green">vasalmu</span></div>' +
+      '<div class="small muted">' + provsOf(x.id).length +
+      ' provinsi · upeti feodal ' + fmt1(out) +
+      ' emas per bulan · legitimasi ' + num(x.legitimacy) +
+      ' · kas ' + num(x.gold) + ' emas</div></div></div>';
+  }).join('');
+  return '<div class="panel"><h2>Buku Utang &amp; Piagam Vasal</h2>' +
+    '<p class="small muted">Utang negeri ' + num(k.debt || 0) + ' emas' +
+    (limit != null ? ' dari plafon kredit ' + num(limit) + ' emas' : '') +
+    '; tarif upeti feodal yang berlaku ' + fmt1(rate * 100) +
+    ' persen dari pajak, bea, dan dagang vasal.' +
+    (k.feudalRateUntil && rate !== 0.1
+      ? ' Tarif piagam ini berlaku sampai tahun ' +
+        num(Math.floor(k.feudalRateUntil / 12)) + '.'
+      : ' Piagam vasal bisa menurunkannya, sumpah ulang menaikkannya.') +
+    '</p>' +
+    (credRows || '<p class="small muted">Tidak ada kreditur bernama yang tercatat.</p>') +
+    (vasRows || '<p class="small muted">Belum ada vasal yang tunduk di bawah segel takhta.</p>') +
+    '</div>';
+}
 function viewDiplomacy() {
   var k = myKingdom();
   var neighbours = k ? (safe(function () { return E.neighborKingdoms(S, k); }, []) || []) : [];
@@ -46571,7 +47386,7 @@ function viewDiplomacy() {
         num(x.reputation) + '</div></div></div>';
     }).join('') : '<p class="small muted">Tidak ada negeri asing yang tercatat.</p>') +
     '</div>';
-  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + watchHTML + sheetHTML + envoyBookHTML(k, alive) + landBookHTML(k) +
+  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + watchHTML + sheetHTML + envoyBookHTML(k, alive) + debtCharterBookHTML(k) + landBookHTML(k) +
     '<div class="panel">' + (asset('throne') ? '<img class="banner-img" alt="" src="' + esc(asset('throne')) + '">' : '') +
     '<h2>Balai Para Duta</h2>' +
     '<p class="small muted">' + (k ? 'Aliansi, pernikahan politik, vasal, dan perang — semua diputuskan dari meja ini.'
@@ -46942,7 +47757,7 @@ var tour = null;   /* {idx, timer} selama tur berjalan */
 function tourSteps() {
   return [
     { tab: 'overview', sel: ['.speeds'], title: 'Waktu di Tanganmu',
-      text: 'Jeda dan 1×–8× menggerakkan kalender. Dunia AI membangun, menikah, berperang, dan runtuh walau kamu diam — jeda kapan pun untuk membaca.' },
+      text: 'Jeda dan 1×–8× menggerakkan kalender; 16× dibuka bundle Percepat Waktu. Dunia AI membangun, menikah, berperang, dan runtuh walau kamu diam — jeda kapan pun untuk membaca.' },
     { sel: ['.hud-stats-wrap'], title: 'Nadi Kerajaan',
       text: 'Keputusan menunggu, kas, legitimasi, dan provinsi selalu di depan. Di HP bilah ini bisa digeser — panah kecil di tepi menandai masih ada perang, utang, atau era di ujungnya.' },
     { sel: ['.tabs'], title: 'Sembilan Balai',
@@ -46957,6 +47772,12 @@ function tourSteps() {
       text: 'Keputusan penting naik ke singgasana: lima penasihat melapor dengan data kerajaanmu yang sebenarnya, lalu kamu yang menitahkan. Dialog bisa dilewati atau dibisukan.' },
     { sel: ['[data-act="open-search"]'], title: 'Cari Apa Pun',
       text: 'Kaca pembesar mencari provinsi, kerajaan, dan karakter di seluruh dunia — ketuk hasil untuk langsung membuka detail atau petanya.' },
+    { tab: 'economy', sel: ['#market-panel'], title: 'Pasar dan Lumbung',
+      text: 'Delapan komoditas, harga, stok, dan rute dagang terbaca di sini. Beli pangan saat murah, buka lumbung saat rakyat lapar, dan kartu bangunan memperlihatkan balik modal sebelum kamu membangun.' },
+    { tab: 'diplomacy', sel: ['#content .panel'], title: 'Balai Para Duta',
+      text: 'Aliansi, pakta, upeti, sabotase pertahanan, dan Meja Keamanan Takhta berada di balai ini. Pratinjau perang memperlihatkan kekuatan efektif sebelum kamu menyatakan perang.' },
+    { tab: 'politics', sel: ['#policy-panel'], title: 'Kebijakan dan Faksi',
+      text: 'Perdagangan, dinas militer, pangan, hukum, dan pemerintahan ditetapkan di Politik — tiap pilihan ada untung dan harganya, dan faksi Bangsawan, Pendeta, Pedagang menanggapi.' },
     { sel: ['[data-act="game-menu"]'], title: 'Meja Penguasa',
       text: 'Simpan, slot dan ekspor save, skor leaderboard, Top Up, suara, dan tur ini lagi. Kerajaan boleh runtuh; dinastimu tidak pernah tamat. Selamat menulis sejarah.' }
   ];
@@ -47398,6 +48219,17 @@ document.addEventListener('click', function (ev) {
       renderGame(); window.scrollTo(0, 0); break;
     }
     case 'open-decision': openDecision(id); break;
+    case 'compare-suitor': {
+      var cmpId = String(id);
+      var cmpAt = compareSuitors.indexOf(cmpId);
+      if (cmpAt >= 0) compareSuitors.splice(cmpAt, 1);
+      else { compareSuitors.push(cmpId);
+        if (compareSuitors.length > 2) compareSuitors.shift(); }
+      renderGame();
+      var desk = document.getElementById('compare-desk');
+      if (desk) desk.scrollIntoView({ block: 'nearest' });
+      break;
+    }
     case 'snooze-decision':
       decisionShown[String(id)] = 1; closeDialog();
       toast('Kartu ditunda. Ia menunggu di Ikhtisar dan tombol Keputusan.'); break;
