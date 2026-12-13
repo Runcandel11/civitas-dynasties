@@ -1526,7 +1526,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'landslide', name: 'Tanah Longsor', icon: '⛰', desc: 'Lereng basah runtuh menimbun jalan, tambang, dan kampung di kaki bukit; karavan berhenti dan debu menutup lembah.' },
     { id: 'heatwave', name: 'Gelombang Panas', icon: '☀', desc: 'Panas menyengat berminggu-minggu: sumur menyusut, ladang retak, dan pekerja kota tumbang di jalanan.' },
     { id: 'sandstorm', name: 'Badai Pasir', icon: '🏜', desc: 'Angin gurun menimbun jalan dagang, sumur, dan pasar dengan pasir; karavan hilang di antara bukit pasir.' },
-    { id: 'tsunami', name: 'Tsunami', icon: '🌊', desc: 'Gelombang raksasa menyapu pelabuhan dan perkampungan nelayan; perahu, gudang ikan, dan jalan pesisir porak-poranda.' }
+    { id: 'tsunami', name: 'Tsunami', icon: '🌊', desc: 'Gelombang raksasa menyapu pelabuhan dan perkampungan nelayan; perahu, gudang ikan, dan jalan pesisir porak-poranda.' },
+    { id: 'dynasticRelicFound', name: 'Relik Dinasti Ditemukan', icon: '🏺', desc: 'Penggalian fondasi di ibu kota menemukan pusaka pendiri dinasti yang lama hilang; pendeta dan bangsawan berebut menafsirkan pertandanya.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -6814,6 +6815,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (k.gold > 220 && chance(state, 0.05 + pers.economy * 0.10)) {
           var p = pick(state, provs);
           var b = pick(state, BUILDINGS);
+          /* Akademi di atas 7 tingkat tidak memberi poin lagi:
+           * alihkan ke pasar supaya kas AI tidak jenuh satu bangunan. */
+          if (b.id === 'academy' && provs.reduce(function (a, x) {
+                return a + ((x.buildings && x.buildings.academy) || 0);
+              }, 0) >= 7) b = BUILDING_BY.market;
           var level = p.buildings[b.id] || 0;
           var cost = buildCostOf(state, k, p, b, false);
           if (level < 5 && k.gold >= cost) {
@@ -6979,8 +6985,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             }
           }
         }
-        /* Ambil tanah merdeka di perbatasan kadang-kadang. */
-        if (chance(state, 0.010 + pers.aggression * 0.012)) {
+        /* Ambil tanah merdeka di perbatasan kadang-kadang. Audit
+         * 16:51: 6 tanah merdeka habis tahun 2-13 karena AI tanpa
+         * jeda dan peluang ~15 negeri/bulan — kini jeda 24 bulan per
+         * negeri (envoyAt.annex sama seperti pemain), peluang
+         * 0,3-0,6%/bulan, dan kas harus menyisakan cadangan. */
+        if (absMonth(state) - ((k.envoyAt || {}).annex || -99999) >= 24 &&
+            chance(state, 0.003 + pers.aggression * 0.003)) {
           var free = [];
           provs.forEach(function (p) {
             p.neighbors.forEach(function (n) {
@@ -6989,10 +7000,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             });
           });
           free.sort(function (a, b) { return neutralAnnexCost(a) - neutralAnnexCost(b); });
-          if (free.length && k.gold > neutralAnnexCost(free[0]) + 20) {
+          if (free.length && k.gold > neutralAnnexCost(free[0]) + 150) {
             var fp = free[0];
             fp.ownerId = k.id; fp.unrest = clamp(fp.unrest + 15, 0, 100); bustProvinceIndex();
             k.gold = round1(k.gold - neutralAnnexCost(fp));
+            if (!k.envoyAt) k.envoyAt = {};
+            k.envoyAt.annex = absMonth(state);
             addHistory(state, 'penaklukan', k.name + ' menganeksasi tanah merdeka ' + fp.name + '.', k.id, k.dynastyId);
           }
         }
@@ -9259,7 +9272,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     nobleDuel: 3, feudalLevyRefusal: 4, royalHuntAccident: 3,
     monasteryLandDispute: 4, saltCrisis: 5,
     twinHeirs: 4, merchantBankRun: 4, forestFire: 3, frozenRiver: 2,
-    totalEclipse: 2, landslide: 4, heatwave: 3, sandstorm: 3, tsunami: 4 };
+    totalEclipse: 2, landslide: 4, heatwave: 3, sandstorm: 3, tsunami: 4,
+    dynasticRelicFound: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -9369,6 +9383,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       .map(function (id) { return crisisChoice(id, false); });
     if (kind === 'tsunami') return ['tsunamiDike', 'tsunamiEvacuate', 'tsunamiWait', 'ignore']
       .map(function (id) { return crisisChoice(id, false); });
+    if (kind === 'dynasticRelicFound') return [
+      { id: 'relicParade', label: 'Arak pusaka keliling negeri', desc: 'Pusaka pendiri diarak ke kota-kota besar dengan pendeta dan pengawal: legitimasi naik nyata dan Pendeta senang, kas membayar arak-arakan.' },
+      { id: 'relicVault', label: 'Simpan di perbendaharaan istana', desc: 'Pusaka dikunci di ruang harta dengan penjaga khusus: prestise dinasti naik dan Bangsawan merasa garis keturunan terjaga.' },
+      { id: 'relicHeir', label: 'Serahkan ke pewaris di hadapan istana', desc: 'Pewaris menerima pusaka pendiri di depan para bangsawan: relasi pewaris dan legitimasi naik, saudara pewaris menggerutu.' },
+      { id: 'ignore', label: 'Biarkan di gudang penggalian', desc: 'Pusaka dibiarkan berdebu di gudang; pendeta dan bangsawan kecewa pertanda itu disia-siakan.' }];
     if (kind === 'commanderAudience') return [
       { id: 'cmdRotate', label: 'Rotasi pasukan perbatasan', desc: 'Pasukan lelah ditarik dan diganti yang segar: moral dan ketahanan naik, kas membayar logistik.' },
       { id: 'cmdFortify', label: 'Perkuat benteng perbatasan terlemah', desc: 'Batu, kayu, dan tukang dikirim ke benteng perbatasan: pertahanan provinsi itu naik nyata.' },
@@ -9558,6 +9577,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextCensusAudience !== 'number') th.nextCensusAudience = now + 20;
     if (typeof th.nextLighthouseAudience !== 'number') th.nextLighthouseAudience = now + 26;
     if (typeof th.nextForesterAudience !== 'number') th.nextForesterAudience = now + 28;
+    if (typeof th.nextArmoryAudience !== 'number') th.nextArmoryAudience = now + 34;
     if (!th.historyAt) th.historyAt = {};
     return th;
   }
@@ -10234,7 +10254,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (p && p.buildings) Object.keys(p.buildings).forEach(function (b) {
       built += p.buildings[b] || 0;
     });
-    return Math.round(60 + (p ? p.population : 0) / 1500 + built * 25);
+    return Math.round(150 + (p ? p.population : 0) / 600 + built * 40);
   }
   /* Audiensi Kepala Akademi: kepala akademi bernama (learning
    * tertinggi di istana) menghadap bila akademi berdiri atau ilmu
@@ -11215,6 +11235,61 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextForesterAudience = now + 48;
     return true;
   }
+  /* Audiensi Kepala Gudang Senjata: stok besi/kayu ibu kota, komposisi
+   * pasukan, mutu pasukan, dan bengkel terbesar nyata — tempa baru,
+   * lebur senjata tua jadi alat tani, atau simpan untuk perang. */
+  function maybeArmoryDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextArmoryAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'armoryAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var capital = prov(state, k.capitalId) || provs[0];
+    if (!capital) { th.nextArmoryAudience = now + 12; return false; }
+    var ironStock = capital.stocks ? Math.round(capital.stocks.iron || 0) : 0;
+    var woodStock = capital.stocks ? Math.round(capital.stocks.wood || 0) : 0;
+    var workshops = provs.reduce(function (a, p) {
+      return a + ((p.buildings && p.buildings.workshop) || 0); }, 0);
+    var army = k.army || {};
+    var troops = (army.infantry || 0) + (army.archers || 0) +
+      (army.cavalry || 0) + (army.heavyCavalry || 0);
+    if (!workshops && ironStock >= 60 && troops < 800) {
+      th.nextArmoryAudience = now + 18; return false;
+    }
+    var biggest = provs.slice().sort(function (a, b) {
+      return ((b.buildings && b.buildings.workshop) || 0) -
+        ((a.buildings && a.buildings.workshop) || 0) || a.id - b.id; })[0];
+    var court = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+        c.id !== k.rulerId && ageOf(state, c) >= 26; });
+    var master = court.sort(function (a, b) {
+      return ((b.stats.martial || 0) + (b.stats.stewardship || 0)) -
+        ((a.stats.martial || 0) + (a.stats.stewardship || 0)) || a.id - b.id; })[0];
+    var masterName = master ? master.name : 'Kepala gudang senjata istana';
+    var text = 'Baginda, gudang senjata ibu kota ' + capital.name +
+      ' menyimpan besi ' + ironStock + ' dan kayu ' + woodStock +
+      ' untuk ' + troops + ' prajurit darat (' + (army.infantry || 0) +
+      ' infanteri, ' + (army.cavalry || 0) + ' kavaleri, ' +
+      (army.siege || 0) + ' mesin pengepungan) bermutu ' +
+      Math.round(k.quality || 0) + ', dengan ' + workshops +
+      ' tingkat bengkel negeri dan yang terbesar di ' + biggest.name +
+      '. Perintahkan tempa senjata baru, lebur senjata tua menjadi ' +
+      'alat tani, atau simpan semuanya untuk perang yang akan datang.';
+    var choices = [
+      { id: 'armoryForge', label: 'Tempa senjata baru untuk pasukan', desc: 'Besi dan kayu gudang ditempa jadi pedang, tombak, dan perisai baru: mutu dan moral pasukan naik, stok dan kas berkurang.' },
+      { id: 'armoryMelt', label: 'Lebur senjata tua jadi alat tani', desc: 'Senjata berkarat dilebur jadi cangkul dan mata bajak dijual ke desa: emas masuk dan kemakmuran ibu kota naik, mutu pasukan turun sedikit.' },
+      { id: 'armoryReserve', label: 'Simpan untuk perang yang akan datang', desc: 'Gudang dikunci dan dijaga bergilir: prestise panglima dan moral naik tanpa biaya, stok tetap utuh.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala gudang pulang ke bengkelnya; besi, kayu, dan senjata tua apa adanya.' }];
+    var d = addDecision(state, { kind: 'armoryAudience', key: 'armoryAudience',
+      kingdomId: k.id, characterId: master ? master.id : k.rulerId,
+      icon: '⚔', provinceId: capital.id, choices: choices,
+      title: 'Audiensi Kepala Gudang Senjata ' + masterName,
+      text: '"' + text + '" — ' + masterName +
+        ', kepala gudang senjata, menghadap langsung di singgasana.' });
+    if (!d) { th.nextArmoryAudience = now + 3; return false; }
+    th.nextArmoryAudience = now + 48;
+    return true;
+  }
   function tickThroneDecisions(state) {
     var k = playerKingdom(state);
     if (!k) return;
@@ -11252,6 +11327,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (maybeCensusDecision(state, k, th)) return;
     if (maybeLighthouseDecision(state, k, th)) return;
     if (maybeForesterDecision(state, k, th)) return;
+    if (maybeArmoryDecision(state, k, th)) return;
     maybeBuildingDecision(state, k, th);
   }
   function triggerEvent(state, type, provinceId, severity) {
@@ -11497,6 +11573,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (p.coastal && p.buildings && (p.buildings.port || 0) >= 1) {
       add('tsunami', (p.buildings.port || 0) >= 2 ? 2 : 1);
     }
+    /* Relik dinasti lahir dari penggalian ibu kota yang dibangun:
+     * akademi atau infrastruktur besar membuka tanah tua istana. */
+    if (p.capital && ownerK && ownerK.alive &&
+        ((p.buildings && (p.buildings.academy || 0) >= 1) ||
+         (p.infrastructure || 0) >= 40)) add('dynasticRelicFound', 2);
     if (p.capital && ownerK && ownerK.alive) {
       var duelFac = (ownerK.factions || []).filter(function (f) {
         return f.name === 'Bangsawan';
@@ -11895,6 +11976,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.prosperity = clamp(p.prosperity + 0.7 * s, 5, 100);
           p.unrest = clamp(p.unrest - 0.6 * s, 0, 100);
           if (k && k.alive && k.tech) k.tech.points = round1(k.tech.points + 0.4 * s);
+        } else if (e.type === 'dynasticRelicFound') {
+          p.prosperity = clamp(p.prosperity + 0.6 * s, 5, 100);
+          p.unrest = clamp(p.unrest - 0.7 * s, 0, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy + 0.3 * s, 1, 100);
         } else if (e.type === 'harborSilting') {
           p.unrest = clamp(p.unrest + 1.4 * s, 0, 100);
           p.prosperity = clamp(p.prosperity - 1.5 * s, 5, 100);
@@ -13526,7 +13611,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           var want = hungry.foodSecurity < 62 ? 'farm'
             : (!provs.some(function (p) { return (p.buildings.workshop || 0) > 0; }) ? 'workshop'
             : (provs.some(function (p) { return p.coastal && !(p.buildings.port || 0); }) ? 'port'
-            : (k.tech.unlocked.length < TECHNOLOGIES.length ? 'academy' : 'market')));
+            : (k.tech.unlocked.length < TECHNOLOGIES.length &&
+                provs.reduce(function (a, x) {
+                  return a + ((x.buildings && x.buildings.academy) || 0);
+                }, 0) < 7 ? 'academy' : 'market')));
           var p = want === 'farm' ? hungry
             : (want === 'port' ? provs.filter(function (x) { return x.coastal; })[0] || provs[0]
             : provs.slice().sort(function (a, b) { return b.population - a.population; })[0]);
@@ -14616,6 +14704,43 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       k.reputation = clamp((k.reputation || 62) - 4, 0, 100);
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
       msg = 'Catatan istana asal cendekiawan itu dibaca diam-diam oleh mata-mata takhta; jaringan bayangan menguat, walau bisik-bisik di istana asing mulai menyebut nama kita.';
+    } else if (choiceId === 'relicParade' || choiceId === 'relicVault' ||
+        choiceId === 'relicHeir') {
+      if (choiceId === 'relicParade') {
+        payOrCredit(state, k, 85);
+        k.legitimacy = clamp(k.legitimacy + 6, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 6, 0, 100);
+        });
+        if (p) p.unrest = clamp(p.unrest - 6, 0, 100);
+        msg = 'Pusaka pendiri diarak keliling negeri di bawah payung istana; rakyat menyentuh tandunya dan legitimasi takhta naik nyata.';
+      } else if (choiceId === 'relicVault') {
+        payOrCredit(state, k, 30);
+        k.prestige = (k.prestige || 0) + 18;
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 4, 0, 100);
+        });
+        msg = 'Pusaka pendiri disimpan di perbendaharaan dengan penjaga khusus; nama dinasti terasa lebih tua dan lebih sah di mata para bangsawan.';
+      } else {
+        var relicHeir = heirOf(state, k);
+        var relicRuler = ch(state, k.rulerId);
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        if (relicHeir && relicRuler && relicHeir.id !== relicRuler.id) {
+          if (!relicRuler.relations) relicRuler.relations = {};
+          if (!relicHeir.relations) relicHeir.relations = {};
+          relicRuler.relations[relicHeir.id] =
+            clamp((relicRuler.relations[relicHeir.id] || 0) + 14, -100, 100);
+          relicHeir.relations[relicRuler.id] =
+            clamp((relicHeir.relations[relicRuler.id] || 0) + 14, -100, 100);
+          relicHeir.prestige = (relicHeir.prestige || 0) + 12;
+          msg = 'Pusaka pendiri diserahkan kepada ' + relicHeir.name +
+            ' di hadapan istana; hak warisnya terasa dikukuhkan leluhur sendiri, walau saudara-saudaranya menggerutu.';
+        } else {
+          k.prestige = (k.prestige || 0) + 10;
+          msg = 'Pusaka pendiri diangkat di hadapan istana; belum ada pewaris yang menerimanya, tetapi legitimasi takhta tetap naik.';
+        }
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'cmdRotate' || choiceId === 'cmdFortify' ||
         choiceId === 'cmdPension') {
       var cmdCh = ch(state, d.characterId);
@@ -15620,6 +15745,42 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       msg = choiceId === 'counterSiegeOrder'
         ? 'Titah ditandatangani: panglima menyeberangi perbatasan membuka front kedua. Kas membayar konvoi dan pasukan berkorban tiap bulan selama pengepungan balasan berjalan.'
         : 'Pasukan ditahan menjaga perbatasan; tidak ada front kedua dalam perang ini dan kas disimpan untuk pertahanan.';
+    } else if (choiceId === 'armoryForge' || choiceId === 'armoryMelt' ||
+        choiceId === 'armoryReserve') {
+      var arCh = ch(state, d.characterId);
+      var arName = arCh ? arCh.name : 'Kepala gudang senjata istana';
+      var arCap = prov(state, d.provinceId);
+      var arCost = clamp(Math.round(60 + kingdomProvinces(state, k.id)
+        .reduce(function (a, x) {
+          return a + ((x.buildings && x.buildings.workshop) || 0); }, 0) * 16),
+        60, 420);
+      if (choiceId === 'armoryForge') {
+        payOrCredit(state, k, arCost);
+        if (arCap && arCap.stocks) {
+          arCap.stocks.iron = round1(Math.max(0, (arCap.stocks.iron || 0) - 18));
+          arCap.stocks.wood = round1(Math.max(0, (arCap.stocks.wood || 0) - 10));
+        }
+        k.quality = clamp((k.quality || 50) + 4, 35, 95);
+        k.morale = clamp((k.morale || 60) + 3, 20, 100);
+        msg = 'Bengkel di bawah ' + arName + ' menempa senjata baru seharga ' +
+          arCost + ' emas; prajurit menerima pedang dan perisai yang masih mengkilap.';
+      } else if (choiceId === 'armoryMelt') {
+        var arGain = clamp(Math.round(arCost * 1.15), 65, 480);
+        k.gold = round1(k.gold + arGain);
+        if (arCap) {
+          arCap.prosperity = clamp(arCap.prosperity + 4, 5, 100);
+          if (arCap.stocks)
+            arCap.stocks.iron = round1(Math.max(0, (arCap.stocks.iron || 0) - 12));
+        }
+        k.quality = clamp((k.quality || 50) - 2, 35, 95);
+        msg = 'Senjata tua dilebur di bawah ' + arName + ' menjadi alat tani; ' +
+          arGain + ' emas masuk kas dan desa-desa ibu kota menggarap sawah dengan mata bajak baru.';
+      } else {
+        k.morale = clamp((k.morale || 60) + 2, 20, 100);
+        if (arCh) arCh.prestige = (arCh.prestige || 0) + 8;
+        msg = 'Gudang senjata dikunci dan dijaga bergilir di bawah ' + arName +
+          '; stok utuh menunggu perang, dan para prajurit tahu bekalnya siap.';
+      }
     } else if (choiceId === 'forestReserve' || choiceId === 'forestClearcut' ||
         choiceId === 'forestVillageRights') {
       var foCh = ch(state, d.characterId);
@@ -21479,7 +21640,49 @@ CivitasI18N.register('ms', 'engine', {
   "Tebang besar-besaran di bawah ": "Tebang besar-besaran di bawah ",
   "Tebang besar-besaran untuk kas": "Tebang besar-besaran untuk perbendaharaan",
   "Tetapkan hutan larangan istana": "Tetapkan hutan larangan istana",
-  "Tsunami": "Tsunami"
+  "Tsunami": "Tsunami",
+  " di hadapan istana; hak warisnya terasa dikukuhkan leluhur sendiri, walau saudara-saudaranya menggerutu.": " di hadapan istana; hak pewarisannya terasa disahkan leluhur sendiri, walaupun saudara-saudaranya menggerutu.",
+  " emas masuk kas dan desa-desa ibu kota menggarap sawah dengan mata bajak baru.": " emas masuk perbendaharaan dan kampung-kampung ibu kota mengerjakan sawah dengan mata bajak baharu.",
+  " emas; prajurit menerima pedang dan perisai yang masih mengkilap.": " emas; prajurit menerima pedang dan perisai yang masih berkilau.",
+  " infanteri, ": " infantri, ",
+  " kavaleri, ": " kavalri, ",
+  " menempa senjata baru seharga ": " menempa senjata baharu berharga ",
+  " menjadi alat tani; ": " menjadi alat pertanian; ",
+  " menyimpan besi ": " menyimpan besi ",
+  " mesin pengepungan) bermutu ": " jentera pengepungan) bermutu ",
+  " prajurit darat (": " prajurit darat (",
+  " tingkat bengkel negeri dan yang terbesar di ": " tahap bengkel negeri dan yang terbesar di ",
+  ", dengan ": ", dengan ",
+  ", kepala gudang senjata, menghadap langsung di singgasana.": ", ketua gudang senjata, menghadap sendiri di singgahsana.",
+  ". Perintahkan tempa senjata baru, lebur senjata tua menjadi alat tani, atau simpan semuanya untuk perang yang akan datang.": ". Perintahkan tempa senjata baharu, lebur senjata lama menjadi alat pertanian, atau simpan semuanya untuk perang yang akan datang.",
+  "; stok utuh menunggu perang, dan para prajurit tahu bekalnya siap.": "; stok utuh menunggu perang, dan para prajurit tahu bekalnya siap.",
+  "Arak pusaka keliling negeri": "Arak pusaka keliling negeri",
+  "Audiensi Kepala Gudang Senjata ": "Audiensi Ketua Gudang Senjata ",
+  "Baginda, gudang senjata ibu kota ": "Tuanku, gudang senjata ibu kota ",
+  "Bengkel di bawah ": "Bengkel di bawah ",
+  "Besi dan kayu gudang ditempa jadi pedang, tombak, dan perisai baru: mutu dan moral pasukan naik, stok dan kas berkurang.": "Besi dan kayu gudang ditempa menjadi pedang, tombak, dan perisai baharu: mutu dan semangat pasukan meningkat, stok dan perbendaharaan berkurang.",
+  "Biarkan di gudang penggalian": "Biarkan di gudang penggalian",
+  "Gudang dikunci dan dijaga bergilir: prestise panglima dan moral naik tanpa biaya, stok tetap utuh.": "Gudang dikunci dan dijaga bergilir: prestij panglima dan semangat meningkat tanpa kos, stok kekal utuh.",
+  "Gudang senjata dikunci dan dijaga bergilir di bawah ": "Gudang senjata dikunci dan dijaga bergilir di bawah ",
+  "Kepala gudang pulang ke bengkelnya; besi, kayu, dan senjata tua apa adanya.": "Ketua gudang pulang ke bengkelnya; besi, kayu, dan senjata lama seadanya.",
+  "Kepala gudang senjata istana": "Ketua gudang senjata istana",
+  "Lebur senjata tua jadi alat tani": "Lebur senjata lama menjadi alat pertanian",
+  "Penggalian fondasi di ibu kota menemukan pusaka pendiri dinasti yang lama hilang; pendeta dan bangsawan berebut menafsirkan pertandanya.": "Penggalian asas di ibu kota menemui pusaka pengasas dinasti yang lama hilang; pendeta dan bangsawan berebut mentafsir petandanya.",
+  "Pewaris menerima pusaka pendiri di depan para bangsawan: relasi pewaris dan legitimasi naik, saudara pewaris menggerutu.": "Pewaris menerima pusaka pengasas di hadapan para bangsawan: hubungan pewaris dan keabsahan meningkat, saudara pewaris menggerutu.",
+  "Pusaka dibiarkan berdebu di gudang; pendeta dan bangsawan kecewa pertanda itu disia-siakan.": "Pusaka dibiarkan berdebu di gudang; pendeta dan bangsawan kecewa petanda itu disia-siakan.",
+  "Pusaka dikunci di ruang harta dengan penjaga khusus: prestise dinasti naik dan Bangsawan merasa garis keturunan terjaga.": "Pusaka dikunci di bilik harta dengan penjaga khas: prestij dinasti meningkat dan Bangsawan merasa salasilah terjaga.",
+  "Pusaka pendiri diangkat di hadapan istana; belum ada pewaris yang menerimanya, tetapi legitimasi takhta tetap naik.": "Pusaka pengasas diangkat di hadapan istana; belum ada pewaris yang menerimanya, tetapi keabsahan takhta tetap meningkat.",
+  "Pusaka pendiri diarak ke kota-kota besar dengan pendeta dan pengawal: legitimasi naik nyata dan Pendeta senang, kas membayar arak-arakan.": "Pusaka pengasas diarak ke bandar-bandar besar dengan pendeta dan pengawal: keabsahan meningkat nyata dan Pendeta gembira, perbendaharaan membayar perarakan.",
+  "Pusaka pendiri diarak keliling negeri di bawah payung istana; rakyat menyentuh tandunya dan legitimasi takhta naik nyata.": "Pusaka pengasas diarak keliling negeri di bawah payung istana; rakyat menyentuh tandunya dan keabsahan takhta meningkat nyata.",
+  "Pusaka pendiri diserahkan kepada ": "Pusaka pengasas diserahkan kepada ",
+  "Pusaka pendiri disimpan di perbendaharaan dengan penjaga khusus; nama dinasti terasa lebih tua dan lebih sah di mata para bangsawan.": "Pusaka pengasas disimpan di perbendaharaan dengan penjaga khas; nama dinasti terasa lebih tua dan lebih sah di mata para bangsawan.",
+  "Relik Dinasti Ditemukan": "Relik Dinasti Ditemui",
+  "Senjata berkarat dilebur jadi cangkul dan mata bajak dijual ke desa: emas masuk dan kemakmuran ibu kota naik, mutu pasukan turun sedikit.": "Senjata berkarat dilebur menjadi cangkul dan mata bajak dijual ke kampung: emas masuk dan kemakmuran ibu kota meningkat, mutu pasukan menurun sedikit.",
+  "Senjata tua dilebur di bawah ": "Senjata lama dilebur di bawah ",
+  "Serahkan ke pewaris di hadapan istana": "Serahkan kepada pewaris di hadapan istana",
+  "Simpan di perbendaharaan istana": "Simpan di perbendaharaan istana",
+  "Simpan untuk perang yang akan datang": "Simpan untuk perang yang akan datang",
+  "Tempa senjata baru untuk pasukan": "Tempa senjata baharu untuk pasukan",
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -23808,7 +24011,18 @@ CivitasI18N.register('ms', 'ui', {
   "Tuntutan upeti terakhir": "Tuntutan ufti terakhir",
   "Utusan berikutnya menunggu ": "Utusan berikutnya menunggu ",
   "Utusan berikutnya sudah boleh berangkat.": "Utusan berikutnya sudah boleh berangkat.",
-  "Utusan koalisi": "Utusan gabungan"
+  "Utusan koalisi": "Utusan gabungan",
+  " emas per bulan sesudah integrasi": " emas sebulan selepas penyepaduan",
+  " emas · perkiraan pajak tanah ": " emas · anggaran cukai tanah ",
+  " jiwa · biaya aneksasi ": " jiwa · kos pengilhakan ",
+  " negeri lain juga berbatasan": " negeri lain juga bersempadan",
+  " tanah merdeka di dunia, tetapi belum ada yang berbatasan dengan wilayahmu.": " tanah merdeka di dunia, tetapi belum ada yang bersempadan dengan wilayah anda.",
+  "Aneksasi berikutnya menunggu ": "Pengilhakan berikutnya menunggu ",
+  "Aneksasi berikutnya sudah boleh dilakukan.": "Pengilhakan berikutnya sudah boleh dilakukan.",
+  "Buku Tanah Merdeka": "Buku Tanah Merdeka",
+  "Masih ada ": "Masih ada ",
+  "Tanah tanpa penguasa yang berbatasan dengan wilayahmu, dicatat juru tulis beserta biaya dan hasil sesudah integrasi. ": "Tanah tanpa penguasa yang bersempadan dengan wilayah anda, dicatat jurutulis beserta kos dan hasil selepas penyepaduan. ",
+  "Tidak ada lagi tanah merdeka di dunia; semua provinsi sudah berpenguasa.": "Tiada lagi tanah merdeka di dunia; semua wilayah sudah berpenguasa.",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -26497,7 +26711,49 @@ CivitasI18N.register('en', 'engine', {
   "Tebang besar-besaran di bawah ": "Clear-cutting under ",
   "Tebang besar-besaran untuk kas": "Clear-cut for the treasury",
   "Tetapkan hutan larangan istana": "Establish a royal forest reserve",
-  "Tsunami": "Tsunami"
+  "Tsunami": "Tsunami",
+  " di hadapan istana; hak warisnya terasa dikukuhkan leluhur sendiri, walau saudara-saudaranya menggerutu.": " before the court; the claim to the throne feels confirmed by the ancestors themselves, though the siblings grumble.",
+  " emas masuk kas dan desa-desa ibu kota menggarap sawah dengan mata bajak baru.": " gold enters the treasury and the capital villages work their fields with new ploughshares.",
+  " emas; prajurit menerima pedang dan perisai yang masih mengkilap.": " gold; the soldiers receive swords and shields still shining.",
+  " infanteri, ": " infantry, ",
+  " kavaleri, ": " cavalry, ",
+  " menempa senjata baru seharga ": " forges new weapons for ",
+  " menjadi alat tani; ": " into farm tools; ",
+  " menyimpan besi ": " stores iron ",
+  " mesin pengepungan) bermutu ": " siege engines) of quality ",
+  " prajurit darat (": " land troops (",
+  " tingkat bengkel negeri dan yang terbesar di ": " levels of workshops in the realm, the largest in ",
+  ", dengan ": ", with ",
+  ", kepala gudang senjata, menghadap langsung di singgasana.": ", chief of the armoury, stands before the throne in person.",
+  ". Perintahkan tempa senjata baru, lebur senjata tua menjadi alat tani, atau simpan semuanya untuk perang yang akan datang.": ". Order new weapons forged, old weapons melted into farm tools, or everything kept for the war to come.",
+  "; stok utuh menunggu perang, dan para prajurit tahu bekalnya siap.": "; the stock waits intact for war, and the soldiers know their gear is ready.",
+  "Arak pusaka keliling negeri": "Parade the heirloom around the realm",
+  "Audiensi Kepala Gudang Senjata ": "Audience with the Chief of the Armoury ",
+  "Baginda, gudang senjata ibu kota ": "Your Majesty, the capital armoury of ",
+  "Bengkel di bawah ": "The workshops under ",
+  "Besi dan kayu gudang ditempa jadi pedang, tombak, dan perisai baru: mutu dan moral pasukan naik, stok dan kas berkurang.": "The armoury iron and timber are forged into new swords, spears, and shields: army quality and morale rise, stock and treasury fall.",
+  "Biarkan di gudang penggalian": "Leave it in the excavation storehouse",
+  "Gudang dikunci dan dijaga bergilir: prestise panglima dan moral naik tanpa biaya, stok tetap utuh.": "The armoury is locked and guarded in turns: the commander prestige and morale rise at no cost, the stock stays intact.",
+  "Gudang senjata dikunci dan dijaga bergilir di bawah ": "The armoury is locked and guarded in turns under ",
+  "Kepala gudang pulang ke bengkelnya; besi, kayu, dan senjata tua apa adanya.": "The armoury chief returns to the workshops; iron, timber, and old weapons stay as they are.",
+  "Kepala gudang senjata istana": "Chief of the palace armoury",
+  "Lebur senjata tua jadi alat tani": "Melt old weapons into farm tools",
+  "Penggalian fondasi di ibu kota menemukan pusaka pendiri dinasti yang lama hilang; pendeta dan bangsawan berebut menafsirkan pertandanya.": "Foundation digging in the capital has uncovered the long-lost heirloom of the dynasty founder; priests and nobles compete to interpret the omen.",
+  "Pewaris menerima pusaka pendiri di depan para bangsawan: relasi pewaris dan legitimasi naik, saudara pewaris menggerutu.": "The heir receives the founder heirloom before the nobles: the heir relations and legitimacy rise, the heir siblings grumble.",
+  "Pusaka dibiarkan berdebu di gudang; pendeta dan bangsawan kecewa pertanda itu disia-siakan.": "The heirloom is left gathering dust in the storehouse; priests and nobles are disappointed the omen was wasted.",
+  "Pusaka dikunci di ruang harta dengan penjaga khusus: prestise dinasti naik dan Bangsawan merasa garis keturunan terjaga.": "The heirloom is locked in the treasure room under special guard: dynasty prestige rises and the Nobles feel the bloodline is guarded.",
+  "Pusaka pendiri diangkat di hadapan istana; belum ada pewaris yang menerimanya, tetapi legitimasi takhta tetap naik.": "The founder heirloom is raised before the court; no heir yet receives it, but the throne legitimacy still rises.",
+  "Pusaka pendiri diarak ke kota-kota besar dengan pendeta dan pengawal: legitimasi naik nyata dan Pendeta senang, kas membayar arak-arakan.": "The founder heirloom is paraded through the great cities with priests and guards: legitimacy rises clearly and the Priests are pleased, the treasury pays for the procession.",
+  "Pusaka pendiri diarak keliling negeri di bawah payung istana; rakyat menyentuh tandunya dan legitimasi takhta naik nyata.": "The founder heirloom is paraded around the realm under the palace canopy; the people touch its litter and the throne legitimacy rises clearly.",
+  "Pusaka pendiri diserahkan kepada ": "The founder heirloom is handed to ",
+  "Pusaka pendiri disimpan di perbendaharaan dengan penjaga khusus; nama dinasti terasa lebih tua dan lebih sah di mata para bangsawan.": "The founder heirloom is kept in the treasury under special guard; the dynasty name feels older and more lawful in the nobles eyes.",
+  "Relik Dinasti Ditemukan": "Dynasty Relic Found",
+  "Senjata berkarat dilebur jadi cangkul dan mata bajak dijual ke desa: emas masuk dan kemakmuran ibu kota naik, mutu pasukan turun sedikit.": "Rusted weapons are melted into hoes and ploughshares sold to the villages: gold comes in and capital prosperity rises, army quality falls a little.",
+  "Senjata tua dilebur di bawah ": "Old weapons are melted down under ",
+  "Serahkan ke pewaris di hadapan istana": "Hand it to the heir before the court",
+  "Simpan di perbendaharaan istana": "Keep it in the palace treasury",
+  "Simpan untuk perang yang akan datang": "Keep it for the war to come",
+  "Tempa senjata baru untuk pasukan": "Forge new weapons for the army",
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -28890,7 +29146,18 @@ CivitasI18N.register('en', 'ui', {
   "Tuntutan upeti terakhir": "Latest tribute demand",
   "Utusan berikutnya menunggu ": "The next envoy waits ",
   "Utusan berikutnya sudah boleh berangkat.": "The next envoy may already depart.",
-  "Utusan koalisi": "Coalition envoy"
+  "Utusan koalisi": "Coalition envoy",
+  " emas per bulan sesudah integrasi": " gold per month after integration",
+  " emas · perkiraan pajak tanah ": " gold · estimated land tax ",
+  " jiwa · biaya aneksasi ": " souls · annexation cost ",
+  " negeri lain juga berbatasan": " other realms also border it",
+  " tanah merdeka di dunia, tetapi belum ada yang berbatasan dengan wilayahmu.": " free lands in the world, but none borders your territory yet.",
+  "Aneksasi berikutnya menunggu ": "The next annexation waits ",
+  "Aneksasi berikutnya sudah boleh dilakukan.": "The next annexation may proceed.",
+  "Buku Tanah Merdeka": "Book of Free Lands",
+  "Masih ada ": "There are still ",
+  "Tanah tanpa penguasa yang berbatasan dengan wilayahmu, dicatat juru tulis beserta biaya dan hasil sesudah integrasi. ": "Rulerless land bordering your territory, recorded by the scribes with its cost and yield after integration. ",
+  "Tidak ada lagi tanah merdeka di dunia; semua provinsi sudah berpenguasa.": "No free land remains in the world; every province has a ruler.",
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -31637,7 +31904,49 @@ CivitasI18N.register('zh', 'engine', {
   "Tebang besar-besaran di bawah ": "大规模砍伐在以下官员主持下",
   "Tebang besar-besaran untuk kas": "大规模砍伐充实国库",
   "Tetapkan hutan larangan istana": "设立王室禁林",
-  "Tsunami": "海啸"
+  "Tsunami": "海啸",
+  " di hadapan istana; hak warisnya terasa dikukuhkan leluhur sendiri, walau saudara-saudaranya menggerutu.": "在朝廷面前；继承权仿佛得到祖先亲自确认，尽管兄弟姐妹们颇有微词。",
+  " emas masuk kas dan desa-desa ibu kota menggarap sawah dengan mata bajak baru.": "金币进入国库，首都村庄用新犁铧耕种田地。",
+  " emas; prajurit menerima pedang dan perisai yang masih mengkilap.": "金币；士兵们领到了仍然闪亮的剑与盾。",
+  " infanteri, ": "步兵，",
+  " kavaleri, ": "骑兵，",
+  " menempa senjata baru seharga ": "锻造新武器，花费",
+  " menjadi alat tani; ": "主持下熔成农具；",
+  " menyimpan besi ": "存有铁",
+  " mesin pengepungan) bermutu ": "攻城器械），质量",
+  " prajurit darat (": "陆军士兵（",
+  " tingkat bengkel negeri dan yang terbesar di ": "级全国工坊，最大的一座在",
+  ", dengan ": "，共有",
+  ", kepala gudang senjata, menghadap langsung di singgasana.": "，武器库主管，亲自来到王座前觐见。",
+  ". Perintahkan tempa senjata baru, lebur senjata tua menjadi alat tani, atau simpan semuanya untuk perang yang akan datang.": "。请下令锻造新武器、把旧武器熔成农具，或把一切留给即将到来的战争。",
+  "; stok utuh menunggu perang, dan para prajurit tahu bekalnya siap.": "看守；库存完好等待战争，士兵们知道装备已经备齐。",
+  "Arak pusaka keliling negeri": "巡游传家宝遍全国",
+  "Audiensi Kepala Gudang Senjata ": "武器库主管觐见 ",
+  "Baginda, gudang senjata ibu kota ": "陛下，首都武器库",
+  "Bengkel di bawah ": "在",
+  "Besi dan kayu gudang ditempa jadi pedang, tombak, dan perisai baru: mutu dan moral pasukan naik, stok dan kas berkurang.": "武器库的铁与木材锻造成新的剑、矛与盾：军队质量与士气上升，库存与国库减少。",
+  "Biarkan di gudang penggalian": "留在挖掘仓库里",
+  "Gudang dikunci dan dijaga bergilir: prestise panglima dan moral naik tanpa biaya, stok tetap utuh.": "武器库上锁并轮班看守：将领声望与士气无偿上升，库存保持完好。",
+  "Gudang senjata dikunci dan dijaga bergilir di bawah ": "武器库由",
+  "Kepala gudang pulang ke bengkelnya; besi, kayu, dan senjata tua apa adanya.": "武器库主管回到工坊；铁、木材与旧武器维持原样。",
+  "Kepala gudang senjata istana": "宫廷武器库主管",
+  "Lebur senjata tua jadi alat tani": "把旧武器熔成农具",
+  "Penggalian fondasi di ibu kota menemukan pusaka pendiri dinasti yang lama hilang; pendeta dan bangsawan berebut menafsirkan pertandanya.": "首都地基挖掘发现了久已失落的王朝创始人传家宝；祭司与贵族争相解读这一征兆。",
+  "Pewaris menerima pusaka pendiri di depan para bangsawan: relasi pewaris dan legitimasi naik, saudara pewaris menggerutu.": "继承人在贵族面前接受创始人传家宝：继承人关系与合法性上升，继承人的兄弟姐妹颇有微词。",
+  "Pusaka dibiarkan berdebu di gudang; pendeta dan bangsawan kecewa pertanda itu disia-siakan.": "传家宝留在仓库里积灰；祭司与贵族对浪费这一征兆感到失望。",
+  "Pusaka dikunci di ruang harta dengan penjaga khusus: prestise dinasti naik dan Bangsawan merasa garis keturunan terjaga.": "传家宝锁在宝库中由专人看守：王朝声望上升，贵族觉得血脉得到了守护。",
+  "Pusaka pendiri diangkat di hadapan istana; belum ada pewaris yang menerimanya, tetapi legitimasi takhta tetap naik.": "创始人传家宝在朝廷面前高举；尚无继承人接受它，但王座合法性依然上升。",
+  "Pusaka pendiri diarak ke kota-kota besar dengan pendeta dan pengawal: legitimasi naik nyata dan Pendeta senang, kas membayar arak-arakan.": "创始人传家宝由祭司与卫兵护送巡游各大城市：合法性明显上升，祭司欣喜，国库支付巡游费用。",
+  "Pusaka pendiri diarak keliling negeri di bawah payung istana; rakyat menyentuh tandunya dan legitimasi takhta naik nyata.": "创始人传家宝在宫廷华盖下巡游全国；百姓触摸它的轿子，王座合法性明显上升。",
+  "Pusaka pendiri diserahkan kepada ": "创始人传家宝交给了",
+  "Pusaka pendiri disimpan di perbendaharaan dengan penjaga khusus; nama dinasti terasa lebih tua dan lebih sah di mata para bangsawan.": "创始人传家宝存放在国库中由专人看守；在贵族眼中，王朝之名显得更古老、更正统。",
+  "Relik Dinasti Ditemukan": "发现王朝圣物",
+  "Senjata berkarat dilebur jadi cangkul dan mata bajak dijual ke desa: emas masuk dan kemakmuran ibu kota naik, mutu pasukan turun sedikit.": "生锈的武器熔成锄头与犁铧卖给村庄：金币流入，首都繁荣上升，军队质量略有下降。",
+  "Senjata tua dilebur di bawah ": "旧武器在",
+  "Serahkan ke pewaris di hadapan istana": "在朝廷面前交给继承人",
+  "Simpan di perbendaharaan istana": "存放在宫廷国库",
+  "Simpan untuk perang yang akan datang": "留给即将到来的战争",
+  "Tempa senjata baru untuk pasukan": "为军队锻造新武器",
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -34002,7 +34311,18 @@ CivitasI18N.register('zh', 'ui', {
   "Tuntutan upeti terakhir": "最近一次索贡",
   "Utusan berikutnya menunggu ": "下一位使节还需等待",
   "Utusan berikutnya sudah boleh berangkat.": "下一位使节已经可以出发。",
-  "Utusan koalisi": "联盟使节"
+  "Utusan koalisi": "联盟使节",
+  " emas per bulan sesudah integrasi": "金币/月（整合后）",
+  " emas · perkiraan pajak tanah ": "金币 · 预计土地税",
+  " jiwa · biaya aneksasi ": "人 · 吞并费用",
+  " negeri lain juga berbatasan": "个其他国家也与之接壤",
+  " tanah merdeka di dunia, tetapi belum ada yang berbatasan dengan wilayahmu.": "块自由土地，但尚无一块与你的领土接壤。",
+  "Aneksasi berikutnya menunggu ": "下一次吞并还需等待",
+  "Aneksasi berikutnya sudah boleh dilakukan.": "下一次吞并可以进行了。",
+  "Buku Tanah Merdeka": "自由土地之书",
+  "Masih ada ": "世界上仍有",
+  "Tanah tanpa penguasa yang berbatasan dengan wilayahmu, dicatat juru tulis beserta biaya dan hasil sesudah integrasi. ": "与你的领土接壤的无主之地，书记官记录了其费用与整合后的收益。",
+  "Tidak ada lagi tanah merdeka di dunia; semua provinsi sudah berpenguasa.": "世界上已无自由土地；每个省份都有统治者。",
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -45387,6 +45707,55 @@ function claimDeskHTML() {
  * berangkat (hadiah/ancaman/upeti/koalisi dari envoyAt nyata), kapan
  * utusan berikutnya boleh berangkat, serta gencatan, casus belli, dan
  * upeti yang masih berlaku — penjaga diplomasi terbaca sebelum klik. */
+/* Buku Tanah Merdeka: tanah tanpa penguasa yang berbatasan dengan
+ * wilayahmu — penduduk, biaya aneksasi, perkiraan pajak tanah sesudah
+ * integrasi, jeda aneksasi berikutnya, dan negeri lain yang juga
+ * menyentuhnya — terbaca sebelum menekan tombol aneksasi. */
+function landBookHTML(k) {
+  if (!k) return '';
+  var mineIds = {};
+  S.provinces.forEach(function (p) {
+    if (String(p.ownerId) === String(k.id)) mineIds[p.id] = 1; });
+  var nowM = S.date.year * 12 + S.date.month;
+  var last = objOf(k.envoyAt).annex;
+  var wait = hasNum(last) ? Math.max(0, 6 - (nowM - Number(last))) : 0;
+  var neutral = S.provinces.filter(function (p) { return !p.ownerId; });
+  var bordering = neutral.filter(function (p) {
+    return (p.neighbors || []).some(function (n) { return mineIds[n]; });
+  }).sort(function (a, b) {
+    return (E.neutralAnnexCost ? E.neutralAnnexCost(a) : 0) -
+      (E.neutralAnnexCost ? E.neutralAnnexCost(b) : 0); });
+  var rows = bordering.map(function (p) {
+    var cost = E.neutralAnnexCost ? E.neutralAnnexCost(p) : 0;
+    var effPop = p.population <= 60000 ? p.population
+      : 60000 + (p.population - 60000) * 0.28;
+    var taxEst = Math.max(1, Math.round(effPop / 1980 *
+      (0.45 + (p.prosperity || 50) / 100) * (k.taxRate || 0.22)));
+    var rivals = {};
+    (p.neighbors || []).forEach(function (n) {
+      var q = byId(S.provinces, n);
+      if (q && q.ownerId && String(q.ownerId) !== String(k.id))
+        rivals[q.ownerId] = 1;
+    });
+    var rivalN = Object.keys(rivals).length;
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(p.name) + '</div><div class="small muted">' +
+      num(p.population) + ' jiwa · biaya aneksasi ' + num(cost) +
+      ' emas · perkiraan pajak tanah ' + num(taxEst) +
+      ' emas per bulan sesudah integrasi' +
+      (rivalN ? ' · ' + rivalN + ' negeri lain juga berbatasan' : '') +
+      '</div></div></div>';
+  }).join('');
+  return '<div class="panel"><h2>Buku Tanah Merdeka</h2>' +
+    '<p class="small muted">Tanah tanpa penguasa yang berbatasan dengan wilayahmu, dicatat juru tulis beserta biaya dan hasil sesudah integrasi. ' +
+    (wait > 0
+      ? 'Aneksasi berikutnya menunggu ' + wait + ' bulan lagi.'
+      : 'Aneksasi berikutnya sudah boleh dilakukan.') + '</p>' +
+    (rows || '<p class="small muted">' + (neutral.length
+      ? 'Masih ada ' + neutral.length + ' tanah merdeka di dunia, tetapi belum ada yang berbatasan dengan wilayahmu.'
+      : 'Tidak ada lagi tanah merdeka di dunia; semua provinsi sudah berpenguasa.') +
+      '</p>') + '</div>';
+}
 function envoyBookHTML(k, alive) {
   if (!k) return '';
   var env = objOf(k.envoyAt);
@@ -45504,7 +45873,7 @@ function viewDiplomacy() {
         num(x.reputation) + '</div></div></div>';
     }).join('') : '<p class="small muted">Tidak ada negeri asing yang tercatat.</p>') +
     '</div>';
-  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + watchHTML + sheetHTML + envoyBookHTML(k, alive) +
+  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + watchHTML + sheetHTML + envoyBookHTML(k, alive) + landBookHTML(k) +
     '<div class="panel">' + (asset('throne') ? '<img class="banner-img" alt="" src="' + esc(asset('throne')) + '">' : '') +
     '<h2>Balai Para Duta</h2>' +
     '<p class="small muted">' + (k ? 'Aliansi, pernikahan politik, vasal, dan perang — semua diputuskan dari meja ini.'
