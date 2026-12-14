@@ -1640,7 +1640,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'beeSwarm', name: 'Sarang Lebah di Menara Lonceng', icon: '🐝', desc: 'Kawanan lebah bersarang di menara lonceng provinsi ini; madunya manis untuk dapur istana, tetapi lonceng yang berdentang membuat lebah mengamuk dan pasar di bawahnya sepi.' },
     { id: 'wildHorses', name: 'Kawanan Kuda Liar Turun ke Ladang', icon: '🐴', desc: 'Kawanan kuda liar turun dari padang tinggi ke ladang provinsi ini; kuda-kudanya kuat untuk kavaleri istana, tetapi injakannya merusak tanaman dan petani menunggu titah takhta.' },
     { id: 'glassFurnaceBlast', name: 'Tungku Kaca Meledak di Bengkel Kota', icon: '🔥', desc: 'Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.' },
-    { id: 'leatherRot', name: 'Kulit Busuk di Gudang Penyamakan', icon: '🐂', desc: 'Tumpukan kulit mentah di gudang penyamakan membusuk dan baunya menekan pasar kota; pengrajin kulit, gilda, dan rakyat menunggu titah takhta sebelum penyakit menyebar.' }
+    { id: 'leatherRot', name: 'Kulit Busuk di Gudang Penyamakan', icon: '🐂', desc: 'Tumpukan kulit mentah di gudang penyamakan membusuk dan baunya menekan pasar kota; pengrajin kulit, gilda, dan rakyat menunggu titah takhta sebelum penyakit menyebar.' },
+    { id: 'mineCollapse', name: 'Tambang Runtuh di Lorong Dalam', icon: '⛏', desc: 'Lorong dalam tambang runtuh dan penambang terjebak di bawah tanah; keluarga penambang, juru tambang, dan rakyat kota tambang menunggu titah takhta sebelum udara habis.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -7882,10 +7883,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       }
     });
 
-    /* Tawanan bebas oleh waktu: tebusan kerabat / amnesti setelah 2 tahun. */
+    /* Tawanan bebas oleh waktu: tebusan kerabat / amnesti setelah 2 tahun.
+     * Penjagaan sel diperketat (jailGuardUntil) sungguh menahannya
+     * setahun lebih lama — janji kartu audiensi kini berakibat. */
     state.characters.forEach(function (c) {
+      var holdK = kg(state, c.locationKingdomId);
+      var holdYears = holdK &&
+        typeof holdK.jailGuardUntil === 'number' &&
+        holdK.jailGuardUntil > absMonth(state) ? 3 : 2;
       if (c.alive && c.imprisoned && c.imprisonedYear != null &&
-          state.date.year - c.imprisonedYear >= 2) {
+          state.date.year - c.imprisonedYear >= holdYears) {
         c.imprisoned = false; c.imprisonedYear = null;
         addHistory(state, 'politik', fullName(state, c) + ' dibebaskan dari penjara setelah tebusan dan perundingan panjang.',
           c.locationKingdomId, c.dynastyId);
@@ -10471,7 +10478,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     uninvitedGuest: 2, marketFire: 2, foreignWeaver: 3,
     sacredTreeFallen: 2, irrigationBreach: 3, whaleStranded: 2, skyStone: 2,
     fishRain: 2, beeSwarm: 2, wildHorses: 2, glassFurnaceBlast: 2,
-    leatherRot: 2 };
+    leatherRot: 2, mineCollapse: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -10485,7 +10492,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'spicePriceCrash', 'vassalCharter', 'granaryRats', 'warWidowsPetition',
     'horsePlague', 'rainBridgeBreak', 'lateDecree', 'vassalTributeLate',
     'freeLandDispute', 'prisonerFamily', 'uninvitedGuest', 'marketFire',
-    'irrigationBreach', 'glassFurnaceBlast', 'leatherRot'];
+    'irrigationBreach', 'glassFurnaceBlast', 'leatherRot', 'mineCollapse'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -10767,6 +10774,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'leatherGuildPays', label: 'Gilda kulit menanggung kerugiannya', desc: 'Gilda kulit membayar sendiri pembersihan gudang dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.' },
       { id: 'leatherNewPits', label: 'Bangun lubang samak baru yang bersih', desc: 'Lubang samak baru dibangun jauh dari sumur kota: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.' },
       { id: 'ignore', label: 'Biarkan kulit busuk menekan pasar', desc: 'Tidak ada titah; bau kulit busuk menyebar dan pasar makin gelisah.' }];
+    if (kind === 'miningAudience') return [
+      { id: 'miningDeepShaft', label: 'Danai lorong tambang yang lebih dalam', desc: 'Lorong tambang istana digali lebih dalam di provinsi tambang terkuat: tingkat tambang, infrastruktur, dan stok besi naik, kas membayar.' },
+      { id: 'miningCharter', label: 'Piagam penambang negeri', desc: 'Penambang negeri menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, penambang rakyat menggerutu.' },
+      { id: 'miningSafety', label: 'Penyangga dan ventilasi lorong tambang', desc: 'Penyangga kayu dan ventilasi dipasang di lorong tambang negeri: keresahan turun dan legitimasi naik, kas membayar.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala penambang agung pulang ke tambangnya; galian negeri tetap urusan juru tambang rakyat.' }];
+    if (kind === 'mineCollapse') return [
+      { id: 'mineRescue', label: 'Kerahkan regu penyelamat istana', desc: 'Regu penyelamat, tukang kayu, dan tabib istana menggali penambang yang terjebak: keresahan turun dan legitimasi naik, kas membayar.' },
+      { id: 'mineGuildPays', label: 'Juru tambang menanggung kerugiannya', desc: 'Juru tambang membayar sendiri penggalian dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.' },
+      { id: 'mineNewShaft', label: 'Buka lorong tambang baru yang aman', desc: 'Lorong tambang baru dibuka dengan penyangga kuat: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.' },
+      { id: 'ignore', label: 'Biarkan lorong runtuh apa adanya', desc: 'Tidak ada titah; keluarga penambang menunggu di mulut tambang dan kota makin gelisah.' }];
     if (kind === 'fisheryAudience') return [
       { id: 'fisherySmokehouse', label: 'Bangun gudang pengasinan istana', desc: 'Gudang pengasinan dan garam istana dibangun di provinsi pesisir teramai: ikan awet masuk lumbung, keamanan pangan pesisir naik, kas membayar.' },
       { id: 'fisheryBoats', label: 'Danai armada perahu rakyat', desc: 'Perahu nelayan rakyat diperbaiki dengan dana istana: pendapatan dagang pesisir dan kesetiaan Pedagang naik, kas membayar.' },
@@ -11042,6 +11059,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextMillAudience !== 'number') th.nextMillAudience = now + 28;
     if (typeof th.nextGlassAudience !== 'number') th.nextGlassAudience = now + 30;
     if (typeof th.nextLeatherAudience !== 'number') th.nextLeatherAudience = now + 32;
+    if (typeof th.nextMiningAudience !== 'number') th.nextMiningAudience = now + 34;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
     if (!th.historyAt || typeof th.historyAt !== 'object') th.historyAt = {};
     return th;
@@ -14036,6 +14054,54 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextLeatherAudience = now + 48;
     return true;
   }
+  /* Audiensi Kepala Penambang Agung Istana: provinsi bertambang/
+   * berbesi-beremas, tingkat tambang, dan stok besi-batu nyata. */
+  function maybeMiningDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextMiningAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'miningAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var mines = provs.filter(function (x) {
+      return (x.buildings && (x.buildings.mine || 0) >= 1) ||
+        x.resource === 'iron' || x.resource === 'gold'; });
+    if (!mines.length) { th.nextMiningAudience = now + 12; return false; }
+    var best = mines.slice().sort(function (a, b) {
+      return (((b.buildings && b.buildings.mine) || 0) -
+        ((a.buildings && a.buildings.mine) || 0)) ||
+        (b.population || 0) - (a.population || 0); })[0];
+    var mineTotal = provs.reduce(function (a, x) {
+      return a + ((x.buildings && x.buildings.mine) || 0); }, 0);
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.stewardship || 0) >
+            (chief.stats.stewardship || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala penambang agung istana';
+    var text = 'Baginda, lorong tambang negeri saya periksa sendiri. ' +
+      'Provinsi tambang terkuat ' + best.name +
+      ' kemakmurannya ' + Math.round(best.prosperity || 0) +
+      ' dari seratus, tingkat tambang negeri ' + mineTotal +
+      ', stok besi provinsi itu ' +
+      Math.round((best.stocks && best.stocks.iron) || 0) +
+      ' dan stok batunya ' +
+      Math.round((best.stocks && best.stocks.stone) || 0) +
+      '. Danai lorong yang lebih dalam, segel piagam penambang, ' +
+      'atau pasang penyangga dan ventilasi lorong tambang.';
+    var d = addDecision(state, { kind: 'miningAudience',
+      key: 'miningAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '⛏',
+      provinceId: best.id,
+      choices: decisionChoices('miningAudience'),
+      title: 'Audiensi Kepala Penambang Agung Istana ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala penambang agung dan galian istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextMiningAudience = now + 3; return false; }
+    th.nextMiningAudience = now + 48;
+    return true;
+  }
   /* Audiensi Kepala Pengasinan & Nelayan Agung: provinsi pesisir,
    * pelabuhan, lumbung, dan keamanan pangan pesisir dari state. */
   function maybeFisheryDecision(state, k, th) {
@@ -14339,7 +14405,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['beeAudience', maybeBeeDecision],
       ['millAudience', maybeMillDecision],
       ['glassAudience', maybeGlassDecision],
-      ['leatherAudience', maybeLeatherDecision]
+      ['leatherAudience', maybeLeatherDecision],
+      ['miningAudience', maybeMiningDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -14472,8 +14539,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     add('quake', p.terrain === 'mountains' || p.terrain === 'hills' ? 2 : 1);
     if (p.terrain === 'mountains' || p.terrain === 'hills') add('mine', 2);
     add('migrants', 1); add('festival', 1); add('prodigy', 1); add('scandal', 1);
-    add('bandits', 1);
-    if (p.coastal) add('pirates', 2);
+    /* Hutan larangan diawasi (forestReserveUntil) menahan perampok di
+     * provinsi hutan pemiliknya; mercusuar (lighthouseUntil) menahan
+     * bajak laut di pesisir pemiliknya — janji 60 bulan kartu kini
+     * sungguhan dibaca gerbang event. */
+    var guardK = kg(state, p.ownerId);
+    var forestGuarded = guardK && p.terrain === 'forest' &&
+      typeof guardK.forestReserveUntil === 'number' &&
+      guardK.forestReserveUntil > absMonth(state);
+    var lightGuarded = guardK && p.coastal &&
+      typeof guardK.lighthouseUntil === 'number' &&
+      guardK.lighthouseUntil > absMonth(state);
+    if (!forestGuarded) add('bandits', 1);
+    if (p.coastal && !lightGuarded) add('pirates', 2);
     /* Komet langka dan hanya terasa di ibu kota; pemalsuan lahir di
      * pasar besar, apalagi saat inflasi negeri pemiliknya tinggi. */
     var ownerK = kg(state, p.ownerId);
@@ -14518,7 +14596,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     /* Sungai dibendung hanya di provinsi sungai yang berbatasan
      * negeri hulu lain; kapal karam hanya di pesisir yang ramai. */
     if (p.terrain === 'river' && foreignBorder) add('riverDam', 4);
-    if (p.coastal && p.population > 25000) add('shipwreck', 1);
+    if (p.coastal && p.population > 25000 &&
+        !(typeof (kg(state, p.ownerId) || {}).lighthouseUntil === 'number' &&
+          kg(state, p.ownerId).lighthouseUntil > absMonth(state)))
+      add('shipwreck', 1);
     /* Sengketa warisan lahir di provinsi bergubernur yang gelisah;
      * sumur tercemar di kota padat. */
     if (ownerK && ownerK.governors && ownerK.governors[p.id]) {
@@ -14605,7 +14686,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       add('sandstorm', p.terrain === 'desert' ? 3 : 2);
       if (p.buildings && (p.buildings.market || 0) >= 2) add('sandstorm', 1);
     }
-    if (dry && (p.terrain === 'forest' || p.terrain === 'steppe')) {
+    if (dry && (p.terrain === 'forest' || p.terrain === 'steppe') &&
+        !(p.terrain === 'forest' &&
+          typeof (kg(state, p.ownerId) || {}).forestReserveUntil === 'number' &&
+          kg(state, p.ownerId).forestReserveUntil > absMonth(state))) {
       add('forestFire', p.terrain === 'forest' ? 3 : 2);
       if (p.stocks && (p.stocks.wood || 0) > 25) add('forestFire', 2);
     }
@@ -14841,6 +14925,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
          (p.buildings.workshop || 0) >= 1)) {
       add('glassFurnaceBlast', (p.buildings.workshop || 0) >= 2 ? 3 : 2);
       add('leatherRot', (p.buildings.workshop || 0) >= 2 ? 3 : 2);
+    }
+    /* Tambang hanya runtuh di provinsi bertambang nyata. */
+    if (ownerK && ownerK.alive && p.buildings &&
+        (p.buildings.mine || 0) >= 1) {
+      add('mineCollapse', (p.buildings.mine || 0) >= 2 ? 3 : 2);
     }
     /* Paus hanya terdampar di pantai provinsi pesisir nyata. */
     if (ownerK && ownerK.alive && p.coastal) {
@@ -15218,6 +15307,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.prosperity = clamp(p.prosperity - 0.4 * s, 5, 100);
           if (p.stocks) p.stocks.goods =
             Math.max(0, (p.stocks.goods || 0) * (1 - 0.03 * s));
+        } else if (e.type === 'mineCollapse') {
+          p.unrest = clamp(p.unrest + 0.9 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.4 * s, 5, 100);
+          if (p.stocks) {
+            p.stocks.iron = Math.max(0, (p.stocks.iron || 0) * (1 - 0.03 * s));
+            p.stocks.stone = Math.max(0, (p.stocks.stone || 0) * (1 - 0.03 * s));
+          }
         } else if (e.type === 'whaleStranded') {
           p.unrest = clamp(p.unrest + 1.0 * s, 0, 100);
           p.foodSecurity = clamp((p.foodSecurity || 60) - 0.8 * s, 0, 100);
@@ -15614,7 +15710,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         seasonArr[4] * (hasEv ? eventProdMod(state, p, 'horses', k, evs) : 1) * scarcityMod;
       stocks.horses += prod.horses;
       prod.cloth = labor * stat[5] * buildMarket * work * 1 *
-        seasonArr[5] * (hasEv ? eventProdMod(state, p, 'cloth', k, evs) : 1) * scarcityMod;
+        seasonArr[5] * (hasEv ? eventProdMod(state, p, 'cloth', k, evs) : 1) * scarcityMod *
+        /* Piagam penenun (weaverCharterUntil) menaikkan produksi kain
+         * negeri pemiliknya selama berlaku, bukan hanya sisa tampil. */
+        (k && typeof k.weaverCharterUntil === 'number' &&
+         k.weaverCharterUntil > absMonth(state) ? 1.15 : 1);
       stocks.cloth += prod.cloth;
       prod.spices = labor * stat[6] * buildMarket * work * 1 *
         seasonArr[6] * (hasEv ? eventProdMod(state, p, 'spices', k, evs) : 1) * scarcityMod;
@@ -19372,6 +19472,65 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         }
         msg = 'Lubang samak baru berdiri di ' + (p ? p.name : k.name) +
           ' jauh dari sumur kota; kulit negeri disamak lebih bersih.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'miningDeepShaft' || choiceId === 'miningCharter' ||
+        choiceId === 'miningSafety') {
+      var mnCh = ch(state, d.characterId);
+      var mnName = mnCh ? mnCh.name : 'Kepala penambang agung istana';
+      var mnProv = p || prov(state, k.capitalId);
+      if (choiceId === 'miningDeepShaft') {
+        payOrCredit(state, k, 85);
+        if (mnProv) {
+          mnProv.buildings = mnProv.buildings || {};
+          mnProv.buildings.mine = Math.min(10, (mnProv.buildings.mine || 0) + 1);
+          mnProv.infrastructure = clamp((mnProv.infrastructure || 0) + 2, 0, 100);
+          if (mnProv.stocks) mnProv.stocks.iron =
+            round2((mnProv.stocks.iron || 0) + 15);
+        }
+        msg = 'Lorong tambang yang lebih dalam digali atas daftar galian ' + mnName +
+          '; besi negeri pertama naik sebelum musim tempa.';
+      } else if (choiceId === 'miningCharter') {
+        k.gold = round1(k.gold + 60);
+        if (mnProv) mnProv.unrest = clamp(mnProv.unrest + 2, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+        msg = 'Piagam penambang negeri disegel atas usul ' + mnName +
+          '; bea piagam masuk kas, penambang rakyat menggerutu.';
+      } else {
+        payOrCredit(state, k, 55);
+        if (mnProv) mnProv.unrest = clamp(mnProv.unrest - 3, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        msg = 'Penyangga dan ventilasi lorong tambang dipasang atas rancangan ' + mnName +
+          '; penambang negeri turun dengan napas lebih lega.';
+      }
+    } else if (choiceId === 'mineRescue' || choiceId === 'mineGuildPays' ||
+        choiceId === 'mineNewShaft') {
+      if (choiceId === 'mineRescue') {
+        payOrCredit(state, k, 55);
+        if (p) {
+          p.unrest = clamp(p.unrest - 3, 0, 100);
+          p.prosperity = clamp(p.prosperity + 1, 5, 100);
+        }
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        msg = 'Penambang terjebak di ' + (p ? p.name : k.name) +
+          ' digali regu penyelamat istana; keluarga mereka menyambut di mulut tambang.';
+      } else if (choiceId === 'mineGuildPays') {
+        k.gold = round1(k.gold + 40);
+        if (p) p.prosperity = clamp(p.prosperity - 2, 5, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 4, 0, 100); });
+        msg = 'Juru tambang ' + (p ? p.name : k.name) +
+          ' menanggung sendiri penggalian lorong runtuh; kas menerima ganti ruginya.';
+      } else {
+        payOrCredit(state, k, 105);
+        if (p) {
+          p.infrastructure = clamp((p.infrastructure || 0) + 3, 0, 100);
+          p.prosperity = clamp(p.prosperity + 3, 5, 100);
+          p.unrest = clamp(p.unrest - 2, 0, 100);
+        }
+        msg = 'Lorong tambang baru yang aman dibuka di ' + (p ? p.name : k.name) +
+          ' dengan penyangga kuat; galian negeri berdenyut lagi.';
       }
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'fisherySmokehouse' || choiceId === 'fisheryBoats' ||
@@ -24358,7 +24517,7 @@ var nameVersionSeen = -1;
 
 function register(l, section, dict) {
   if (!dicts[l] || !dict) return;
-  dicts[l][section] = dict;
+  dicts[l][section] = Object.assign({}, dicts[l][section], dict);
   index = null; cache = null;
   if (l === lang) applyDocument();
 }
@@ -27606,7 +27765,6 @@ CivitasI18N.register('ms', 'engine', {
   "Santunan istana dibagikan kepada janda dan yatim prajurit di ": "Bantuan istana dibahagikan kepada balu dan yatim askar di ",
   "Santunan istana untuk keluarga yang gugur: legitimasi dan Pendeta naik, kas membayar nama-nama yang tidak pulang.": "Bantuan istana untuk keluarga yang gugur: keabsahan dan Pendeta naik, perbendaharaan membayar nama-nama yang tidak pulang.",
   "Santuni janda dan yatim prajurit": "Bantu balu dan yatim askar",
-  "sedang berperang": "sedang berperang",
   "sedang damai": "sedang damai",
   "Takhta menolak santunan khusus: kas selamat, legitimasi dan Pendeta jatuh di hadapan daftar nama yang gugur.": "Takhta menolak bantuan khas: perbendaharaan selamat, keabsahan dan Pendeta jatuh di hadapan senarai nama yang gugur.",
   "Tarif perang ditetapkan ": "Kadar perang ditetapkan ",
@@ -28585,6 +28743,46 @@ CivitasI18N.registerPatterns('ms', [
    ' menakluki {0} daripada {1} selepas pengepungan.']
 ]);
 
+
+CivitasI18N.register('ms', 'engine', {
+ " dan stok batunya ": " dan stok batunya ",
+ " dari seratus, tingkat tambang negeri ": " daripada seratus, tingkat lombong negeri ",
+ " dengan penyangga kuat; galian negeri berdenyut lagi.": " dengan penyangga kuat; galian negeri berdenyut lagi.",
+ " digali regu penyelamat istana; keluarga mereka menyambut di mulut tambang.": " digali pasukan penyelamat istana; keluarga mereka menyambut di mulut lombong.",
+ " menanggung sendiri penggalian lorong runtuh; kas menerima ganti ruginya.": " menanggung sendiri penggalian lorong runtuh; perbendaharaan menerima ganti ruginya.",
+ ", kepala penambang agung dan galian istana, menghadap langsung di singgasana.": ", ketua pelombong agung dan galian istana, menghadap langsung di singgahsana.",
+ ", stok besi provinsi itu ": ", stok besi wilayah itu ",
+ ". Danai lorong yang lebih dalam, segel piagam penambang, atau pasang penyangga dan ventilasi lorong tambang.": ". Danai lorong yang lebih dalam, meterai piagam pelombong, atau pasang penyangga dan pengudaraan lorong lombong.",
+ "; bea piagam masuk kas, penambang rakyat menggerutu.": "; duti piagam masuk perbendaharaan, pelombong rakyat merungut.",
+ "; besi negeri pertama naik sebelum musim tempa.": "; besi negeri pertama naik sebelum musim tempa.",
+ "; penambang negeri turun dengan napas lebih lega.": "; pelombong negeri turun dengan nafas lebih lega.",
+ "Audiensi Kepala Penambang Agung Istana ": "Menghadap Ketua Pelombong Agung Istana ",
+ "Baginda, lorong tambang negeri saya periksa sendiri. Provinsi tambang terkuat ": "Baginda, lorong lombong negeri saya periksa sendiri. Wilayah lombong paling kuat ",
+ "Biarkan lorong runtuh apa adanya": "Biarkan lorong runtuh apa adanya",
+ "Buka lorong tambang baru yang aman": "Buka lorong lombong baharu yang selamat",
+ "Danai lorong tambang yang lebih dalam": "Danai lorong lombong yang lebih dalam",
+ "Juru tambang ": "Juru lombong ",
+ "Juru tambang membayar sendiri penggalian dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.": "Juru lombong membayar sendiri penggalian dan menyetor ganti rugi ke istana: perbendaharaan bertambah, kesetiaan Pedagang turun.",
+ "Juru tambang menanggung kerugiannya": "Juru lombong menanggung kerugiannya",
+ "Kepala penambang agung istana": "Ketua pelombong agung istana",
+ "Kepala penambang agung pulang ke tambangnya; galian negeri tetap urusan juru tambang rakyat.": "Ketua pelombong agung pulang ke lombongnya; galian negeri tetap urusan juru lombong rakyat.",
+ "Kerahkan regu penyelamat istana": "Kerahkan pasukan penyelamat istana",
+ "Lorong dalam tambang runtuh dan penambang terjebak di bawah tanah; keluarga penambang, juru tambang, dan rakyat kota tambang menunggu titah takhta sebelum udara habis.": "Lorong dalam lombong runtuh dan pelombong terperangkap di bawah tanah; keluarga pelombong, juru lombong, dan rakyat bandar lombong menunggu titah takhta sebelum udara habis.",
+ "Lorong tambang baru dibuka dengan penyangga kuat: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "Lorong lombong baharu dibuka dengan penyangga kuat: infrastruktur dan kemakmuran wilayah naik, perbendaharaan membayar mahal.",
+ "Lorong tambang baru yang aman dibuka di ": "Lorong lombong baharu yang selamat dibuka di ",
+ "Lorong tambang istana digali lebih dalam di provinsi tambang terkuat: tingkat tambang, infrastruktur, dan stok besi naik, kas membayar.": "Lorong lombong istana digali lebih dalam di wilayah lombong paling kuat: tingkat lombong, infrastruktur, dan stok besi naik, perbendaharaan membayar.",
+ "Lorong tambang yang lebih dalam digali atas daftar galian ": "Lorong lombong yang lebih dalam digali atas daftar galian ",
+ "Penambang negeri menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, penambang rakyat menggerutu.": "Pelombong negeri menerima piagam istana dan membayar duti piagam: perbendaharaan dan kesetiaan Pedagang naik, pelombong rakyat merungut.",
+ "Penambang terjebak di ": "Pelombong terperangkap di ",
+ "Penyangga dan ventilasi lorong tambang": "Penyangga dan pengudaraan lorong lombong",
+ "Penyangga dan ventilasi lorong tambang dipasang atas rancangan ": "Penyangga dan pengudaraan lorong lombong dipasang atas rancangan ",
+ "Penyangga kayu dan ventilasi dipasang di lorong tambang negeri: keresahan turun dan legitimasi naik, kas membayar.": "Penyangga kayu dan pengudaraan dipasang di lorong lombong negeri: keresahan turun dan keabsahan naik, perbendaharaan membayar.",
+ "Piagam penambang negeri": "Piagam pelombong negeri",
+ "Piagam penambang negeri disegel atas usul ": "Piagam pelombong negeri dimeterai atas usul ",
+ "Regu penyelamat, tukang kayu, dan tabib istana menggali penambang yang terjebak: keresahan turun dan legitimasi naik, kas membayar.": "Pasukan penyelamat, tukang kayu, dan tabib istana menggali pelombong yang terperangkap: keresahan turun dan keabsahan naik, perbendaharaan membayar.",
+ "Tambang Runtuh di Lorong Dalam": "Lombong Runtuh di Lorong Dalam",
+ "Tidak ada titah; keluarga penambang menunggu di mulut tambang dan kota makin gelisah.": "Tiada titah; keluarga pelombong menunggu di mulut lombong dan bandar makin gelisah."
+});
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui".
@@ -31493,6 +31691,35 @@ CivitasI18N.register('ms', 'ui', {
   "Tebus · ": "Tebus · "
 });
 
+
+CivitasI18N.register('ms', 'ui', {
+ " dari 100 — buka Politik\"  ": " daripada 100 — buka Politik\"  ",
+ " provinsi — buka Kerajaan\"  ": " wilayah — buka Kerajaan\"  ",
+ " · stok batu ": " · stok batu ",
+ " · stok besi ": " · stok besi ",
+ " — buka Ekonomi": " — buka Ekonomi",
+ " — buka Ekonomi\"  ": " — buka Ekonomi\"  ",
+ " — buka Ikhtisar": " — buka Ikhtisar",
+ ", yang pertama dilaporkan kepala penambang agung di singgasana.": ", yang pertama dilaporkan ketua pelombong agung di singgahsana.",
+ "; lorong dalam, piagam penambang, dan penyangga lorong diputuskan di Audiensi Kepala Penambang Agung. ": "; lorong dalam, piagam pelombong, dan penyangga lorong diputuskan semasa Menghadap Ketua Pelombong Agung. ",
+ "Belum ada provinsi tambang untuk digali.": "Belum ada wilayah lombong untuk digali.",
+ "Berperang — buka Militer": "Berperang — buka Ketenteraan",
+ "Buku Tambang & Galian": "Buku Lombong & Galian",
+ "Negeri ini belum punya provinsi bertambang atau berbesi-beremas.": "Negeri ini belum punya wilayah berlombong atau berbesi-beremas.",
+ "Pengaruh ": "Pengaruh ",
+ "Provinsi tambang negeri ": "Wilayah lombong negeri ",
+ "Provinsi tambang terkuat kini ": "Wilayah lombong paling kuat kini ",
+ "sedang berperang": "sedang berperang",
+ "sumber daya ": "sumber daya ",
+ "tambang ": "lombong ",
+ "Utang ": "Hutang "
+});
+
+CivitasI18N.register('ms', 'ui', {
+ "Kepala Penambang Agung": "Ketua Pelombong Agung",
+ "Kepala Pengrajin Kulit": "Ketua Pengrajin Kulit",
+ "provinsi bertambang atau berbesi-beremas hidup": "wilayah berlombong atau berbesi-beremas hidup"
+});
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map".
@@ -34507,7 +34734,6 @@ CivitasI18N.register('en', 'engine', {
   "Santunan istana dibagikan kepada janda dan yatim prajurit di ": "Palace support is distributed to soldiers' widows and orphans in ",
   "Santunan istana untuk keluarga yang gugur: legitimasi dan Pendeta naik, kas membayar nama-nama yang tidak pulang.": "Palace support for the families of the fallen: legitimacy and the Clergy rise, the treasury pays for the names that did not come home.",
   "Santuni janda dan yatim prajurit": "Support soldiers' widows and orphans",
-  "sedang berperang": "is at war",
   "sedang damai": "is at peace",
   "Takhta menolak santunan khusus: kas selamat, legitimasi dan Pendeta jatuh di hadapan daftar nama yang gugur.": "The throne refuses special support: the treasury is spared, legitimacy and the Clergy fall before the list of the fallen.",
   "Tarif perang ditetapkan ": "The wartime rate is set at ",
@@ -35509,6 +35735,46 @@ CivitasI18N.registerPatterns('en', [
    ' conquered {0} from {1} after a siege.']
 ]);
 
+
+CivitasI18N.register('en', 'engine', {
+ " dan stok batunya ": " and its stone stock ",
+ " dari seratus, tingkat tambang negeri ": " of a hundred, the realm's mine levels ",
+ " dengan penyangga kuat; galian negeri berdenyut lagi.": " with strong supports; the realm's digging beats again.",
+ " digali regu penyelamat istana; keluarga mereka menyambut di mulut tambang.": " were dug out by palace rescue crews; their families greeted them at the mine mouth.",
+ " menanggung sendiri penggalian lorong runtuh; kas menerima ganti ruginya.": " bore the collapsed-gallery digging itself; the treasury received its compensation.",
+ ", kepala penambang agung dan galian istana, menghadap langsung di singgasana.": ", chief of the palace miners and excavations, appears in person at the throne.",
+ ", stok besi provinsi itu ": ", that province's iron stock ",
+ ". Danai lorong yang lebih dalam, segel piagam penambang, atau pasang penyangga dan ventilasi lorong tambang.": ". Fund a deeper gallery, seal a miners' charter, or fit supports and ventilation in the mine galleries.",
+ "; bea piagam masuk kas, penambang rakyat menggerutu.": "; the charter fee entered the treasury, and common miners grumble.",
+ "; besi negeri pertama naik sebelum musim tempa.": "; the realm's first iron rose before the forging season.",
+ "; penambang negeri turun dengan napas lebih lega.": "; the realm's miners descend breathing more easily.",
+ "Audiensi Kepala Penambang Agung Istana ": "Audience with the Palace Chief Miner ",
+ "Baginda, lorong tambang negeri saya periksa sendiri. Provinsi tambang terkuat ": "Your Majesty, I inspected the realm's mine galleries myself. The strongest mining province ",
+ "Biarkan lorong runtuh apa adanya": "Leave the collapsed gallery as it is",
+ "Buka lorong tambang baru yang aman": "Open a new safe mine gallery",
+ "Danai lorong tambang yang lebih dalam": "Fund a deeper mine gallery",
+ "Juru tambang ": "The mine masters of ",
+ "Juru tambang membayar sendiri penggalian dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.": "The mine masters pay for the digging themselves and deposit compensation to the palace: the treasury grows, Merchant loyalty falls.",
+ "Juru tambang menanggung kerugiannya": "The mine masters bear their own loss",
+ "Kepala penambang agung istana": "Palace chief miner",
+ "Kepala penambang agung pulang ke tambangnya; galian negeri tetap urusan juru tambang rakyat.": "The chief miner returns to his mine; the realm's digging remains the people's mine masters' affair.",
+ "Kerahkan regu penyelamat istana": "Deploy the palace rescue crews",
+ "Lorong dalam tambang runtuh dan penambang terjebak di bawah tanah; keluarga penambang, juru tambang, dan rakyat kota tambang menunggu titah takhta sebelum udara habis.": "A deep mine gallery has collapsed and miners are trapped underground; miners' families, mine masters, and the mining town await the throne's decree before the air runs out.",
+ "Lorong tambang baru dibuka dengan penyangga kuat: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "A new mine gallery is opened with strong supports: provincial infrastructure and prosperity rise, the treasury pays dearly.",
+ "Lorong tambang baru yang aman dibuka di ": "A new safe mine gallery was opened in ",
+ "Lorong tambang istana digali lebih dalam di provinsi tambang terkuat: tingkat tambang, infrastruktur, dan stok besi naik, kas membayar.": "The palace mine gallery is dug deeper in the strongest mining province: mine level, infrastructure, and iron stock rise, the treasury pays.",
+ "Lorong tambang yang lebih dalam digali atas daftar galian ": "A deeper mine gallery was dug to the excavation list of ",
+ "Penambang negeri menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, penambang rakyat menggerutu.": "The realm's miners receive a palace charter and pay the charter fee: treasury and Merchant loyalty rise, common miners grumble.",
+ "Penambang terjebak di ": "The trapped miners of ",
+ "Penyangga dan ventilasi lorong tambang": "Supports and ventilation for the mine galleries",
+ "Penyangga dan ventilasi lorong tambang dipasang atas rancangan ": "Mine-gallery supports and ventilation were fitted to the design of ",
+ "Penyangga kayu dan ventilasi dipasang di lorong tambang negeri: keresahan turun dan legitimasi naik, kas membayar.": "Timber supports and ventilation are fitted in the realm's mine galleries: unrest falls and legitimacy rises, the treasury pays.",
+ "Piagam penambang negeri": "Charter for the realm's miners",
+ "Piagam penambang negeri disegel atas usul ": "The realm miners' charter was sealed at the proposal of ",
+ "Regu penyelamat, tukang kayu, dan tabib istana menggali penambang yang terjebak: keresahan turun dan legitimasi naik, kas membayar.": "Palace rescue crews, carpenters, and physicians dig out the trapped miners: unrest falls and legitimacy rises, the treasury pays.",
+ "Tambang Runtuh di Lorong Dalam": "Mine Collapse in the Deep Gallery",
+ "Tidak ada titah; keluarga penambang menunggu di mulut tambang dan kota makin gelisah.": "No decree; miners' families wait at the mine mouth and the town grows more restless."
+});
 
 /* CIVITAS: DYNASTIES — kamus English / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui"
@@ -38515,6 +38781,35 @@ CivitasI18N.registerPatterns('en', [
   [' emas. Kas bulanan kini ', ' gold. The monthly treasury is now ']
 ]);
 
+
+CivitasI18N.register('en', 'ui', {
+ " dari 100 — buka Politik\"  ": " of 100 — open Politics\"  ",
+ " provinsi — buka Kerajaan\"  ": " provinces — open Kingdom\"  ",
+ " · stok batu ": " · stone stock ",
+ " · stok besi ": " · iron stock ",
+ " — buka Ekonomi": " — open Economy",
+ " — buka Ekonomi\"  ": " — open Economy\"  ",
+ " — buka Ikhtisar": " — open Overview",
+ ", yang pertama dilaporkan kepala penambang agung di singgasana.": ", the first reported by the chief miner at the throne.",
+ "; lorong dalam, piagam penambang, dan penyangga lorong diputuskan di Audiensi Kepala Penambang Agung. ": "; the deep gallery, miners' charter, and gallery supports are decided at the Chief Miner's Audience. ",
+ "Belum ada provinsi tambang untuk digali.": "No mining province yet to dig.",
+ "Berperang — buka Militer": "At war — open Military",
+ "Buku Tambang & Galian": "Book of Mines & Excavations",
+ "Negeri ini belum punya provinsi bertambang atau berbesi-beremas.": "This realm has no mining or iron-and-gold province yet.",
+ "Pengaruh ": "Influence ",
+ "Provinsi tambang negeri ": "Mining provinces of the realm: ",
+ "Provinsi tambang terkuat kini ": "The strongest mining province is now ",
+ "sedang berperang": "at war",
+ "sumber daya ": "resource ",
+ "tambang ": "mine ",
+ "Utang ": "Debt "
+});
+
+CivitasI18N.register('en', 'ui', {
+ "Kepala Penambang Agung": "Chief Miner",
+ "Kepala Pengrajin Kulit": "Chief Leatherworker",
+ "provinsi bertambang atau berbesi-beremas hidup": "a mining or iron-and-gold province lives"
+});
 
 /* CIVITAS: DYNASTIES — kamus English / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map"
@@ -41530,7 +41825,6 @@ CivitasI18N.register('zh', 'engine', {
   "Santunan istana dibagikan kepada janda dan yatim prajurit di ": "宫廷抚恤发放给",
   "Santunan istana untuk keluarga yang gugur: legitimasi dan Pendeta naik, kas membayar nama-nama yang tidak pulang.": "为阵亡者家属提供宫廷抚恤：合法性与祭司好感上升，国库为未能归家的名字付出代价。",
   "Santuni janda dan yatim prajurit": "抚恤士兵遗孀与孤儿",
-  "sedang berperang": "正在交战",
   "sedang damai": "处于和平",
   "Takhta menolak santunan khusus: kas selamat, legitimasi dan Pendeta jatuh di hadapan daftar nama yang gugur.": "王座拒绝特别抚恤：国库得以保全，合法性与祭司好感在阵亡名单前跌落。",
   "Tarif perang ditetapkan ": "战时税率定为 ",
@@ -42543,6 +42837,46 @@ CivitasI18N.registerPatterns('zh', [
    ' 经围城后从{1}手中征服了{0}。']
 ]);
 
+
+CivitasI18N.register('zh', 'engine', {
+ " dan stok batunya ": "，石材库存 ",
+ " dari seratus, tingkat tambang negeri ": "（满分一百），王国矿井等级 ",
+ " dengan penyangga kuat; galian negeri berdenyut lagi.": "，配有坚固支护；王国的开采再次活跃。",
+ " digali regu penyelamat istana; keluarga mereka menyambut di mulut tambang.": "已被宫廷救援队挖出；家人在矿口迎接他们。",
+ " menanggung sendiri penggalian lorong runtuh; kas menerima ganti ruginya.": "自行承担了坍塌巷道的挖掘；国库收到了赔偿。",
+ ", kepala penambang agung dan galian istana, menghadap langsung di singgasana.": "，宫廷矿工与开采主管，亲自来到王座前觐见。",
+ ", stok besi provinsi itu ": "，该省铁库存 ",
+ ". Danai lorong yang lebih dalam, segel piagam penambang, atau pasang penyangga dan ventilasi lorong tambang.": "。请资助更深的巷道、封授矿工特许状，或为矿井巷道安装支护与通风。",
+ "; bea piagam masuk kas, penambang rakyat menggerutu.": "；特许费进入国库，平民矿工们颇有怨言。",
+ "; besi negeri pertama naik sebelum musim tempa.": "；王国的第一批铁在锻造季前出矿。",
+ "; penambang negeri turun dengan napas lebih lega.": "；王国矿工下井时呼吸更顺畅。",
+ "Audiensi Kepala Penambang Agung Istana ": "宫廷首席矿工觐见 ",
+ "Baginda, lorong tambang negeri saya periksa sendiri. Provinsi tambang terkuat ": "陛下，我亲自检查了王国的矿井巷道。最强的采矿省份",
+ "Biarkan lorong runtuh apa adanya": "任由坍塌巷道不管",
+ "Buka lorong tambang baru yang aman": "开辟新的安全矿井巷道",
+ "Danai lorong tambang yang lebih dalam": "资助更深的矿井巷道",
+ "Juru tambang ": "矿主（",
+ "Juru tambang membayar sendiri penggalian dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.": "矿主自行支付挖掘费用并向宫廷缴纳赔偿：国库增加，商人忠诚下降。",
+ "Juru tambang menanggung kerugiannya": "矿主自担损失",
+ "Kepala penambang agung istana": "宫廷首席矿工",
+ "Kepala penambang agung pulang ke tambangnya; galian negeri tetap urusan juru tambang rakyat.": "首席矿工回到矿场；王国的开采仍是平民矿主的事务。",
+ "Kerahkan regu penyelamat istana": "派遣宫廷救援队",
+ "Lorong dalam tambang runtuh dan penambang terjebak di bawah tanah; keluarga penambang, juru tambang, dan rakyat kota tambang menunggu titah takhta sebelum udara habis.": "矿井深巷坍塌，矿工被困地下；矿工家属、矿主与矿镇百姓等待王座旨意，以免空气耗尽。",
+ "Lorong tambang baru dibuka dengan penyangga kuat: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "新的矿井巷道以坚固支护开辟：省份基础设施与繁荣上升，国库付出高价。",
+ "Lorong tambang baru yang aman dibuka di ": "新的安全矿井巷道已开辟于",
+ "Lorong tambang istana digali lebih dalam di provinsi tambang terkuat: tingkat tambang, infrastruktur, dan stok besi naik, kas membayar.": "宫廷矿井巷道在最强采矿省份挖得更深：矿井等级、基础设施与铁库存上升，国库支付。",
+ "Lorong tambang yang lebih dalam digali atas daftar galian ": "更深的矿井巷道已按开采清单挖掘，清单出自",
+ "Penambang negeri menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, penambang rakyat menggerutu.": "王国矿工获得宫廷特许状并缴纳特许费：国库与商人忠诚上升，平民矿工颇有怨言。",
+ "Penambang terjebak di ": "被困矿工（",
+ "Penyangga dan ventilasi lorong tambang": "矿井巷道支护与通风",
+ "Penyangga dan ventilasi lorong tambang dipasang atas rancangan ": "矿井巷道支护与通风已按设计安装，设计者为",
+ "Penyangga kayu dan ventilasi dipasang di lorong tambang negeri: keresahan turun dan legitimasi naik, kas membayar.": "王国矿井巷道安装木支护与通风：动荡下降，合法性上升，国库支付。",
+ "Piagam penambang negeri": "王国矿工特许状",
+ "Piagam penambang negeri disegel atas usul ": "王国矿工特许状已按提议封授，提议者为",
+ "Regu penyelamat, tukang kayu, dan tabib istana menggali penambang yang terjebak: keresahan turun dan legitimasi naik, kas membayar.": "宫廷救援队、木匠与医师挖掘被困矿工：动荡下降，合法性上升，国库支付。",
+ "Tambang Runtuh di Lorong Dalam": "深巷矿井坍塌",
+ "Tidak ada titah; keluarga penambang menunggu di mulut tambang dan kota makin gelisah.": "没有旨意；矿工家属在矿口等待，城镇愈发不安。"
+});
 
 /* CIVITAS: DYNASTIES — kamus 中文 / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui"
@@ -45505,6 +45839,35 @@ CivitasI18N.registerPatterns('zh', [
   [' emas. Kas bulanan kini ', '黄金。每月金库现为 ']
 ]);
 
+
+CivitasI18N.register('zh', 'ui', {
+ " dari 100 — buka Politik\"  ": "（满分100）— 打开政治\"  ",
+ " provinsi — buka Kerajaan\"  ": " 个省份 — 打开王国\"  ",
+ " · stok batu ": " · 石材库存 ",
+ " · stok besi ": " · 铁库存 ",
+ " — buka Ekonomi": " — 打开经济",
+ " — buka Ekonomi\"  ": " — 打开经济\"  ",
+ " — buka Ikhtisar": " — 打开概览",
+ ", yang pertama dilaporkan kepala penambang agung di singgasana.": "，是首席矿工在王座前首先报告的省份。",
+ "; lorong dalam, piagam penambang, dan penyangga lorong diputuskan di Audiensi Kepala Penambang Agung. ": "；深巷、矿工特许状与巷道支护都在首席矿工觐见时决定。",
+ "Belum ada provinsi tambang untuk digali.": "尚无采矿省份可开采。",
+ "Berperang — buka Militer": "交战中 — 打开军事",
+ "Buku Tambang & Galian": "矿井与开采之书",
+ "Negeri ini belum punya provinsi bertambang atau berbesi-beremas.": "该王国尚无采矿或产铁产金省份。",
+ "Pengaruh ": "影响力 ",
+ "Provinsi tambang negeri ": "王国采矿省份 ",
+ "Provinsi tambang terkuat kini ": "如今最强的采矿省份是",
+ "sedang berperang": "交战中",
+ "sumber daya ": "资源 ",
+ "tambang ": "矿井 ",
+ "Utang ": "债务 "
+});
+
+CivitasI18N.register('zh', 'ui', {
+ "Kepala Penambang Agung": "首席矿工",
+ "Kepala Pengrajin Kulit": "首席皮匠",
+ "provinsi bertambang atau berbesi-beremas hidup": "有采矿或产铁产金省份"
+});
 
 /* CIVITAS: DYNASTIES — kamus 中文 / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map"
@@ -51521,21 +51884,27 @@ function hudHTML() {
         ' krisis belum ditanggapi — buka Ekonomi" title="' + crisisOpen.length +
         ' krisis belum ditanggapi — buka Ekonomi">' + icon('shield') +
         '<span class="k">Krisis</span><b>' + crisisOpen.length + '</b></button>' : '') +
-      '<span class="pill" data-pill="kas" title="' + (k ? 'Kas kerajaan' : 'Emas pribadi') + '">' +
-        icon('coin') + '<span class="k">' + (k ? 'Kas' : 'Emas pribadi') + '</span>' + num(gold) + '</span>' +
-      (k ? '<span class="pill" data-pill="legitimasi" title="Legitimasi ' + num(k.legitimacy) + ' dari 100">' +
+      '<button class="pill" data-act="tab" data-v="economy" data-pill="kas" aria-label="' +
+        (k ? 'Kas kerajaan' : 'Emas pribadi') + ' ' + num(gold) + ' — buka Ekonomi" title="' +
+        (k ? 'Kas kerajaan' : 'Emas pribadi') + '">' +
+        icon('coin') + '<span class="k">' + (k ? 'Kas' : 'Emas pribadi') + '</span>' + num(gold) + '</button>' +
+      (k ? '<button class="pill" data-act="tab" data-v="politics" data-pill="legitimasi" aria-label="Legitimasi ' +
+             num(k.legitimacy) + ' dari 100 — buka Politik" title="Legitimasi ' + num(k.legitimacy) + ' dari 100">' +
              icon('shield') + '<span class="k k-full">Legitimasi</span><span class="k k-short">Leg.</span>' +
-             num(k.legitimacy) + '</span>' +
-           '<span class="pill" data-pill="provinsi" title="' + provs + ' provinsi">' + icon('map') +
-             '<span class="k k-full">Provinsi</span><span class="k k-short">Prov.</span>' + provs + '</span>' +
+             num(k.legitimacy) + '</button>' +
+           '<button class="pill" data-act="tab" data-v="kingdom" data-pill="provinsi" aria-label="' + provs +
+             ' provinsi — buka Kerajaan" title="' + provs + ' provinsi">' + icon('map') +
+             '<span class="k k-full">Provinsi</span><span class="k k-short">Prov.</span>' + provs + '</button>' +
            '<button class="pill pill-throne" data-act="throne-council" data-pill="rapat" ' +
              'aria-label="Panggil rapat di singgasana">' + icon('crown') + 'Rapat</button>'
-         : '<span class="pill" data-pill="pengaruh">' + icon('seal') + '<span class="k">Pengaruh</span>' +
-             num(S.player.influence) + '</span>') +
-      (playerAtWar() ? '<span class="pill" data-pill="perang" style="border-color:#b04046;color:#f0c0b8">' +
-        icon('sword') + 'Berperang</span>' : '') +
-      (k && k.debt > 0 ? '<span class="pill" data-pill="utang">' + icon('scroll') +
-        '<span class="k">Utang</span>' + num(k.debt) + '</span>' : '') +
+         : '<button class="pill" data-act="tab" data-v="overview" data-pill="pengaruh" aria-label="Pengaruh ' +
+             num(S.player.influence) + ' — buka Ikhtisar">' + icon('seal') + '<span class="k">Pengaruh</span>' +
+             num(S.player.influence) + '</button>') +
+      (playerAtWar() ? '<button class="pill" data-act="tab" data-v="military" data-pill="perang" aria-label="Berperang — buka Militer" style="border-color:#b04046;color:#f0c0b8">' +
+        icon('sword') + 'Berperang</button>' : '') +
+      (k && k.debt > 0 ? '<button class="pill" data-act="tab" data-v="economy" data-pill="utang" aria-label="Utang ' +
+        num(k.debt) + ' — buka Ekonomi">' + icon('scroll') +
+        '<span class="k">Utang</span>' + num(k.debt) + '</button>' : '') +
       (hasPremium() ? '<span class="pill pill-premium" data-pill="premium">◆<span class="k">Premium</span></span>' : '') +
       /* nama era mesin sudah diawali "Era" — label kedua hanya
          memakan lebar bilah HP yang sempit */
@@ -51564,15 +51933,17 @@ function renderGame() {
   portraitScreenReset(); portraitKeep = true;   /* HUD + tab = satu layar potret */
   var waiting = pendingList().length, atWar = playerAtWar();
   app.innerHTML = '<header class="hud" id="hud">' + hudHTML() + '</header>' +
-    '<nav class="tabs" aria-label="Bagian permainan"><div class="tabs-in">' +
+    '<nav class="tabs" aria-label="Bagian permainan"><div class="tabs-in" role="tablist">' +
     TABS.map(function (t) {
       /* Lencana keadaan: perang dan keputusan menunggu terlihat walau
          pill-nya sedang di ujung bilah yang digeser. */
       var badge = t[0] === 'military' && atWar
-        ? '<span class="tab-dot war" title="Dinastimu sedang berperang"></span>'
+        ? '<span class="tab-dot war" title="Dinastimu sedang berperang"></span>' +
+          '<span class="sr-only">sedang berperang</span>'
         : t[0] === 'overview' && waiting
-          ? '<span class="tab-dot" title="' + waiting + ' keputusan menunggu">' + waiting + '</span>' : '';
-      return '<button class="tab" data-act="tab" data-v="' + t[0] + '" aria-selected="' +
+          ? '<span class="tab-dot" title="' + waiting + ' keputusan menunggu">' + waiting + '</span>' +
+            '<span class="sr-only">' + waiting + ' keputusan menunggu</span>' : '';
+      return '<button class="tab" role="tab" data-act="tab" data-v="' + t[0] + '" aria-selected="' +
         (tab === t[0]) + '">' + icon(t[2]) + t[1] + badge + '</button>';
     }).join('') + '</div>' + edgeFades() + '</nav><div class="game" id="content"></div>';
   renderTab();
@@ -56972,7 +57343,7 @@ function viewEconomy() {
     creditorPanelHTML(k) +
     '</div></div>' + seasonGranaryBookHTML(k) + seasonCalendarHTML(k) + gateBookHTML(k) +
     waterBookHTML(k) + forestBookHTML(k) + honeyBookHTML(k) +
-    stockBookHTML(k) + glassBookHTML(k) + leatherBookHTML(k) +
+    stockBookHTML(k) + glassBookHTML(k) + leatherBookHTML(k) + miningBookHTML(k) +
     priceBoardHTML(k) +
     economySprintHTML(k) + '</div>';
 }
@@ -58157,7 +58528,9 @@ var AUDIENCE_BOOK = [
   ['saltAudience', 'Kepala Gudang Garam', 'provinsi pesisir hidup'],
   ['beeAudience', 'Kepala Peternak Lebah', 'provinsi berhutan atau berpadang hidup'],
   ['millAudience', 'Kepala Penggiling Agung', 'provinsi berpadang hidup'],
-  ['glassAudience', 'Kepala Pembuat Kaca', 'provinsi berpasar atau berbengkel hidup']
+  ['glassAudience', 'Kepala Pembuat Kaca', 'provinsi berpasar atau berbengkel hidup'],
+  ['leatherAudience', 'Kepala Pengrajin Kulit', 'provinsi berpasar atau berbengkel hidup'],
+  ['miningAudience', 'Kepala Penambang Agung', 'provinsi bertambang atau berbesi-beremas hidup']
 ];
 /* Buku Sumpah Perlindungan: riwayat sumpah vasal pemain sendiri —
  * tuan, lama sumpah, bonus diterima, upeti yang sungguh terbayar,
@@ -58742,6 +59115,42 @@ function leatherBookHTML(k) {
         ', yang pertama dilaporkan kepala pengrajin kulit di singgasana.'
       : 'Negeri ini belum punya provinsi berpasar atau berbengkel.') + '</p>' +
     (rows || '<p class="small muted">Belum ada provinsi kulit untuk menyamak kulitnya.</p>') +
+    '</div>';
+}
+/* Buku Tambang & Galian: provinsi bertambang/berbesi-beremas negeri,
+ * tingkat tambang, sumber daya, dan stok besi-batu — angka yang sama
+ * dengan yang dibaca Audiensi Kepala Penambang Agung. */
+function miningBookHTML(k) {
+  if (!k) return '';
+  var mines = provsOf(k.id).filter(function (x) {
+    return (x.buildings && (x.buildings.mine || 0) >= 1) ||
+      x.resource === 'iron' || x.resource === 'gold';
+  }).sort(function (a, b) {
+    return (((b.buildings && b.buildings.mine) || 0) -
+      ((a.buildings && a.buildings.mine) || 0)) ||
+      (b.population || 0) - (a.population || 0);
+  });
+  var rows = mines.slice(0, 6).map(function (x) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x.name) + ' <span class="chip">tambang ' +
+      num((x.buildings && x.buildings.mine) || 0) +
+      '</span></div>' +
+      '<div class="small muted">sumber daya ' +
+      esc(constName(E.RESOURCES, x.resource)) + ' · stok besi ' +
+      num(Math.round((x.stocks && x.stocks.iron) || 0)) +
+      ' · stok batu ' + num(Math.round((x.stocks && x.stocks.stone) || 0)) +
+      ' · keresahan ' + num(Math.round(x.unrest || 0)) +
+      '</div></div></div>';
+  }).join('');
+  return '<div class="panel" id="mining-book"><h2>Buku Tambang &amp; Galian</h2>' +
+    '<p class="small muted">Provinsi tambang negeri ' + num(mines.length) +
+    '; lorong dalam, piagam penambang, dan penyangga lorong diputuskan di ' +
+    'Audiensi Kepala Penambang Agung. ' +
+    (mines.length
+      ? 'Provinsi tambang terkuat kini ' + esc(mines[0].name) +
+        ', yang pertama dilaporkan kepala penambang agung di singgasana.'
+      : 'Negeri ini belum punya provinsi bertambang atau berbesi-beremas.') + '</p>' +
+    (rows || '<p class="small muted">Belum ada provinsi tambang untuk digali.</p>') +
     '</div>';
 }
 /* Label tebusan jujur sumber bayar (audit UI 21:51: label selalu
