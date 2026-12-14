@@ -1604,7 +1604,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'rainBridgeBreak', name: 'Jembatan Putus Musim Hujan', icon: '🌧', desc: 'Hujan berhari-hari menggerus tiang jembatan provinsi sampai ambruk ke sungai; karavan, pangan, dan utusan terputus di dua tepi.' },
     { id: 'neighborGranaryOverflow', name: 'Lumbung Tetangga Meluap', icon: '🌾', desc: 'Panen negeri tetangga melimpah sampai lumbung mereka meluap; karavan pangan murah menyeberang perbatasan mencari pembeli sebelum gabah membusuk.' },
     { id: 'pilgrimProcession', name: 'Rombongan Ziarah Besar', icon: '🕯', desc: 'Ribuan peziarah berdatangan ke ibu kota yang imannya bersatu: jalan penuh panji, dapur umum, dan saudagar yang mengikuti rombongan.' },
-    { id: 'lateDecree', name: 'Surat Perintah Terlambat', icon: '✉', desc: 'Titah istana tiba di provinsi sesudah musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gubernur menunggu siapa yang disalahkan.' }
+    { id: 'lateDecree', name: 'Surat Perintah Terlambat', icon: '✉', desc: 'Titah istana tiba di provinsi sesudah musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gubernur menunggu siapa yang disalahkan.' },
+    { id: 'vassalTributeLate', name: 'Upeti Vasal Terlambat', icon: '🐎', desc: 'Gerobak upeti vasal terkuat tidak tiba musim ini: jalan rusak, panen seret, atau penguasanya sedang menguji kesabaran tuan feodalnya.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -8255,6 +8256,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (absMonth(state) - (k.envoyAt.vassalize || -99999) < 6) {
           return no('Utusan penundukan baru saja berkeliling; beri enam bulan sebelum menuntut sumpah vasal berikutnya.');
         }
+        if (absMonth(state) - (k.envoyAt['vassalizeRefused:' + target.id] || -99999) < 12) {
+          return no(target.name + ' baru saja menolak sumpah vasal tahun ini; utusan kedua hanya akan ditertawakan. Perkuat pasukan atau perbaiki nama baikmu, lalu coba tahun depan.');
+        }
         /* Dulu negeri yang provinsinya sekadar lebih banyak bisa memvasal
          * siapa pun dengan satu ketukan. Penundukan tanpa perang butuh
          * keunggulan pasukan yang benar-benar menakutkan. */
@@ -8275,7 +8279,29 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             '(keunggulan pasukanmu ' + Math.round(vRatio * 100) + '%, butuh 145%). ' +
             'Perkuat pasukan atau menangkan perang penundukan.');
         }
+        /* Penundukan damai bukan ketukan gratis deterministik:
+         * hadiah penundukan hangus apa pun hasilnya, dan negeri
+         * sasaran menimbang keunggulan pasukan, nama baik tuan,
+         * dan watak agresifnya sendiri sebelum bersumpah. */
+        var vassalGift = 60 + 15 * kingdomProvinces(state, target.id).length;
+        if (k.gold < vassalGift) {
+          return no('Hadiah penundukan untuk ' + target.name + ' butuh ' +
+            vassalGift + ' emas di kas; sumpah vasal tidak dibeli dengan janji kosong.');
+        }
+        k.gold = round1(k.gold - vassalGift);
         k.envoyAt.vassalize = absMonth(state);
+        var vAccept = clamp(0.15 + (vRatio - 1.45) * 0.55 +
+          ((k.reputation || 62) - 62) / 200 -
+          ((target.personality || {}).aggression == null ? 0.5 :
+            target.personality.aggression) * 0.2, 0.05, 0.9);
+        if (!chance(state, vAccept)) {
+          k.envoyAt['vassalizeRefused:' + target.id] = absMonth(state);
+          ensureKingdomV2(state, target);
+          target.casusBelli[k.id] = state.date.year + 3;
+          return no(target.name + ' menolak bersumpah vasal meski hadiah ' +
+            vassalGift + ' emas hangus di istananya. Mereka mencatat ' +
+            'tuntutan itu; coba lagi tahun depan dengan pasukan atau nama yang lebih meyakinkan.');
+        }
         target.vassalOf = k.id;
         k.reputation = clamp((k.reputation || 62) - 6, 0, 100);
         ensureKingdomV2(state, target);
@@ -9716,7 +9742,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     spicePriceCrash: 4, vassalCharter: 4, royalWedding: 2, granaryRats: 4,
     warWidowsPetition: 4, silverMineFound: 3, horsePlague: 4,
     rainBridgeBreak: 4, neighborGranaryOverflow: 3,
-    pilgrimProcession: 3, lateDecree: 3 };
+    pilgrimProcession: 3, lateDecree: 3, vassalTributeLate: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -9728,7 +9754,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'twinHeirs', 'merchantBankRun', 'forestFire', 'frozenRiver',
     'totalEclipse', 'landslide', 'heatwave', 'sandstorm', 'tsunami',
     'spicePriceCrash', 'vassalCharter', 'granaryRats', 'warWidowsPetition',
-    'horsePlague', 'rainBridgeBreak', 'lateDecree'];
+    'horsePlague', 'rainBridgeBreak', 'lateDecree', 'vassalTributeLate'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -9890,6 +9916,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'courierSeal', label: 'Wajibkan segel ganda surat istana', desc: 'Setiap titah disegel juru tulis dan kepala pos: pemalsuan dan surat hilang berkurang, legitimasi naik, kas membayar juru segel.' },
       { id: 'courierPunish', label: 'Hukum kurir yang lalai', desc: 'Kurir yang menunda surat dicambuk di halaman pos: wibawa naik sesaat, tetapi rakyat dan Pedagang menggerutu.' },
       { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala pos kembali ke kandang kudanya; surat-surat istana berjalan seperti biasa.' }];
+    if (kind === 'astrologerAudience') return [
+      { id: 'astroOmen', label: 'Umumkan pertanda baik bagi takhta', desc: 'Juru ramal membacakan bintang di balairung: legitimasi dan kesetiaan Pendeta naik, kas membayar upacara langit.' },
+      { id: 'astroCalendar', label: 'Danai kalender dan tabel bintang istana', desc: 'Pengamat bintang, alat ukur, dan juru tulis kalender dibayar kas: ilmu dan prestise naik, musim tanam lebih terbaca.' },
+      { id: 'astroSilence', label: 'Bungkam ramalan yang meresahkan', desc: 'Ramalan buruk dilarang beredar di pasar: keresahan ibu kota turun, tetapi Pendeta tersinggung.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Juru ramal pulang ke menara bintangnya; langit tetap dibaca sendiri-sendiri.' }];
+    if (kind === 'vassalTributeLate') return [
+      { id: 'lateTributeForgive', label: 'Maafkan keterlambatan vasal', desc: 'Takhta tuan memaafkan musim yang seret: legitimasi tuan naik dan ikatan vasal menghangat, upeti musim ini hangus.' },
+      { id: 'lateTributeFine', label: 'Denda vasal yang terlambat', desc: 'Juru pungut menagih denda keterlambatan: emas masuk kas tuan, reputasi dan kesetiaan vasal membayar.' },
+      { id: 'lateTributeAudit', label: 'Kirim juru periksa ke istana vasal', desc: 'Buku upeti vasal diperiksa di tempat: emas tertahan kembali dan wibawa tuan naik, kas membayar pemeriksa.' },
+      { id: 'ignore', label: 'Biarkan gerobak menyusul sendiri', desc: 'Tidak ada titah; vasal belajar bahwa keterlambatan tidak berakibat apa-apa.' }];
     if (kind === 'lateDecree') return [
       { id: 'decreeResend', label: 'Kirim ulang titah dengan kurir kilat', desc: 'Kurir kilat dan kuda pergantian dibayar kas: titah tiba musim ini juga, keresahan provinsi turun dan wibawa pulih.' },
       { id: 'decreeForgive', label: 'Maafkan gubernur dan rakyat provinsi', desc: 'Takhta mengakui keterlambatan suratnya sendiri: legitimasi naik dan keresahan turun, pungutan musim itu hangus.' },
@@ -10108,6 +10144,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextCreditorEnvoyAudience !== 'number') th.nextCreditorEnvoyAudience = now + 24;
     if (typeof th.nextJailerAudience !== 'number') th.nextJailerAudience = now + 20;
     if (typeof th.nextCourierAudience !== 'number') th.nextCourierAudience = now + 26;
+    if (typeof th.nextAstrologerAudience !== 'number') th.nextAstrologerAudience = now + 30;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
     if (!th.historyAt) th.historyAt = {};
     return th;
@@ -12452,6 +12489,47 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextCourierAudience = now + 54;
     return true;
   }
+  /* Audiensi Juru Ramal Bintang Istana: angka legitimasi, kesatuan
+   * iman, kesetiaan Pendeta, dan event langit aktif (komet/gerhana)
+   * semuanya dari state; pilihan umumkan pertanda, danai kalender,
+   * atau bungkam ramalan. */
+  function maybeAstrologerDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextAstrologerAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'astrologerAudience'; })) return false;
+    var priest = (k.factions || []).filter(function (f) {
+      return f.name === 'Pendeta'; })[0];
+    var sky = (state.events || []).filter(function (e) {
+      return e.type === 'comet' || e.type === 'totalEclipse'; })[0];
+    var court = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+        c.id !== k.rulerId && ageOf(state, c) >= 30; });
+    var astro = court.sort(function (a, b) {
+      return (b.stats.learning || 0) - (a.stats.learning || 0) ||
+        a.id - b.id; })[0];
+    var astroName = astro ? astro.name : 'Juru ramal bintang istana';
+    var text = 'Baginda, bintang musim ini dibaca dari menara istana. ' +
+      'Legitimasi takhta ' + Math.round(k.legitimacy) +
+      ', kesatuan iman ' + Math.round(k.faithUnity || 70) +
+      ', kesetiaan Pendeta ' + Math.round(priest ? priest.loyalty : 60) +
+      (sky ? '. Langit sedang membawa ' + sky.name +
+        ' yang dibicarakan rakyat di pasar' :
+        '. Langit bersih, tetapi pasar tetap menunggu pertanda') +
+      '. Umumkan pertanda baik, danai kalender istana, atau ' +
+      'bungkam ramalan yang meresahkan.';
+    var d = addDecision(state, { kind: 'astrologerAudience',
+      key: 'astrologerAudience', kingdomId: k.id,
+      characterId: astro ? astro.id : k.rulerId, icon: '✦',
+      provinceId: k.capitalId,
+      choices: decisionChoices('astrologerAudience'),
+      title: 'Audiensi Juru Ramal Bintang Istana ' + astroName,
+      text: '"' + text + '" — ' + astroName +
+        ', juru ramal bintang istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextAstrologerAudience = now + 3; return false; }
+    th.nextAstrologerAudience = now + 54;
+    return true;
+  }
   /* Target mutu pasukan: dasar 52, akademi negeri +1,5/tingkat
    * (maks +9), pengalaman perang +2/+4, kas per prajurit s.d. +6,
    * watak agresif menggeser +-5. Dipakai tarikan tahunan dan Buku
@@ -12628,7 +12706,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['gatekeeperAudience', maybeGatekeeperDecision],
       ['creditorEnvoyAudience', maybeCreditorEnvoyDecision],
       ['jailerAudience', maybeJailerDecision],
-      ['courierAudience', maybeCourierDecision]
+      ['courierAudience', maybeCourierDecision],
+      ['astrologerAudience', maybeAstrologerDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -12998,6 +13077,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         kingdomProvinces(state, ownerK.id).length >= 3) {
       add('lateDecree', (p.unrest || 0) >= 40 ? 3 : 2);
     }
+    /* Upeti vasal terlambat hanya di ibu kota tuan yang sungguh
+     * punya vasal hidup; vasal gelisah lebih sering terlambat. */
+    if (p.capital && ownerK && ownerK.alive &&
+        state.kingdoms.some(function (x) {
+          return x.alive && x.vassalOf === ownerK.id; })) {
+      add('vassalTributeLate', (p.unrest || 0) >= 40 ? 3 : 2);
+    }
     if (p.capital && ownerK && ownerK.alive) {
       var duelFac = (ownerK.factions || []).filter(function (f) {
         return f.name === 'Bangsawan';
@@ -13105,6 +13191,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (e.type === 'monasteryLandDispute' && commodity === 'grain') mod *= 1 - 0.05 * s;
       else if (e.type === 'saltCrisis' && commodity === 'goods') mod *= 1 - 0.07 * s;
       else if (e.type === 'merchantBankRun' && commodity === 'goods') mod *= 1 - 0.08 * s;
+      else if (e.type === 'vassalTributeLate' && commodity === 'goods') mod *= 1 - 0.04 * s;
       else if (e.type === 'forestFire' && commodity === 'wood') mod *= 1 - 0.22 * s;
       else if (e.type === 'forestFire' && commodity === 'grain') mod *= 1 - 0.04 * s;
       else if (e.type === 'frozenRiver' && commodity === 'grain') mod *= 1 - 0.09 * s;
@@ -16686,6 +16773,62 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         msg = 'Kurir yang lalai dihukum di halaman pos di bawah ' + coName +
           '; wibawa naik sesaat, tetapi para pedagang menggerutu.';
       }
+    } else if (choiceId === 'astroOmen' || choiceId === 'astroCalendar' ||
+        choiceId === 'astroSilence') {
+      var asCh = ch(state, d.characterId);
+      var asName = asCh ? asCh.name : 'Juru ramal bintang istana';
+      if (choiceId === 'astroOmen') {
+        payOrCredit(state, k, 45);
+        k.legitimacy = clamp(k.legitimacy + 4, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        msg = 'Pertanda baik diumumkan di balairung oleh ' + asName +
+          '; rakyat pulang membawa kabar takhta direstui langit.';
+      } else if (choiceId === 'astroCalendar') {
+        payOrCredit(state, k, 60);
+        k.techPoints = (k.techPoints || 0) + 8;
+        if (pc) pc.prestige = (pc.prestige || 0) + 3;
+        msg = 'Kalender dan tabel bintang istana didanai di bawah ' +
+          asName + '; musim tanam dan hari raya kini terbaca lebih pasti.';
+      } else {
+        if (p) p.unrest = clamp(p.unrest - 5, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 5, 0, 100); });
+        msg = 'Ramalan yang meresahkan dilarang beredar di pasar oleh ' +
+          asName + '; ibu kota tenang, para pendeta menggerutu.';
+      }
+    } else if (choiceId === 'lateTributeForgive' ||
+        choiceId === 'lateTributeFine' || choiceId === 'lateTributeAudit') {
+      var ltSev = ev ? (ev.severity || 1) : 1;
+      var ltVassal = state.kingdoms.filter(function (x) {
+        return x.alive && x.vassalOf === k.id; }).sort(function (a, b) {
+        return kingdomProvinces(state, b.id).length -
+          kingdomProvinces(state, a.id).length || a.id - b.id; })[0];
+      var ltName = ltVassal ? ltVassal.name : 'vasalmu';
+      if (choiceId === 'lateTributeForgive') {
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        if (ltVassal) ltVassal.legitimacy =
+          clamp(ltVassal.legitimacy + 2, 1, 100);
+        msg = 'Keterlambatan upeti ' + ltName +
+          ' dimaafkan di hadapan istana; ikatan sumpah menghangat lagi.';
+      } else if (choiceId === 'lateTributeFine') {
+        var ltGain = 35 + 20 * ltSev;
+        k.gold = round1(k.gold + ltGain);
+        k.reputation = clamp((k.reputation || 62) - 3, 0, 100);
+        if (ltVassal) ltVassal.legitimacy =
+          clamp(ltVassal.legitimacy - 3, 1, 100);
+        msg = 'Denda keterlambatan ditagih dari ' + ltName + '; ' +
+          ltGain + ' emas masuk kas tuan dan vasal mencatatnya.';
+      } else {
+        payOrCredit(state, k, 30);
+        var ltBack = 25 + 15 * ltSev;
+        k.gold = round1(k.gold + ltBack);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Juru periksa membuka buku upeti ' + ltName + '; ' +
+          ltBack + ' emas yang tertahan akhirnya tiba di kas tuan.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'decreeResend' || choiceId === 'decreeForgive' ||
         choiceId === 'decreeAudit') {
       var deSev = ev ? (ev.severity || 1) : 1;
@@ -18774,6 +18917,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         return no(target.name + ' adalah sekutu/pakta pertahananmu; menuntut upeti dari sekutu adalah pemerasan. Putuskan janji itu dulu bila memang ingin memeras mereka.');
       }
       if (k.tributes[target.id]) return no(target.name + ' sudah membayar upeti kepadamu.');
+      if (absMonth(state) - (k.envoyAt['extort:' + target.id] || -99999) < 12) {
+        return no(target.name + ' baru saja diperas tahun ini; ancaman dan tuntutan upeti ke istana yang sama tidak ditumpuk dalam setahun.');
+      }
       if (absMonth(state) - (k.envoyAt['tribute:' + target.id] || -99999) < 12) {
         return no(target.name + ' baru saja menolak tuntutan upeti tahun ini; ' +
           'utusan kedua hanya akan ditertawakan. Perkuat pasukan, lalu coba tahun depan.');
@@ -18797,6 +18943,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       }
       var amt = Math.min(Math.round(4 + kingdomProvinces(state, target.id).length * 2.2),
         Math.max(3, Math.round(monthlyReport(state, target.id).income * 0.12)));
+      k.envoyAt['extort:' + target.id] = absMonth(state);
       k.tributes[target.id] = amt;
       if (!k.tributeUntil) k.tributeUntil = {};
       k.tributeUntil[target.id] = absMonth(state) + 60;
@@ -19064,6 +19211,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           (k.defensivePacts || []).indexOf(target.id) >= 0) {
         return no(target.name + ' adalah sekutu/pakta pertahananmu; mengancam sekutu sendiri merusak janji itu. Putuskan janji dulu bila memang ingin memeras mereka.');
       }
+      if (k.tributes[target.id]) return no(target.name +
+        ' sudah membayar upeti kepadamu; mengancam pembayar upeti hanya akan memutus aliran itu.');
+      if (absMonth(state) - (k.envoyAt['extort:' + target.id] || -99999) < 12) {
+        return no(target.name + ' baru saja diperas tahun ini; tuntutan upeti dan ancaman ke istana yang sama tidak ditumpuk dalam setahun.');
+      }
       /* Utusan ancaman bukan keran emas: satu ancaman per negeri per tahun. */
       if (absMonth(state) - (k.envoyAt['threaten:' + target.id] || -99999) < 12) {
         return no(target.name + ' sudah diancam tahun ini; kas mereka belum terisi ' +
@@ -19078,6 +19230,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           'seluruh benua akan bersatu melawanmu.');
       }
       k.envoyAt['threaten:' + target.id] = absMonth(state);
+      k.envoyAt['extort:' + target.id] = absMonth(state);
       k.envoyAt.threatenAny = absMonth(state);
       var ratio2 = armyPower(state, k, null, false) / Math.max(1, armyPower(state, target, null, true));
       k.reputation = clamp(k.reputation - 6, 0, 100);
@@ -24764,6 +24917,54 @@ CivitasI18N.register('ms', 'engine', {
   "Titah istana tiba di provinsi sesudah musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gubernur menunggu siapa yang disalahkan.": "Titah istana tiba di wilayah selepas musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gabenor menunggu siapa yang disalahkan.",
   "Utusan pinanganmu baru saja pulang dari ": "Utusan pinanganmu baru sahaja pulang dari ",
   "Wajibkan segel ganda surat istana": "Wajibkan meterai berganda surat istana",
+  " baru saja diperas tahun ini; ancaman dan tuntutan upeti ke istana yang sama tidak ditumpuk dalam setahun.": " baru sahaja diperas tahun ini; ancaman dan tuntutan ufti ke istana yang sama tidak ditindih dalam setahun.",
+  " baru saja diperas tahun ini; tuntutan upeti dan ancaman ke istana yang sama tidak ditumpuk dalam setahun.": " baru sahaja diperas tahun ini; tuntutan ufti dan ancaman ke istana yang sama tidak ditindih dalam setahun.",
+  " baru saja menolak sumpah vasal tahun ini; utusan kedua hanya akan ditertawakan. Perkuat pasukan atau perbaiki nama baikmu, lalu coba tahun depan.": " baru sahaja menolak sumpah naungan tahun ini; utusan kedua hanya akan diketawakan. Kuatkan tentera atau baiki nama baikmu, kemudian cuba tahun hadapan.",
+  " dimaafkan di hadapan istana; ikatan sumpah menghangat lagi.": " dimaafkan di hadapan istana; ikatan sumpah kembali mesra.",
+  " emas di kas; sumpah vasal tidak dibeli dengan janji kosong.": " emas dalam perbendaharaan; sumpah naungan tidak dibeli dengan janji kosong.",
+  " emas hangus di istananya. Mereka mencatat tuntutan itu; coba lagi tahun depan dengan pasukan atau nama yang lebih meyakinkan.": " emas hangus di istananya. Mereka mencatat tuntutan itu; cuba lagi tahun hadapan dengan tentera atau nama yang lebih meyakinkan.",
+  " emas masuk kas tuan dan vasal mencatatnya.": " emas masuk perbendaharaan tuan dan naungan mencatatnya.",
+  " emas yang tertahan akhirnya tiba di kas tuan.": " emas yang tertahan akhirnya tiba di perbendaharaan tuan.",
+  " menolak bersumpah vasal meski hadiah ": " menolak bersumpah naungan walaupun hadiah ",
+  " sudah membayar upeti kepadamu; mengancam pembayar upeti hanya akan memutus aliran itu.": " sudah membayar ufti kepadamu; mengancam pembayar ufti hanya akan memutus aliran itu.",
+  " yang dibicarakan rakyat di pasar": " yang dibicarakan rakyat di pasar",
+  ", juru ramal bintang istana, menghadap langsung di singgasana.": ", juru ramal bintang istana, menghadap langsung di singgahsana.",
+  ", kesatuan iman ": ", kesatuan iman ",
+  ", kesetiaan Pendeta ": ", kesetiaan Pendeta ",
+  ". Langit bersih, tetapi pasar tetap menunggu pertanda": ". Langit bersih, tetapi pasar tetap menunggu pertanda",
+  ". Langit sedang membawa ": ". Langit sedang membawa ",
+  ". Umumkan pertanda baik, danai kalender istana, atau bungkam ramalan yang meresahkan.": ". Umumkan pertanda baik, danai kalendar istana, atau bungkam ramalan yang meresahkan.",
+  "; ibu kota tenang, para pendeta menggerutu.": "; ibu kota tenang, para pendeta menggerutu.",
+  "; musim tanam dan hari raya kini terbaca lebih pasti.": "; musim tanam dan hari raya kini terbaca lebih pasti.",
+  "; rakyat pulang membawa kabar takhta direstui langit.": "; rakyat pulang membawa khabar takhta direstui langit.",
+  "Audiensi Juru Ramal Bintang Istana ": "Audiensi Juru Ramal Bintang Istana ",
+  "Baginda, bintang musim ini dibaca dari menara istana. Legitimasi takhta ": "Baginda, bintang musim ini dibaca dari menara istana. Keabsahan takhta ",
+  "Biarkan gerobak menyusul sendiri": "Biarkan gerobak menyusul sendiri",
+  "Buku upeti vasal diperiksa di tempat: emas tertahan kembali dan wibawa tuan naik, kas membayar pemeriksa.": "Buku ufti naungan diperiksa di tempat: emas tertahan kembali dan wibawa tuan naik, perbendaharaan membayar pemeriksa.",
+  "Bungkam ramalan yang meresahkan": "Bungkam ramalan yang meresahkan",
+  "Danai kalender dan tabel bintang istana": "Danai kalendar dan jadual bintang istana",
+  "Denda keterlambatan ditagih dari ": "Denda kelewatan ditagih daripada ",
+  "Denda vasal yang terlambat": "Denda naungan yang lewat",
+  "Gerobak upeti vasal terkuat tidak tiba musim ini: jalan rusak, panen seret, atau penguasanya sedang menguji kesabaran tuan feodalnya.": "Gerobak ufti naungan terkuat tidak tiba musim ini: jalan rosak, tuaian seret, atau penguasanya sedang menguji kesabaran tuan feodalnya.",
+  "Hadiah penundukan untuk ": "Hadiah penundukan untuk ",
+  "Juru periksa membuka buku upeti ": "Juru periksa membuka buku ufti ",
+  "Juru pungut menagih denda keterlambatan: emas masuk kas tuan, reputasi dan kesetiaan vasal membayar.": "Juru pungut menagih denda kelewatan: emas masuk perbendaharaan tuan, reputasi dan kesetiaan naungan membayar.",
+  "Juru ramal bintang istana": "Juru ramal bintang istana",
+  "Juru ramal membacakan bintang di balairung: legitimasi dan kesetiaan Pendeta naik, kas membayar upacara langit.": "Juru ramal membacakan bintang di balairung: keabsahan dan kesetiaan Pendeta naik, perbendaharaan membayar upacara langit.",
+  "Juru ramal pulang ke menara bintangnya; langit tetap dibaca sendiri-sendiri.": "Juru ramal pulang ke menara bintangnya; langit tetap dibaca sendiri-sendiri.",
+  "Kalender dan tabel bintang istana didanai di bawah ": "Kalendar dan jadual bintang istana didanai di bawah ",
+  "Keterlambatan upeti ": "Kelewatan ufti ",
+  "Kirim juru periksa ke istana vasal": "Hantar juru periksa ke istana naungan",
+  "Maafkan keterlambatan vasal": "Maafkan kelewatan naungan",
+  "Pengamat bintang, alat ukur, dan juru tulis kalender dibayar kas: ilmu dan prestise naik, musim tanam lebih terbaca.": "Pemerhati bintang, alat ukur, dan juru tulis kalendar dibayar perbendaharaan: ilmu dan prestij naik, musim tanam lebih terbaca.",
+  "Pertanda baik diumumkan di balairung oleh ": "Pertanda baik diumumkan di balairung oleh ",
+  "Ramalan buruk dilarang beredar di pasar: keresahan ibu kota turun, tetapi Pendeta tersinggung.": "Ramalan buruk dilarang beredar di pasar: keresahan ibu kota turun, tetapi Pendeta tersinggung.",
+  "Ramalan yang meresahkan dilarang beredar di pasar oleh ": "Ramalan yang meresahkan dilarang beredar di pasar oleh ",
+  "Takhta tuan memaafkan musim yang seret: legitimasi tuan naik dan ikatan vasal menghangat, upeti musim ini hangus.": "Takhta tuan memaafkan musim yang seret: keabsahan tuan naik dan ikatan naungan kembali mesra, ufti musim ini hangus.",
+  "Tidak ada titah; vasal belajar bahwa keterlambatan tidak berakibat apa-apa.": "Tiada titah; naungan belajar bahawa kelewatan tidak berakibat apa-apa.",
+  "Umumkan pertanda baik bagi takhta": "Umumkan pertanda baik bagi takhta",
+  "Upeti Vasal Terlambat": "Ufti Naungan Lewat",
+  "vassalizeRefused:": "vassalizeRefused:",
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -24809,7 +25010,6 @@ CivitasI18N.register('ms', 'ui', {
   "Tingkat jalan negeri": "Tahap jalan negeri",
   "Tingkat pasar negeri": "Tahap pasar negeri",
   "Utusan perkawinan berangkat ke istana mereka: pasangan dewasa lajang pertama yang cocok di kedua istana dinikahkan bila pinangan diterima, jeda enam bulan per istana, dan dua takhta berbesan sekaligus beraliansi.": "Utusan perkahwinan berangkat ke istana mereka: pasangan dewasa bujang pertama yang cocok di kedua istana dikahwinkan jika pinangan diterima, jeda enam bulan setiap istana, dan dua takhta berbesan sekali gus berpakatan.",
-  "Vasalkan · reputasi -6": "Jadikan Naungan · reputasi -6",
   "benteng terlemah ": "kubu terlemah ",
   "Lanjutkan — Simpanan Otomatis, ": "Teruskan — Simpanan Automatik, ",
   "Lanjutkan — Slot Manual, ": "Teruskan — Slot Manual, ",
@@ -27409,6 +27609,21 @@ CivitasI18N.register('ms', 'ui', {
   "Tidak ada kerabat dinasti lajang dewasa saat ini.": "Tiada kerabat dinasti bujang dewasa ketika ini.",
   "tidak bisa dipinang lagi selama ": "tidak boleh dipinang lagi selama ",
   "utusan baru pulang": "utusan baru pulang",
+  " persen. Sumpah damai bisa ditolak — keunggulan pasukan, nama baik, dan watak sasaran menentukan, hadiah penundukan hangus apa pun hasilnya.": " peratus. Sumpah damai boleh ditolak — keunggulan tentera, nama baik, dan watak sasaran menentukan, hadiah penundukan hangus apa pun hasilnya.",
+  " vasal bersumpah di bawah takhtamu; tarif upeti feodal ": " naungan bersumpah di bawah takhtamu; kadar ufti feodal ",
+  " · punya alasan perang terhadapmu sampai tahun ": " · mempunyai alasan perang terhadapmu sehingga tahun ",
+  " · tanpa alasan perang terhadapmu": " · tanpa alasan perang terhadapmu",
+  "Belum ada vasal yang bersumpah. Negeri lemah bisa ditundukkan dari Balai Para Duta bila pasukanmu jauh lebih kuat.": "Belum ada naungan yang bersumpah. Negeri lemah boleh ditundukkan dari Balai Para Duta jika tenteramu jauh lebih kuat.",
+  "Buku Sumpah Vasal & Upeti": "Buku Sumpah Naungan & Ufti",
+  "hadiah penundukan hangus; tuntutan berikutnya diterima sesudah ": "hadiah penundukan hangus; tuntutan berikutnya diterima selepas ",
+  "Juru Ramal Bintang Istana": "Juru Ramal Bintang Istana",
+  "kamu membayar upeti feodal kepadanya; kemerdekaan dinyatakan dari Politik": "kamu membayar ufti feodal kepadanya; kemerdekaan diisytiharkan dari Politik",
+  "legitimasi dan iman perlu dibaca": "keabsahan dan iman perlu dibaca",
+  "menolak sumpah vasal": "menolak sumpah naungan",
+  "risiko merdeka sedang": "risiko merdeka sederhana",
+  "risiko merdeka tinggi": "risiko merdeka tinggi",
+  "sumpah tenang": "sumpah tenang",
+  "Vasalkan · hadiah hangus, bisa ditolak": "Naungkan · hadiah hangus, boleh ditolak",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -30690,6 +30905,54 @@ CivitasI18N.register('en', 'engine', {
   "Titah istana tiba di provinsi sesudah musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gubernur menunggu siapa yang disalahkan.": "A court decree reaches the province after its season has passed: levies are already collected, guards already moved, and the governor waits to see who will be blamed.",
   "Utusan pinanganmu baru saja pulang dari ": "Your proposal envoy has only just returned from ",
   "Wajibkan segel ganda surat istana": "Require double seals on court letters",
+  " baru saja diperas tahun ini; ancaman dan tuntutan upeti ke istana yang sama tidak ditumpuk dalam setahun.": " was already squeezed this year; threats and tribute demands on the same court are not stacked within a year.",
+  " baru saja diperas tahun ini; tuntutan upeti dan ancaman ke istana yang sama tidak ditumpuk dalam setahun.": " was already squeezed this year; tribute demands and threats on the same court are not stacked within a year.",
+  " baru saja menolak sumpah vasal tahun ini; utusan kedua hanya akan ditertawakan. Perkuat pasukan atau perbaiki nama baikmu, lalu coba tahun depan.": " refused the vassal oath only this year; a second envoy would be laughed at. Strengthen your army or mend your name, then try next year.",
+  " dimaafkan di hadapan istana; ikatan sumpah menghangat lagi.": " was forgiven before the court; the oath bond warmed again.",
+  " emas di kas; sumpah vasal tidak dibeli dengan janji kosong.": " gold in the treasury; a vassal oath is not bought with empty promises.",
+  " emas hangus di istananya. Mereka mencatat tuntutan itu; coba lagi tahun depan dengan pasukan atau nama yang lebih meyakinkan.": " gold was lost at their court. They noted the demand; try again next year with a more convincing army or name.",
+  " emas masuk kas tuan dan vasal mencatatnya.": " gold entered the overlord's treasury, and the vassal noted it.",
+  " emas yang tertahan akhirnya tiba di kas tuan.": " gold that had been held back finally reached the overlord's treasury.",
+  " menolak bersumpah vasal meski hadiah ": " refused to swear as a vassal despite the gift of ",
+  " sudah membayar upeti kepadamu; mengancam pembayar upeti hanya akan memutus aliran itu.": " already pays you tribute; threatening a tribute payer would only cut that flow.",
+  " yang dibicarakan rakyat di pasar": " that the people discuss in the market",
+  ", juru ramal bintang istana, menghadap langsung di singgasana.": ", court astrologer, stands in person before the throne.",
+  ", kesatuan iman ": ", faith unity ",
+  ", kesetiaan Pendeta ": ", Clergy loyalty ",
+  ". Langit bersih, tetapi pasar tetap menunggu pertanda": ". The sky is clear, yet the market still waits for an omen",
+  ". Langit sedang membawa ": ". The sky currently carries ",
+  ". Umumkan pertanda baik, danai kalender istana, atau bungkam ramalan yang meresahkan.": ". Proclaim a good omen, fund the court calendar, or silence the unsettling prophecy.",
+  "; ibu kota tenang, para pendeta menggerutu.": "; the capital calmed, the priests grumbled.",
+  "; musim tanam dan hari raya kini terbaca lebih pasti.": "; planting seasons and feast days can now be read more surely.",
+  "; rakyat pulang membawa kabar takhta direstui langit.": "; the people went home carrying word that heaven blesses the throne.",
+  "Audiensi Juru Ramal Bintang Istana ": "Audience with the Court Astrologer ",
+  "Baginda, bintang musim ini dibaca dari menara istana. Legitimasi takhta ": "Your Majesty, this season's stars were read from the palace tower. Throne legitimacy ",
+  "Biarkan gerobak menyusul sendiri": "Let the carts catch up on their own",
+  "Buku upeti vasal diperiksa di tempat: emas tertahan kembali dan wibawa tuan naik, kas membayar pemeriksa.": "The vassal's tribute books are inspected on the spot: held-back gold returns and the overlord's authority rises; the treasury pays the inspectors.",
+  "Bungkam ramalan yang meresahkan": "Silence the unsettling prophecy",
+  "Danai kalender dan tabel bintang istana": "Fund the court calendar and star tables",
+  "Denda keterlambatan ditagih dari ": "A late fee was collected from ",
+  "Denda vasal yang terlambat": "Fine the late vassal",
+  "Gerobak upeti vasal terkuat tidak tiba musim ini: jalan rusak, panen seret, atau penguasanya sedang menguji kesabaran tuan feodalnya.": "The strongest vassal's tribute carts did not arrive this season: broken roads, a thin harvest, or its ruler is testing the feudal overlord's patience.",
+  "Hadiah penundukan untuk ": "The submission gift for ",
+  "Juru periksa membuka buku upeti ": "Inspectors opened the tribute books of ",
+  "Juru pungut menagih denda keterlambatan: emas masuk kas tuan, reputasi dan kesetiaan vasal membayar.": "Collectors levy the late fee: gold enters the overlord's treasury; reputation and vassal loyalty pay.",
+  "Juru ramal bintang istana": "Court astrologer",
+  "Juru ramal membacakan bintang di balairung: legitimasi dan kesetiaan Pendeta naik, kas membayar upacara langit.": "The astrologer reads the stars in the hall: legitimacy and Clergy loyalty rise; the treasury pays for the sky ceremony.",
+  "Juru ramal pulang ke menara bintangnya; langit tetap dibaca sendiri-sendiri.": "The astrologer returns to the star tower; the sky is still read each on their own.",
+  "Kalender dan tabel bintang istana didanai di bawah ": "The court calendar and star tables were funded under ",
+  "Keterlambatan upeti ": "The late tribute of ",
+  "Kirim juru periksa ke istana vasal": "Send inspectors to the vassal's court",
+  "Maafkan keterlambatan vasal": "Forgive the vassal's lateness",
+  "Pengamat bintang, alat ukur, dan juru tulis kalender dibayar kas: ilmu dan prestise naik, musim tanam lebih terbaca.": "Star watchers, measuring instruments, and calendar scribes are paid from the treasury: learning and prestige rise, planting seasons read more clearly.",
+  "Pertanda baik diumumkan di balairung oleh ": "A good omen was proclaimed in the hall by ",
+  "Ramalan buruk dilarang beredar di pasar: keresahan ibu kota turun, tetapi Pendeta tersinggung.": "Ill omens are banned from the market: capital unrest falls, but the Clergy take offence.",
+  "Ramalan yang meresahkan dilarang beredar di pasar oleh ": "The unsettling prophecy was banned from the market by ",
+  "Takhta tuan memaafkan musim yang seret: legitimasi tuan naik dan ikatan vasal menghangat, upeti musim ini hangus.": "The overlord's throne forgives the lean season: overlord legitimacy rises and the vassal bond warms; this season's tribute is lost.",
+  "Tidak ada titah; vasal belajar bahwa keterlambatan tidak berakibat apa-apa.": "No decree; the vassal learns that lateness carries no consequence.",
+  "Umumkan pertanda baik bagi takhta": "Proclaim a good omen for the throne",
+  "Upeti Vasal Terlambat": "Late Vassal Tribute",
+  "vassalizeRefused:": "vassalizeRefused:",
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -30798,7 +31061,6 @@ CivitasI18N.register('en', 'ui', {
   "Tingkat jalan negeri": "Realm road levels",
   "Tingkat pasar negeri": "Realm market levels",
   "Utusan perkawinan berangkat ke istana mereka: pasangan dewasa lajang pertama yang cocok di kedua istana dinikahkan bila pinangan diterima, jeda enam bulan per istana, dan dua takhta berbesan sekaligus beraliansi.": "A marriage envoy departs for their court: the first suitable unmarried adult pair in both courts is wed if the proposal is accepted, a six-month wait per court, and the two thrones become in-laws and allies at once.",
-  "Vasalkan · reputasi -6": "Vassalize · reputation -6",
   "benteng terlemah ": "weakest fort ",
   "Lanjutkan — Simpanan Otomatis, ": "Continue — Autosave, ",
   "Lanjutkan — Slot Manual, ": "Continue — Manual Slot, ",
@@ -33399,6 +33661,21 @@ CivitasI18N.register('en', 'ui', {
   "Tidak ada kerabat dinasti lajang dewasa saat ini.": "There are no adult unmarried dynasty kin right now.",
   "tidak bisa dipinang lagi selama ": "cannot be proposed to again for ",
   "utusan baru pulang": "envoy just returned",
+  " persen. Sumpah damai bisa ditolak — keunggulan pasukan, nama baik, dan watak sasaran menentukan, hadiah penundukan hangus apa pun hasilnya.": " percent. A peaceful oath can be refused — army superiority, good name, and the target's character decide; the submission gift is lost whatever the outcome.",
+  " vasal bersumpah di bawah takhtamu; tarif upeti feodal ": " vassals swear beneath your throne; the feudal tribute rate is ",
+  " · punya alasan perang terhadapmu sampai tahun ": " · holds a casus belli against you until ",
+  " · tanpa alasan perang terhadapmu": " · no casus belli against you",
+  "Belum ada vasal yang bersumpah. Negeri lemah bisa ditundukkan dari Balai Para Duta bila pasukanmu jauh lebih kuat.": "No vassal has sworn yet. A weak realm can be subdued from the Hall of Envoys if your army is far stronger.",
+  "Buku Sumpah Vasal & Upeti": "Book of Vassal Oaths & Tribute",
+  "hadiah penundukan hangus; tuntutan berikutnya diterima sesudah ": "the submission gift was lost; the next demand will be heard after ",
+  "Juru Ramal Bintang Istana": "Court Astrologer",
+  "kamu membayar upeti feodal kepadanya; kemerdekaan dinyatakan dari Politik": "you pay them feudal tribute; independence is declared from Politics",
+  "legitimasi dan iman perlu dibaca": "legitimacy and faith need reading",
+  "menolak sumpah vasal": "refused the vassal oath",
+  "risiko merdeka sedang": "moderate independence risk",
+  "risiko merdeka tinggi": "high independence risk",
+  "sumpah tenang": "quiet oath",
+  "Vasalkan · hadiah hangus, bisa ditolak": "Vassalise · gift lost, may be refused",
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -36738,6 +37015,54 @@ CivitasI18N.register('zh', 'engine', {
   "Titah istana tiba di provinsi sesudah musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gubernur menunggu siapa yang disalahkan.": "宫廷诏令在季节过后才抵达省份：税已征收，卫兵已调动，总督等着看谁来背锅。",
   "Utusan pinanganmu baru saja pulang dari ": "你的求婚使者刚从",
   "Wajibkan segel ganda surat istana": "宫廷信件实行双重封印",
+  " baru saja diperas tahun ini; ancaman dan tuntutan upeti ke istana yang sama tidak ditumpuk dalam setahun.": "今年已被勒索过；对同一宫廷的威胁与贡赋索求一年内不得叠加。",
+  " baru saja diperas tahun ini; tuntutan upeti dan ancaman ke istana yang sama tidak ditumpuk dalam setahun.": "今年已被勒索过；对同一宫廷的贡赋索求与威胁一年内不得叠加。",
+  " baru saja menolak sumpah vasal tahun ini; utusan kedua hanya akan ditertawakan. Perkuat pasukan atau perbaiki nama baikmu, lalu coba tahun depan.": "今年刚拒绝臣属誓言；第二位使者只会被嘲笑。壮大军队或修复名声，明年再试。",
+  " dimaafkan di hadapan istana; ikatan sumpah menghangat lagi.": "在宫廷面前获得宽恕；誓约纽带重新亲近。",
+  " emas di kas; sumpah vasal tidak dibeli dengan janji kosong.": "金币在国库中；臣属誓言不能用空头承诺购买。",
+  " emas hangus di istananya. Mereka mencatat tuntutan itu; coba lagi tahun depan dengan pasukan atau nama yang lebih meyakinkan.": "金币在其宫廷白白损失。他们记下了这一索求；明年以更有说服力的军队或名声再试。",
+  " emas masuk kas tuan dan vasal mencatatnya.": "金币进入宗主国库，附庸记下了此事。",
+  " emas yang tertahan akhirnya tiba di kas tuan.": "被扣留的金币终于抵达宗主国库。",
+  " menolak bersumpah vasal meski hadiah ": "拒绝宣誓臣属，尽管献上了",
+  " sudah membayar upeti kepadamu; mengancam pembayar upeti hanya akan memutus aliran itu.": "已向你纳贡；威胁纳贡者只会切断这股收入。",
+  " yang dibicarakan rakyat di pasar": "，百姓在市集上议论纷纷",
+  ", juru ramal bintang istana, menghadap langsung di singgasana.": "，宫廷占星师，亲自觐见王座。",
+  ", kesatuan iman ": "，信仰统一",
+  ", kesetiaan Pendeta ": "，祭司忠诚",
+  ". Langit bersih, tetapi pasar tetap menunggu pertanda": "。天空晴朗，但市集仍在等待征兆",
+  ". Langit sedang membawa ": "。天象正带来",
+  ". Umumkan pertanda baik, danai kalender istana, atau bungkam ramalan yang meresahkan.": "。宣布吉兆、资助宫廷历法，或封锁令人不安的预言。",
+  "; ibu kota tenang, para pendeta menggerutu.": "；首都安定，祭司们抱怨不已。",
+  "; musim tanam dan hari raya kini terbaca lebih pasti.": "；播种季节与节庆如今能更准确地推算。",
+  "; rakyat pulang membawa kabar takhta direstui langit.": "；百姓带着王座受天眷顾的消息回家。",
+  "Audiensi Juru Ramal Bintang Istana ": "觐见宫廷占星师 ",
+  "Baginda, bintang musim ini dibaca dari menara istana. Legitimasi takhta ": "陛下，本季星象已在宫塔上解读。王座合法性",
+  "Biarkan gerobak menyusul sendiri": "让贡车自行赶上",
+  "Buku upeti vasal diperiksa di tempat: emas tertahan kembali dan wibawa tuan naik, kas membayar pemeriksa.": "当场查验附庸贡赋账册：扣留的金币归还，宗主威望上升，国库支付查验费用。",
+  "Bungkam ramalan yang meresahkan": "封锁令人不安的预言",
+  "Danai kalender dan tabel bintang istana": "资助宫廷历法与星表",
+  "Denda keterlambatan ditagih dari ": "向以下对象征收迟纳罚金：",
+  "Denda vasal yang terlambat": "处罚迟纳的附庸",
+  "Gerobak upeti vasal terkuat tidak tiba musim ini: jalan rusak, panen seret, atau penguasanya sedang menguji kesabaran tuan feodalnya.": "最强附庸的贡车本季未到：道路损坏、收成歉薄，或其统治者正在试探封建宗主的耐心。",
+  "Hadiah penundukan untuk ": "臣服献礼给",
+  "Juru periksa membuka buku upeti ": "查验官打开了以下对象的贡赋账册：",
+  "Juru pungut menagih denda keterlambatan: emas masuk kas tuan, reputasi dan kesetiaan vasal membayar.": "征税官征收迟纳罚金：金币进入宗主国库，声望与附庸忠诚为此付出代价。",
+  "Juru ramal bintang istana": "宫廷占星师",
+  "Juru ramal membacakan bintang di balairung: legitimasi dan kesetiaan Pendeta naik, kas membayar upacara langit.": "占星师在大厅解读星象：合法性与祭司忠诚上升，国库支付祭天仪式。",
+  "Juru ramal pulang ke menara bintangnya; langit tetap dibaca sendiri-sendiri.": "占星师回到观星塔；天象仍各读各的。",
+  "Kalender dan tabel bintang istana didanai di bawah ": "宫廷历法与星表在以下主持下获得资助：",
+  "Keterlambatan upeti ": "迟纳的贡赋：",
+  "Kirim juru periksa ke istana vasal": "派查验官前往附庸宫廷",
+  "Maafkan keterlambatan vasal": "宽恕附庸的迟纳",
+  "Pengamat bintang, alat ukur, dan juru tulis kalender dibayar kas: ilmu dan prestise naik, musim tanam lebih terbaca.": "观星者、测量仪器与历法书记由国库支付：学识与威望上升，播种季节更易推算。",
+  "Pertanda baik diumumkan di balairung oleh ": "吉兆在大厅宣布，宣布者：",
+  "Ramalan buruk dilarang beredar di pasar: keresahan ibu kota turun, tetapi Pendeta tersinggung.": "禁止凶兆在市集流传：首都动荡下降，但祭司感到冒犯。",
+  "Ramalan yang meresahkan dilarang beredar di pasar oleh ": "令人不安的预言被禁止在市集流传，执行者：",
+  "Takhta tuan memaafkan musim yang seret: legitimasi tuan naik dan ikatan vasal menghangat, upeti musim ini hangus.": "宗主王座宽恕歉收之季：宗主合法性上升，附庸纽带亲近，本季贡赋作罢。",
+  "Tidak ada titah; vasal belajar bahwa keterlambatan tidak berakibat apa-apa.": "没有谕令；附庸学到迟纳毫无后果。",
+  "Umumkan pertanda baik bagi takhta": "为王座宣布吉兆",
+  "Upeti Vasal Terlambat": "附庸贡赋迟纳",
+  "vassalizeRefused:": "vassalizeRefused:",
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -36818,7 +37143,6 @@ CivitasI18N.register('zh', 'ui', {
   "Tingkat jalan negeri": "全国道路等级",
   "Tingkat pasar negeri": "全国市场等级",
   "Utusan perkawinan berangkat ke istana mereka: pasangan dewasa lajang pertama yang cocok di kedua istana dinikahkan bila pinangan diterima, jeda enam bulan per istana, dan dua takhta berbesan sekaligus beraliansi.": "婚使前往其宫廷：若求婚被接受，两宫第一对合适的未婚成年男女成婚，每宫间隔六个月，两王座同时结亲与同盟。",
-  "Vasalkan · reputasi -6": "使其臣服 · 声誉 -6",
   "benteng terlemah ": "最弱要塞 ",
   "Lanjutkan — Simpanan Otomatis, ": "继续 — 自动存档，",
   "Lanjutkan — Slot Manual, ": "继续 — 手动存档，",
@@ -39419,6 +39743,21 @@ CivitasI18N.register('zh', 'ui', {
   "Tidak ada kerabat dinasti lajang dewasa saat ini.": "目前没有成年未婚的王朝亲族。",
   "tidak bisa dipinang lagi selama ": "不可再求婚，剩余",
   "utusan baru pulang": "使者刚返回",
+  " persen. Sumpah damai bisa ditolak — keunggulan pasukan, nama baik, dan watak sasaran menentukan, hadiah penundukan hangus apa pun hasilnya.": "％。和平誓言可能被拒绝——军队优势、名声与目标性格决定结果；无论成败，臣服献礼都会损失。",
+  " vasal bersumpah di bawah takhtamu; tarif upeti feodal ": " 名附庸在你的王座下宣誓；封建贡赋税率为",
+  " · punya alasan perang terhadapmu sampai tahun ": " · 对你拥有战争借口，直至",
+  " · tanpa alasan perang terhadapmu": " · 对你没有战争借口",
+  "Belum ada vasal yang bersumpah. Negeri lemah bisa ditundukkan dari Balai Para Duta bila pasukanmu jauh lebih kuat.": "尚无附庸宣誓。若你的军队远为强大，可在大使厅迫使弱国臣服。",
+  "Buku Sumpah Vasal & Upeti": "附庸誓约与贡赋册",
+  "hadiah penundukan hangus; tuntutan berikutnya diterima sesudah ": "臣服献礼已损失；下一次索求将在以下时间后受理：",
+  "Juru Ramal Bintang Istana": "宫廷占星师",
+  "kamu membayar upeti feodal kepadanya; kemerdekaan dinyatakan dari Politik": "你向其缴纳封建贡赋；独立在政治界面宣布",
+  "legitimasi dan iman perlu dibaca": "合法性与信仰需要解读",
+  "menolak sumpah vasal": "拒绝臣属誓言",
+  "risiko merdeka sedang": "独立风险中等",
+  "risiko merdeka tinggi": "独立风险高",
+  "sumpah tenang": "誓约安稳",
+  "Vasalkan · hadiah hangus, bisa ditolak": "使其臣属 · 献礼损失，可能被拒",
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -45283,12 +45622,20 @@ function saveRecord(id, name) {
       state: JSON.parse(JSON.stringify(S)) };
   });
 }
+var saveChain = Promise.resolve();
 function autosave(force) {
-  if (!S || (!dirty && !force)) return;
-  lastAutosave = Date.now(); dirty = false;
-  storePut(saveRecord('autosave', 'Simpanan Otomatis'))
-    .then(function () { homeSaves = null; })
-    .catch(function (e) { dirty = true; toast('Simpanan otomatis gagal: ' + e.message, true); });
+  if (!S || (!dirty && !force)) return saveChain;
+  lastAutosave = Date.now();
+  var rec = saveRecord('autosave', 'Simpanan Otomatis');
+  /* Put diserialkan lewat satu antrean: autosave berkala dan
+   * Simpan Sekarang tidak balapan menulis slot yang sama, dan
+   * dirty hanya bersih sesudah IndexedDB benar-benar menerima. */
+  saveChain = saveChain.then(function () { return storePut(rec); })
+    .then(function () { dirty = false; homeSaves = null; })
+    .catch(function (e) { dirty = true;
+      toast('Simpanan otomatis gagal: ' + e.message, true);
+      throw e; });
+  return saveChain;
 }
 function exportState(state, name) {
   return withCanonical(state, function () { return exportStateCanonical(state, name); });
@@ -51516,7 +51863,7 @@ function viewDiplomacy() {
         num(x.reputation) + '</div></div></div>';
     }).join('') : '<p class="small muted">Tidak ada negeri asing yang tercatat.</p>') +
     '</div>';
-  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + oathBookHTML(k) + watchHTML + sheetHTML + envoyBookHTML(k, alive) + inlawBookHTML(k) + proposalBookHTML(k) + debtCharterBookHTML(k) + landBookHTML(k) +
+  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + oathBookHTML(k) + watchHTML + sheetHTML + envoyBookHTML(k, alive) + inlawBookHTML(k) + proposalBookHTML(k) + vassalOathBookHTML(k) + debtCharterBookHTML(k) + landBookHTML(k) +
     '<div class="panel">' + (asset('throne') ? '<img class="banner-img" alt="" src="' + esc(asset('throne')) + '">' : '') +
     '<h2>Balai Para Duta</h2>' +
     '<p class="small muted">' + (k ? 'Aliansi, pernikahan politik, vasal, dan perang — semua diputuskan dari meja ini.'
@@ -51548,7 +51895,7 @@ function viewDiplomacy() {
           ? (allied ? '<button class="btn light sm" data-act="dip" data-type="breakAlliance" data-id="' + esc(x.id) + '">Putus Aliansi · legitimasi -3</button>'
                     : '<button class="btn light sm" data-act="dip" data-type="alliance" data-id="' + esc(x.id) + '">Aliansi · ' + fmt1(Math.max(60, Math.min(130, 60 + provCount[x.id] * 5))) + ' emas</button>') +
             '<button class="btn light sm" data-act="dip" data-type="politicalMarriage" data-id="' + esc(x.id) + '">Pernikahan Politik · jeda 6 bulan</button>' +
-            '<button class="btn light sm" data-act="dip" data-type="vassalize" data-id="' + esc(x.id) + '">Vasalkan · reputasi -6</button>' +
+            '<button class="btn light sm" data-act="dip" data-type="vassalize" data-id="' + esc(x.id) + '">Vasalkan · hadiah hangus, bisa ditolak</button>' +
             (war ? '<button class="btn primary sm" data-act="peace" data-id="' + esc(war.id) + '">Ajukan Damai</button>'
                  : '<button class="btn wine sm" data-act="declare-war" data-id="' + esc(x.id) + '" data-name="' + esc(x.name) + '">Nyatakan Perang</button>')
           : '<button class="btn light sm" data-act="dip" data-type="acceptVassalage" data-id="' + esc(x.id) + '">Berlindung sebagai Vasal</button>' +
@@ -51791,7 +52138,8 @@ var AUDIENCE_BOOK = [
   ['gatekeeperAudience', 'Kepala Penjaga Gerbang Kota', 'negeri dua provinsi atau lebih'],
   ['creditorEnvoyAudience', 'Utusan Kreditur Agung', 'utang istana menekan'],
   ['jailerAudience', 'Kepala Penjara Istana', 'tawanan di sel atau kerabat ditawan'],
-  ['courierAudience', 'Kepala Pos & Kurir Agung', 'negeri dua provinsi atau lebih']
+  ['courierAudience', 'Kepala Pos & Kurir Agung', 'negeri dua provinsi atau lebih'],
+  ['astrologerAudience', 'Juru Ramal Bintang Istana', 'legitimasi dan iman perlu dibaca']
 ];
 /* Buku Sumpah & Janji Diplomasi: semua janji hidup takhta dalam satu
  * daftar dari state nyata — aliansi, pakta, vasal/tuan, gencatan,
@@ -51916,6 +52264,61 @@ function proposalBookHTML(k) {
           ' emas bila diterima · prestise ' + fmt1(x.prestige) +
           '</div></div></div>'; }).join('') : '') +
     refusedRows + waitRows + '</div>';
+}
+/* Buku Sumpah Vasal & Upeti: risiko merdeka tiap vasal dari angka
+ * nyata (legitimasi vasal, provinsi vasal vs tuan, casus belli
+ * terhadap tuan), tarif piagam berlaku, penolakan sumpah yang
+ * tercatat, dan tuanmu sendiri bila kamu vasal. */
+function vassalOathBookHTML(k) {
+  if (!k) return '';
+  var now = S.date.year * 12 + S.date.month;
+  var rate = E.feudalRateOf ? E.feudalRateOf(S, k) : 0.1;
+  var myProvs = provsOf(k.id).length;
+  var vassals = (S.kingdoms || []).filter(function (x) {
+    return x.alive !== false && String(x.vassalOf) === String(k.id); });
+  var rows = vassals.map(function (x) {
+    var xp = provsOf(x.id).length;
+    var casus = objOf(x.casusBelli)[k.id];
+    var risk = (x.legitimacy >= 65 ? 1 : 0) + (xp >= myProvs ? 1 : 0) +
+      (Number(casus) >= S.date.year ? 1 : 0);
+    var riskLabel = risk >= 2 ? 'risiko merdeka tinggi'
+      : risk === 1 ? 'risiko merdeka sedang' : 'sumpah tenang';
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x.name) + ' <span class="chip' + (risk >= 2 ? ' red' : '') +
+      '">' + riskLabel + '</span></div>' +
+      '<div class="small muted">' + fmt1(xp) + ' provinsi · legitimasi ' +
+      num(x.legitimacy) + ' · kas ' + num(x.gold) + ' emas' +
+      (Number(casus) >= S.date.year
+        ? ' · punya alasan perang terhadapmu sampai tahun ' + num(casus)
+        : ' · tanpa alasan perang terhadapmu') + '</div></div></div>';
+  }).join('');
+  var refused = Object.keys(objOf(k.envoyAt)).filter(function (key) {
+    return key.indexOf('vassalizeRefused:') === 0 &&
+      now - Number(k.envoyAt[key]) < 12;
+  }).map(function (key) {
+    var x = (S.kingdoms || []).filter(function (y) {
+      return String(y.id) === key.slice(17); })[0];
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x ? x.name : 'negeri jauh') +
+      ' <span class="chip red">menolak sumpah vasal</span></div>' +
+      '<div class="small muted">hadiah penundukan hangus; tuntutan ' +
+      'berikutnya diterima sesudah ' +
+      fmt1(12 - (now - Number(k.envoyAt[key]))) + ' bulan</div></div></div>';
+  }).join('');
+  var lord = k.vassalOf != null ? (S.kingdoms || []).filter(function (x) {
+    return String(x.id) === String(k.vassalOf); })[0] : null;
+  return '<div class="panel" id="vassal-oath-book"><h2>Buku Sumpah Vasal &amp; Upeti</h2>' +
+    '<p class="small muted">' + fmt1(vassals.length) +
+    ' vasal bersumpah di bawah takhtamu; tarif upeti feodal ' +
+    fmt1(rate * 100) + ' persen. Sumpah damai bisa ditolak — ' +
+    'keunggulan pasukan, nama baik, dan watak sasaran menentukan, ' +
+    'hadiah penundukan hangus apa pun hasilnya.</p>' +
+    (lord ? '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(lord.name) + ' <span class="chip">tuanmu</span></div>' +
+      '<div class="small muted">kamu membayar upeti feodal kepadanya; ' +
+      'kemerdekaan dinyatakan dari Politik</div></div></div>' : '') +
+    (rows || '<p class="small muted">Belum ada vasal yang bersumpah. Negeri lemah bisa ditundukkan dari Balai Para Duta bila pasukanmu jauh lebih kuat.</p>') +
+    refused + '</div>';
 }
 function audienceBookHTML() {
   var last = objOf(objOf(S.throne).audienceLast);
@@ -52418,11 +52821,20 @@ document.addEventListener('click', function (ev) {
         });
       }); break;
     case 'quick-save':
-      if (S) { queueScore(S); dirty = true; autosave(true); toast('Dinasti tersimpan, tahun ' + S.date.year + '.'); }
+      if (S) { queueScore(S); dirty = true;
+        var saveYear = S.date.year;
+        autosave(true).then(function () {
+          toast('Dinasti tersimpan, tahun ' + saveYear + '.'); })
+          .catch(function () { /* toast galat sudah tampil */ }); }
       break;
     case 'save-and-home':
-      if (S) { queueScore(S); dirty = true; autosave(true); }
-      closeDialog(); cameFromGame = false; homeSaves = null; renderHome(); break;
+      if (S) { queueScore(S); dirty = true;
+        autosave(true).then(function () {
+          closeDialog(); cameFromGame = false; homeSaves = null;
+          renderHome(); }).catch(function () { /* tetap di permainan */ });
+      } else { closeDialog(); cameFromGame = false;
+        homeSaves = null; renderHome(); }
+      break;
     case 'game-menu': setSpeed(0); gameMenu(); break;
     case 'speed': setSpeed(Number(v)); break;
     case 'step-month': stepMonth(); break;
