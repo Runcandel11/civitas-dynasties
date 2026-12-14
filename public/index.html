@@ -1641,7 +1641,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'wildHorses', name: 'Kawanan Kuda Liar Turun ke Ladang', icon: '🐴', desc: 'Kawanan kuda liar turun dari padang tinggi ke ladang provinsi ini; kuda-kudanya kuat untuk kavaleri istana, tetapi injakannya merusak tanaman dan petani menunggu titah takhta.' },
     { id: 'glassFurnaceBlast', name: 'Tungku Kaca Meledak di Bengkel Kota', icon: '🔥', desc: 'Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.' },
     { id: 'leatherRot', name: 'Kulit Busuk di Gudang Penyamakan', icon: '🐂', desc: 'Tumpukan kulit mentah di gudang penyamakan membusuk dan baunya menekan pasar kota; pengrajin kulit, gilda, dan rakyat menunggu titah takhta sebelum penyakit menyebar.' },
-    { id: 'mineCollapse', name: 'Tambang Runtuh di Lorong Dalam', icon: '⛏', desc: 'Lorong dalam tambang runtuh dan penambang terjebak di bawah tanah; keluarga penambang, juru tambang, dan rakyat kota tambang menunggu titah takhta sebelum udara habis.' }
+    { id: 'mineCollapse', name: 'Tambang Runtuh di Lorong Dalam', icon: '⛏', desc: 'Lorong dalam tambang runtuh dan penambang terjebak di bawah tanah; keluarga penambang, juru tambang, dan rakyat kota tambang menunggu titah takhta sebelum udara habis.' },
+    { id: 'statueCrack', name: 'Patung Penguasa Retak di Alun-alun', icon: '🗿', desc: 'Patung monumen di alun-alun ibu kota retak dari mahkota sampai kaki; pendeta membacanya sebagai pertanda, pemahat menunggu titah, dan rakyat berkumpul menatap retaknya.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -8549,6 +8550,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         k.gold = round1(k.gold - allyCost);
         var allyRel = (pc.relations || {})[(ch(state, target.rulerId) || {}).id] || 0;
         var allyChance = 0.22 + target.personality.diplomacy * 0.30 +
+          prestigeDiplomacyBonus(k) +
           pc.stats.diplomacy / 80 +
           (((typeof k.reputation === 'number' ? k.reputation : 62)) - 62) / 120 +
           allyRel / 300;
@@ -8809,7 +8811,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           var casusEither =
             ((target.casusBelli || {})[k.id] >= state.date.year) ||
             ((k.casusBelli || {})[target.id] >= state.date.year);
-          var acceptP = clamp(0.55 + relOver / 200 +
+          var acceptP = clamp(0.55 + prestigeDiplomacyBonus(target) +
+            relOver / 200 +
             ((k.reputation || 62) - 62) / 200 -
             (casusEither ? 0.35 : 0) -
             (((target.personality || {}).aggression == null ? 0.5 :
@@ -9491,9 +9494,23 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
    * Biaya naik 1,6x per tingkat, prestise yang didapat menurun, rawat
    * bulanan kuadratik, drift legitimasi berbatas +0,10/bulan, tanpa
    * bonus ekonomi/militer — murni kemegahan yang dibayar mahal. */
-  function monumentCostOf(k) {
+  function monumentCostOf(k, state) {
+    /* Bengkel pemahat yang dilelang (sculptorAuctionUntil) membuat
+     * tahap monumen berikutnya 25% lebih mahal selama lima tahun. */
+    var auction = k && state &&
+      typeof k.sculptorAuctionUntil === 'number' &&
+      k.sculptorAuctionUntil > absMonth(state) ? 1.25 : 1;
     return Math.round(1500 * Math.pow(1.6, (k && k.monumentLevel) || 0) *
-      (1 + ((k && k.inflation) || 0)));
+      (1 + ((k && k.inflation) || 0)) * auction);
+  }
+  /* Prestise kerajaan kini dibaca diplomasi (audit 23:51 #2: dulu 28
+   * penulis, nol pembaca mekanik — monumen 1.500 emas bermuara ke
+   * angka pajangan). Bonus peluang terima aliansi/sumpah vasal skala
+   * akar, plafon +6 poin pada prestise 300; prestise 0 tidak mengunci
+   * apa pun (anti-buntu). */
+  function prestigeDiplomacyBonus(k) {
+    var pr = Math.max(0, (k && k.prestige) || 0);
+    return 0.06 * Math.sqrt(Math.min(pr, 300) / 300);
   }
   function buildMonumentFor(state, k, pc) {
     ensureKingdomV2(state, k);
@@ -9501,7 +9518,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       return no('Monumen dinasti sudah mencapai kemegahan tertinggi yang bisa dibangun manusia.');
     if (absMonth(state) - (k.monumentAt || -99999) < 24)
       return no('Tukang dan pemahat masih menyelesaikan tahap monumen terakhir; tahap berikutnya menunggu dua tahun.');
-    var cost = monumentCostOf(k);
+    var cost = monumentCostOf(k, state);
     if (k.gold < cost)
       return no('Monumen tahap berikutnya butuh ' + cost + ' emas tunai; kas tidak cukup dan monumen tidak dibangun dengan utang.');
     k.gold = round1(k.gold - cost);
@@ -10478,7 +10495,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     uninvitedGuest: 2, marketFire: 2, foreignWeaver: 3,
     sacredTreeFallen: 2, irrigationBreach: 3, whaleStranded: 2, skyStone: 2,
     fishRain: 2, beeSwarm: 2, wildHorses: 2, glassFurnaceBlast: 2,
-    leatherRot: 2, mineCollapse: 3 };
+    leatherRot: 2, mineCollapse: 3, statueCrack: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -10492,7 +10509,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'spicePriceCrash', 'vassalCharter', 'granaryRats', 'warWidowsPetition',
     'horsePlague', 'rainBridgeBreak', 'lateDecree', 'vassalTributeLate',
     'freeLandDispute', 'prisonerFamily', 'uninvitedGuest', 'marketFire',
-    'irrigationBreach', 'glassFurnaceBlast', 'leatherRot', 'mineCollapse'];
+    'irrigationBreach', 'glassFurnaceBlast', 'leatherRot', 'mineCollapse',
+    'statueCrack'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -10784,6 +10802,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'mineGuildPays', label: 'Juru tambang menanggung kerugiannya', desc: 'Juru tambang membayar sendiri penggalian dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.' },
       { id: 'mineNewShaft', label: 'Buka lorong tambang baru yang aman', desc: 'Lorong tambang baru dibuka dengan penyangga kuat: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.' },
       { id: 'ignore', label: 'Biarkan lorong runtuh apa adanya', desc: 'Tidak ada titah; keluarga penambang menunggu di mulut tambang dan kota makin gelisah.' }];
+    if (kind === 'sculptorAudience') return [
+      { id: 'sculptorDynastyNames', label: 'Ukir nama dinasti di monumen', desc: 'Nama para penguasa dinasti diukir ulang dengan huruf emas di monumen negeri: prestise dan legitimasi naik, kas membayar pemahatnya.' },
+      { id: 'sculptorLivingStatue', label: 'Patung penguasa semasa hidup', desc: 'Patung penguasa yang masih memerintah didirikan di alun-alun: prestise melonjak, tetapi faksi Pendeta tersinggung oleh kemegahan semasa hidup.' },
+      { id: 'sculptorAuctionWorkshop', label: 'Lelang bengkel pemahat ke saudagar', desc: 'Bengkel pemahat istana dilelang ke saudagar batu: kas terisi sekarang, tetapi tahap monumen berikutnya lebih mahal selama lima tahun.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala pemahat agung pulang ke bengkelnya; batu negeri tetap urusan pemahat rakyat.' }];
+    if (kind === 'statueCrack') return [
+      { id: 'statueRepair', label: 'Perbaiki patung dengan kas istana', desc: 'Pemahat istana menambal retak patung dan memoles ulang wajahnya: keresahan ibu kota turun dan prestise pulih, kas membayar.' },
+      { id: 'statueOmen', label: 'Minta pendeta menafsirkan pertandanya', desc: 'Pendeta menafsirkan retak patung di depan rakyat: kesatuan iman dan kesetiaan Pendeta naik sungguhan, kas membayar upacaranya.' },
+      { id: 'ignore', label: 'Biarkan patung retak apa adanya', desc: 'Tidak ada titah; retak patung dibaca rakyat sendiri dan alun-alun makin gelisah.' }];
     if (kind === 'fisheryAudience') return [
       { id: 'fisherySmokehouse', label: 'Bangun gudang pengasinan istana', desc: 'Gudang pengasinan dan garam istana dibangun di provinsi pesisir teramai: ikan awet masuk lumbung, keamanan pangan pesisir naik, kas membayar.' },
       { id: 'fisheryBoats', label: 'Danai armada perahu rakyat', desc: 'Perahu nelayan rakyat diperbaiki dengan dana istana: pendapatan dagang pesisir dan kesetiaan Pedagang naik, kas membayar.' },
@@ -11060,6 +11087,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextGlassAudience !== 'number') th.nextGlassAudience = now + 30;
     if (typeof th.nextLeatherAudience !== 'number') th.nextLeatherAudience = now + 32;
     if (typeof th.nextMiningAudience !== 'number') th.nextMiningAudience = now + 34;
+    if (typeof th.nextSculptorAudience !== 'number') th.nextSculptorAudience = now + 36;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
     if (!th.historyAt || typeof th.historyAt !== 'object') th.historyAt = {};
     return th;
@@ -14102,6 +14130,44 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextMiningAudience = now + 48;
     return true;
   }
+  /* Audiensi Kepala Pemahat Agung Istana: tingkat monumen, prestise,
+   * dan kas nyata negeri — kemegahan yang kini dibaca diplomasi. */
+  function maybeSculptorDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextSculptorAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'sculptorAudience'; })) return false;
+    if ((k.monumentLevel || 0) < 1 && (k.prestige || 0) < 20) {
+      th.nextSculptorAudience = now + 12; return false;
+    }
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.stewardship || 0) >
+            (chief.stats.stewardship || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala pemahat agung istana';
+    var text = 'Baginda, batu monumen negeri saya periksa sendiri. ' +
+      'Monumen dinasti kini tingkat ' + (k.monumentLevel || 0) +
+      ', prestise negeri ' + Math.round(k.prestige || 0) +
+      ', kas istana ' + Math.round(k.gold || 0) +
+      ' emas, dan tahap monumen berikutnya berharga ' +
+      monumentCostOf(k, state) +
+      ' emas. Ukir nama dinasti, dirikan patung Baginda semasa hidup, ' +
+      'atau lelang bengkel pemahat istana ke saudagar batu.';
+    var d = addDecision(state, { kind: 'sculptorAudience',
+      key: 'sculptorAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '🗿',
+      provinceId: k.capitalId,
+      choices: decisionChoices('sculptorAudience'),
+      title: 'Audiensi Kepala Pemahat Agung Istana ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala pemahat agung dan monumen istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextSculptorAudience = now + 3; return false; }
+    th.nextSculptorAudience = now + 48;
+    return true;
+  }
   /* Audiensi Kepala Pengasinan & Nelayan Agung: provinsi pesisir,
    * pelabuhan, lumbung, dan keamanan pangan pesisir dari state. */
   function maybeFisheryDecision(state, k, th) {
@@ -14406,7 +14472,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['millAudience', maybeMillDecision],
       ['glassAudience', maybeGlassDecision],
       ['leatherAudience', maybeLeatherDecision],
-      ['miningAudience', maybeMiningDecision]
+      ['miningAudience', maybeMiningDecision],
+      ['sculptorAudience', maybeSculptorDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -14926,6 +14993,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       add('glassFurnaceBlast', (p.buildings.workshop || 0) >= 2 ? 3 : 2);
       add('leatherRot', (p.buildings.workshop || 0) >= 2 ? 3 : 2);
     }
+    /* Patung hanya retak di ibu kota negeri ber-monumen nyata. */
+    if (p.capital && ownerK && ownerK.alive &&
+        (ownerK.monumentLevel || 0) >= 1) {
+      add('statueCrack', (ownerK.monumentLevel || 0) >= 3 ? 3 : 2);
+    }
     /* Tambang hanya runtuh di provinsi bertambang nyata. */
     if (ownerK && ownerK.alive && p.buildings &&
         (p.buildings.mine || 0) >= 1) {
@@ -15314,6 +15386,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             p.stocks.iron = Math.max(0, (p.stocks.iron || 0) * (1 - 0.03 * s));
             p.stocks.stone = Math.max(0, (p.stocks.stone || 0) * (1 - 0.03 * s));
           }
+        } else if (e.type === 'statueCrack') {
+          p.unrest = clamp(p.unrest + 0.8 * s, 0, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.25 * s, 1, 100);
         } else if (e.type === 'whaleStranded') {
           p.unrest = clamp(p.unrest + 1.0 * s, 0, 100);
           p.foodSecurity = clamp((p.foodSecurity || 60) - 0.8 * s, 0, 100);
@@ -15492,7 +15567,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.prosperity = clamp(p.prosperity + 0.8 * s, 5, 100);
           p.unrest = clamp(p.unrest - 0.5 * s, 0, 100);
           if (k && k.alive) {
-            k.faithUnity = clamp((k.faithUnity || 70) + 0.4 * s, 0, 100);
+            shiftKingdomFaith(state, k, 0.4 * s);
             k.legitimacy = clamp(k.legitimacy + 0.2 * s, 1, 100);
           }
         } else if (e.type === 'granaryRats') {
@@ -15519,7 +15594,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.35 * s, 1, 100);
         } else if (e.type === 'monasteryLandDispute') {
           p.unrest = clamp(p.unrest + 1.4 * s, 0, 100);
-          if (k && k.alive) k.faithUnity = clamp((k.faithUnity || 70) - 0.5 * s, 0, 100);
+          if (k && k.alive) shiftKingdomFaith(state, k, -0.5 * s);
         } else if (e.type === 'saltCrisis') {
           p.unrest = clamp(p.unrest + 1.2 * s, 0, 100);
           p.foodSecurity = clamp((p.foodSecurity || 50) - 0.8 * s, 0, 100);
@@ -16075,6 +16150,30 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     p.cultureShares = normalizeShares(p.cultureShares);
     return syncProvinceIdentity(state, p);
   }
+  /* Kesatuan iman dari kartu sungguhan menggeser pangsa iman provinsi
+   * ke/dari iman kerajaan, jadi hitung ulang semesteran tidak lagi
+   * menghapusnya diam-diam (audit 23:51 #1: lonjakan +10 hilang pada
+   * tick bulan ke-6, prestasi oneFaith bisa diraih dari angka sesaat).
+   * delta dalam poin pangsa; provinsi tanpa pangsa iman kerajaan
+   * tetap ikut bergeser dari nol. */
+  function shiftKingdomFaith(state, k, delta) {
+    if (!k || !delta) return k;
+    kingdomProvinces(state, k.id).forEach(function (p) {
+      ensureProvinceIdentity(state, p);
+      var shares = p.faithShares || (p.faithShares = {});
+      var old = shares[k.faith] || 0;
+      var next = clamp(old + delta, 0, 100);
+      var restOld = Math.max(0, 100 - old), restNew = 100 - next;
+      Object.keys(shares).forEach(function (key) {
+        if (key === k.faith) return;
+        shares[key] = restOld > 0 ? (shares[key] || 0) * restNew / restOld : 0;
+      });
+      shares[k.faith] = next;
+      p.faithShares = normalizeShares(shares);
+      syncProvinceIdentity(state, p);
+    });
+    return updateKingdomUnity(state, k);
+  }
   function updateKingdomUnity(state, k) {
     if (!k) return k;
     ensureKingdomV2(state, k);
@@ -16152,7 +16251,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     state.kingdoms.forEach(function (k) {
       updateKingdomUnity(state, k);
       if (k.alive && kingdomProvinces(state, k.id).length) {
-        k.legitimacy = clamp(k.legitimacy + clamp((k.faithUnity - 72) * 0.004, -0.16, 0.10), 1, 100);
+        /* Kesatuan budaya kini ikut dibaca (dulu pajangan): negeri yang
+         * budayanya menyatu lebih mudah diterima, yang terbelah membayar
+         * pelan — separuh bobot iman. */
+        k.legitimacy = clamp(k.legitimacy +
+          clamp((k.faithUnity - 72) * 0.004, -0.16, 0.10) +
+          clamp(((k.cultureUnity || 72) - 72) * 0.002, -0.08, 0.05), 1, 100);
       }
     });
   }
@@ -17338,7 +17442,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             }
           }
         }
-        var monCost = monumentCostOf(k);
+        var monCost = monumentCostOf(k, state);
         if (k.gold > 3500 + monCost && (k.debt || 0) <= 0 &&
             !kingdomAtWar(state, k.id)) buildMonumentFor(state, k, null);
         var spyCap = 2, spyRuler = ch(state, k.rulerId);
@@ -18688,7 +18792,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (choiceId === 'pilgrimWelcome') {
         payOrCredit(state, k, 40 + 15 * pilSev);
         k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
-        k.faithUnity = clamp((k.faithUnity || 70) + 4, 0, 100);
+        shiftKingdomFaith(state, k, 4);
         k.factions.forEach(function (f) {
           if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 6, 0, 100); });
         if (p) { p.prosperity = clamp(p.prosperity + 3, 5, 100);
@@ -18707,7 +18811,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           ' emas masuk kas dan para pendeta menggerutu di antrean gerbang.';
       } else {
         payOrCredit(state, k, 25 + 10 * pilSev);
-        k.faithUnity = clamp((k.faithUnity || 70) - 3, 0, 100);
+        shiftKingdomFaith(state, k, -3);
         if (p) p.unrest = clamp(p.unrest - 6, 0, 100);
         msg = 'Arus peziarah ke ' + (p ? p.name : k.name) +
           ' dibatasi pengawal demi ketertiban; jalan tertib, tetapi sebagian rombongan pulang kecewa.';
@@ -19383,7 +19487,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       } else {
         payOrCredit(state, k, 45);
         k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
-        k.faithUnity = clamp((k.faithUnity || 70) + 2, 0, 100);
+        shiftKingdomFaith(state, k, 2);
         k.factions.forEach(function (f) {
           if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
         msg = 'Kaca warna kuil negeri dipasang atas rancangan ' + glName +
@@ -19531,6 +19635,50 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         }
         msg = 'Lorong tambang baru yang aman dibuka di ' + (p ? p.name : k.name) +
           ' dengan penyangga kuat; galian negeri berdenyut lagi.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'sculptorDynastyNames' ||
+        choiceId === 'sculptorLivingStatue' ||
+        choiceId === 'sculptorAuctionWorkshop') {
+      var scCh = ch(state, d.characterId);
+      var scName = scCh ? scCh.name : 'Kepala pemahat agung istana';
+      if (choiceId === 'sculptorDynastyNames') {
+        payOrCredit(state, k, 70);
+        k.prestige = (k.prestige || 0) + 12;
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Nama dinasti diukir huruf emas di monumen negeri atas daftar pahat ' +
+          scName + '; rakyat membaca nama para penguasa lama di alun-alun.';
+      } else if (choiceId === 'sculptorLivingStatue') {
+        payOrCredit(state, k, 90);
+        k.prestige = (k.prestige || 0) + 20;
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 6, 0, 100); });
+        msg = 'Patung penguasa semasa hidup berdiri di alun-alun atas pahatan ' +
+          scName + '; kemegahannya dipuji saudagar dan digerutui pendeta.';
+      } else {
+        k.gold = round1(k.gold + 65);
+        k.sculptorAuctionUntil = absMonth(state) + 60;
+        if (p) p.unrest = clamp(p.unrest + 2, 0, 100);
+        msg = 'Bengkel pemahat istana dilelang ke saudagar batu atas usul ' +
+          scName + '; kas terisi, tetapi pahat negeri berikutnya lebih mahal.';
+      }
+    } else if (choiceId === 'statueRepair' || choiceId === 'statueOmen') {
+      if (choiceId === 'statueRepair') {
+        payOrCredit(state, k, 70);
+        k.prestige = (k.prestige || 0) + 4;
+        if (p) p.unrest = clamp(p.unrest - 3, 0, 100);
+        msg = 'Patung retak di ' + (p ? p.name : k.name) +
+          ' ditambal pemahat istana; wajah penguasa kembali utuh di alun-alun.';
+      } else {
+        payOrCredit(state, k, 25);
+        shiftKingdomFaith(state, k, 2);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        if (p) p.unrest = clamp(p.unrest - 2, 0, 100);
+        msg = 'Pendeta menafsirkan retak patung di ' + (p ? p.name : k.name) +
+          ' di depan rakyat; pertandanya dibaca sebagai teguran, bukan kehancuran.';
       }
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'fisherySmokehouse' || choiceId === 'fisheryBoats' ||
@@ -23122,7 +23270,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
        * masuk ke dinasti pemilik, memori lintas kerajaan yang
        * jatuh-bangkit) dan berplafon agar merebut-lepas provinsi
        * yang sama bukan keran skor tanpa batas. */
-      Math.min(500, (dyn(state, state.player.dynastyId) || { prestige: 0 }).prestige || 0));
+      Math.min(500, (dyn(state, state.player.dynastyId) || { prestige: 0 }).prestige || 0) +
+      /* Prestise kerajaan yang masih berdiri ikut skor berplafon 150,
+       * supaya monumen/gelar tidak bermuara ke angka pajangan. */
+      (pk ? Math.min(150, Math.max(0, pk.prestige || 0) * 0.5) : 0));
     return {
       kingdomsFormed: state.counters.playerKingdomsFormed,
       playerKingdomsFormed: state.counters.playerKingdomsFormed,
@@ -23167,7 +23318,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     FAITHS: FAITHS, CULTURES: CULTURES,
     localPrice: localPrice, provincePrices: provincePrices,
     peaceTermsPreview: peaceTermsPreview, effectiveRuler: effectiveRuler,
-    monumentCostOf: monumentCostOf,
+    monumentCostOf: monumentCostOf, prestigeDiplomacyBonus: prestigeDiplomacyBonus,
     fortLevelOf: fortLevelOf, siegeAccess: siegeAccess, neutralAnnexCost: neutralAnnexCost,
     activeRebellions: activeRebellions, startRebellion: startRebellion,
     warPreview: warPreview, warPoliticalPreview: warPoliticalPreview,
@@ -25787,7 +25938,6 @@ CivitasI18N.register('ms', 'engine', {
   "Monarki Feodal": "Monarki Feudal",
   "Monarki Konstitusional": "Monarki Berperlembagaan",
   "Monumen dinasti sudah mencapai kemegahan tertinggi yang bisa dibangun manusia.": "Monumen dinasti sudah mencapai kemegahan tertinggi yang boleh dibina manusia.",
-  "Monumen dinasti tingkat ": "Monumen dinasti tahap ",
   "Monumen tahap berikutnya butuh ": "Monumen tahap seterusnya memerlukan ",
   "Muatan kapal karam disita sebagai hak salvase takhta: ": "Muatan kapal karam dirampas sebagai hak salvaj takhta: ",
   "Muatan kapal karam disita sebagai hak salvase takhta: emas besar masuk, Pedagang dan pemilik asing marah.": "Muatan kapal karam dirampas sebagai hak salvaj takhta: emas besar masuk, Pedagang dan pemilik asing marah.",
@@ -28784,6 +28934,42 @@ CivitasI18N.register('ms', 'engine', {
  "Tidak ada titah; keluarga penambang menunggu di mulut tambang dan kota makin gelisah.": "Tiada titah; keluarga pelombong menunggu di mulut lombong dan bandar makin gelisah."
 });
 
+CivitasI18N.register('ms', 'engine', {
+ " di depan rakyat; pertandanya dibaca sebagai teguran, bukan kehancuran.": " di hadapan rakyat; petandanya dibaca sebagai teguran, bukan kehancuran.",
+ " ditambal pemahat istana; wajah penguasa kembali utuh di alun-alun.": " ditampal pemahat istana; wajah penguasa kembali utuh di dataran bandar.",
+ " emas, dan tahap monumen berikutnya berharga ": " emas, dan peringkat monumen seterusnya berharga ",
+ " emas. Ukir nama dinasti, dirikan patung Baginda semasa hidup, atau lelang bengkel pemahat istana ke saudagar batu.": " emas. Ukir nama dinasti, dirikan patung Tuanku semasa hidup, atau lelong bengkel pemahat istana kepada saudagar batu.",
+ ", kas istana ": ", perbendaharaan istana ",
+ ", kepala pemahat agung dan monumen istana, menghadap langsung di singgasana.": ", ketua pemahat agung dan monumen istana, menghadap langsung di singgahsana.",
+ ", prestise negeri ": ", prestij negeri ",
+ "; kas terisi, tetapi pahat negeri berikutnya lebih mahal.": "; perbendaharaan terisi, tetapi pahatan negeri seterusnya lebih mahal.",
+ "; kemegahannya dipuji saudagar dan digerutui pendeta.": "; kemegahannya dipuji saudagar dan dirungut pendeta.",
+ "; rakyat membaca nama para penguasa lama di alun-alun.": "; rakyat membaca nama para penguasa lama di dataran bandar.",
+ "Audiensi Kepala Pemahat Agung Istana ": "Menghadap Ketua Pemahat Agung Istana ",
+ "Baginda, batu monumen negeri saya periksa sendiri. Monumen dinasti kini tingkat ": "Tuanku, batu monumen negeri saya periksa sendiri. Monumen dinasti kini peringkat ",
+ "Bengkel pemahat istana dilelang ke saudagar batu atas usul ": "Bengkel pemahat istana dilelong kepada saudagar batu atas usul ",
+ "Bengkel pemahat istana dilelang ke saudagar batu: kas terisi sekarang, tetapi tahap monumen berikutnya lebih mahal selama lima tahun.": "Bengkel pemahat istana dilelong kepada saudagar batu: perbendaharaan terisi sekarang, tetapi peringkat monumen seterusnya lebih mahal selama lima tahun.",
+ "Biarkan patung retak apa adanya": "Biarkan patung retak apa adanya",
+ "Kepala pemahat agung istana": "Ketua pemahat agung istana",
+ "Kepala pemahat agung pulang ke bengkelnya; batu negeri tetap urusan pemahat rakyat.": "Ketua pemahat agung pulang ke bengkelnya; batu negeri tetap urusan pemahat rakyat.",
+ "Lelang bengkel pemahat ke saudagar": "Lelong bengkel pemahat kepada saudagar",
+ "Minta pendeta menafsirkan pertandanya": "Minta pendeta mentafsirkan petandanya",
+ "Nama dinasti diukir huruf emas di monumen negeri atas daftar pahat ": "Nama dinasti diukir huruf emas di monumen negeri atas senarai pahat ",
+ "Nama para penguasa dinasti diukir ulang dengan huruf emas di monumen negeri: prestise dan legitimasi naik, kas membayar pemahatnya.": "Nama para penguasa dinasti diukir semula dengan huruf emas di monumen negeri: prestij dan keabsahan naik, perbendaharaan membayar pemahatnya.",
+ "Patung monumen di alun-alun ibu kota retak dari mahkota sampai kaki; pendeta membacanya sebagai pertanda, pemahat menunggu titah, dan rakyat berkumpul menatap retaknya.": "Patung monumen di dataran bandar ibu kota retak dari mahkota sampai kaki; pendeta membacanya sebagai petanda, pemahat menunggu titah, dan rakyat berkumpul menatap retaknya.",
+ "Patung Penguasa Retak di Alun-alun": "Patung Penguasa Retak di Dataran Bandar",
+ "Patung penguasa semasa hidup": "Patung penguasa semasa hidup",
+ "Patung penguasa semasa hidup berdiri di alun-alun atas pahatan ": "Patung penguasa semasa hidup berdiri di dataran bandar atas pahatan ",
+ "Patung penguasa yang masih memerintah didirikan di alun-alun: prestise melonjak, tetapi faksi Pendeta tersinggung oleh kemegahan semasa hidup.": "Patung penguasa yang masih memerintah didirikan di dataran bandar: prestij melonjak, tetapi puak Pendeta tersinggung oleh kemegahan semasa hidup.",
+ "Patung retak di ": "Patung retak di ",
+ "Pemahat istana menambal retak patung dan memoles ulang wajahnya: keresahan ibu kota turun dan prestise pulih, kas membayar.": "Pemahat istana menampal retak patung dan menggilap semula wajahnya: keresahan ibu kota turun dan prestij pulih, perbendaharaan membayar.",
+ "Pendeta menafsirkan retak patung di ": "Pendeta mentafsirkan retak patung di ",
+ "Pendeta menafsirkan retak patung di depan rakyat: kesatuan iman dan kesetiaan Pendeta naik sungguhan, kas membayar upacaranya.": "Pendeta mentafsirkan retak patung di hadapan rakyat: kesatuan iman dan kesetiaan Pendeta naik sungguhan, perbendaharaan membayar upacaranya.",
+ "Perbaiki patung dengan kas istana": "Baiki patung dengan perbendaharaan istana",
+ "Tidak ada titah; retak patung dibaca rakyat sendiri dan alun-alun makin gelisah.": "Tiada titah; retak patung dibaca rakyat sendiri dan dataran bandar makin gelisah.",
+ "Ukir nama dinasti di monumen": "Ukir nama dinasti di monumen"
+});
+
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui".
    Melayu Malaysia baku kerajaan: cukai, kos, akaun, kata laluan, tetapan,
@@ -31721,6 +31907,24 @@ CivitasI18N.register('ms', 'ui', {
  "provinsi bertambang atau berbesi-beremas hidup": "wilayah berlombong atau berbesi-beremas hidup"
 });
 
+CivitasI18N.register('ms', 'ui', {
+ " bulan lagi. ": " bulan lagi. ",
+ " emas tunai": " emas tunai",
+ " poin (plafon 6 poin) dan menyumbang skor dinasti berplafon 150. ": " mata (had 6 mata) dan menyumbang skor dinasti berhad 150. ",
+ ", prestise dinasti ": ", prestij dinasti ",
+ ", prestise penguasa ": ", prestij penguasa ",
+ ". Prestise kerajaan ": ". Prestij kerajaan ",
+ ". Prestise kerajaan menaikkan peluang aliansi dan sumpah vasal diterima sebesar ": ". Prestij kerajaan menaikkan peluang perikatan dan sumpah naungan diterima sebanyak ",
+ "; kemegahan tertinggi sudah tercapai": "; kemegahan tertinggi sudah tercapai",
+ "; tahap berikutnya berharga ": "; peringkat seterusnya berharga ",
+ "Bengkel pemahat sedang dilelang: tahap monumen 25% lebih mahal selama ": "Bengkel pemahat sedang dilelong: peringkat monumen 25% lebih mahal selama ",
+ "Buku Monumen & Prestise Negeri": "Buku Monumen & Prestij Negeri",
+ "Kepala Pemahat Agung": "Ketua Pemahat Agung",
+ "monumen berdiri atau prestise negeri hidup": "monumen berdiri atau prestij negeri hidup",
+ "Monumen dinasti tingkat ": "Monumen dinasti peringkat ",
+ "Ukiran nama, patung semasa hidup, dan lelang bengkel diputuskan di Audiensi Kepala Pemahat Agung.": "Ukiran nama, patung semasa hidup, dan lelong bengkel diputuskan semasa Menghadap Ketua Pemahat Agung."
+});
+
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map".
    Melayu Malaysia baku kerajaan: cukai, kos, akaun, kata laluan, tetapan,
@@ -33050,7 +33254,6 @@ CivitasI18N.register('en', 'engine', {
   "Kemasyhuran ilmu dinasti sudah mencapai batasnya; cendekiawan negeri jauh pun sudah mengenal namamu.": "The dynasty's fame for learning has reached its limit; even scholars in distant lands know your name.",
   "Menukar kemasyhuran ilmu butuh 20 poin teknologi; tersedia ": "Trading fame for learning needs 20 technology points; available: ",
   "Monumen dinasti sudah mencapai kemegahan tertinggi yang bisa dibangun manusia.": "The dynastic monument has reached the greatest splendour human hands can build.",
-  "Monumen dinasti tingkat ": "Dynastic monument tier ",
   "Monumen tahap berikutnya butuh ": "The next monument tier needs ",
   "Pasar tetap ramai tanpa campur tangan istana.": "The market stays lively without the court's interference.",
   "Pekerja menemukan gerbang batu dan ruang bawah tanah peninggalan kerajaan yang telah lama hilang.": "Workers uncover a stone gate and vaults left by a kingdom long vanished.",
@@ -35774,6 +35977,42 @@ CivitasI18N.register('en', 'engine', {
  "Regu penyelamat, tukang kayu, dan tabib istana menggali penambang yang terjebak: keresahan turun dan legitimasi naik, kas membayar.": "Palace rescue crews, carpenters, and physicians dig out the trapped miners: unrest falls and legitimacy rises, the treasury pays.",
  "Tambang Runtuh di Lorong Dalam": "Mine Collapse in the Deep Gallery",
  "Tidak ada titah; keluarga penambang menunggu di mulut tambang dan kota makin gelisah.": "No decree; miners' families wait at the mine mouth and the town grows more restless."
+});
+
+CivitasI18N.register('en', 'engine', {
+ " di depan rakyat; pertandanya dibaca sebagai teguran, bukan kehancuran.": " before the people; its omen was read as a rebuke, not destruction.",
+ " ditambal pemahat istana; wajah penguasa kembali utuh di alun-alun.": " was patched by palace sculptors; the ruler's face is whole again in the square.",
+ " emas, dan tahap monumen berikutnya berharga ": " gold, and the next monument stage costs ",
+ " emas. Ukir nama dinasti, dirikan patung Baginda semasa hidup, atau lelang bengkel pemahat istana ke saudagar batu.": " gold. Carve the dynasty's names, raise Your Majesty's statue in life, or auction the palace sculptors' workshop to stone merchants.",
+ ", kas istana ": ", the palace treasury ",
+ ", kepala pemahat agung dan monumen istana, menghadap langsung di singgasana.": ", chief of the palace sculptors and monuments, appears in person at the throne.",
+ ", prestise negeri ": ", the realm's prestige ",
+ "; kas terisi, tetapi pahat negeri berikutnya lebih mahal.": "; the treasury filled, but the realm's next carving will cost more.",
+ "; kemegahannya dipuji saudagar dan digerutui pendeta.": "; its grandeur is praised by merchants and grumbled at by priests.",
+ "; rakyat membaca nama para penguasa lama di alun-alun.": "; the people read the old rulers' names in the square.",
+ "Audiensi Kepala Pemahat Agung Istana ": "Audience with the Palace Chief Sculptor ",
+ "Baginda, batu monumen negeri saya periksa sendiri. Monumen dinasti kini tingkat ": "Your Majesty, I inspected the realm's monument stone myself. The dynastic monument is now level ",
+ "Bengkel pemahat istana dilelang ke saudagar batu atas usul ": "The palace sculptors' workshop was auctioned to stone merchants at the proposal of ",
+ "Bengkel pemahat istana dilelang ke saudagar batu: kas terisi sekarang, tetapi tahap monumen berikutnya lebih mahal selama lima tahun.": "The palace sculptors' workshop is auctioned to stone merchants: the treasury fills now, but the next monument stage costs more for five years.",
+ "Biarkan patung retak apa adanya": "Leave the cracked statue as it is",
+ "Kepala pemahat agung istana": "Palace chief sculptor",
+ "Kepala pemahat agung pulang ke bengkelnya; batu negeri tetap urusan pemahat rakyat.": "The chief sculptor returns to his workshop; the realm's stone remains the common sculptors' affair.",
+ "Lelang bengkel pemahat ke saudagar": "Auction the sculptors' workshop to merchants",
+ "Minta pendeta menafsirkan pertandanya": "Ask the priests to interpret the omen",
+ "Nama dinasti diukir huruf emas di monumen negeri atas daftar pahat ": "The dynasty's names were carved in gold letters on the realm's monument from the carving list of ",
+ "Nama para penguasa dinasti diukir ulang dengan huruf emas di monumen negeri: prestise dan legitimasi naik, kas membayar pemahatnya.": "The dynasty's rulers' names are re-carved in gold letters on the realm's monument: prestige and legitimacy rise, the treasury pays the sculptors.",
+ "Patung monumen di alun-alun ibu kota retak dari mahkota sampai kaki; pendeta membacanya sebagai pertanda, pemahat menunggu titah, dan rakyat berkumpul menatap retaknya.": "The monument statue in the capital square has cracked from crown to foot; priests read it as an omen, sculptors await a decree, and the people gather staring at the crack.",
+ "Patung Penguasa Retak di Alun-alun": "The Ruler's Statue Cracks in the Square",
+ "Patung penguasa semasa hidup": "A statue of the ruler in life",
+ "Patung penguasa semasa hidup berdiri di alun-alun atas pahatan ": "A statue of the living ruler stands in the square, carved by ",
+ "Patung penguasa yang masih memerintah didirikan di alun-alun: prestise melonjak, tetapi faksi Pendeta tersinggung oleh kemegahan semasa hidup.": "A statue of the still-reigning ruler is raised in the square: prestige soars, but the Priest faction is offended by grandeur in life.",
+ "Patung retak di ": "The cracked statue in ",
+ "Pemahat istana menambal retak patung dan memoles ulang wajahnya: keresahan ibu kota turun dan prestise pulih, kas membayar.": "Palace sculptors patch the statue's crack and re-polish its face: capital unrest falls and prestige recovers, the treasury pays.",
+ "Pendeta menafsirkan retak patung di ": "Priests interpreted the statue's crack in ",
+ "Pendeta menafsirkan retak patung di depan rakyat: kesatuan iman dan kesetiaan Pendeta naik sungguhan, kas membayar upacaranya.": "Priests interpret the statue's crack before the people: faith unity and Priest loyalty truly rise, the treasury pays for the rite.",
+ "Perbaiki patung dengan kas istana": "Repair the statue with the palace treasury",
+ "Tidak ada titah; retak patung dibaca rakyat sendiri dan alun-alun makin gelisah.": "No decree; the people read the statue's crack themselves and the square grows more restless.",
+ "Ukir nama dinasti di monumen": "Carve the dynasty's names on the monument"
 });
 
 /* CIVITAS: DYNASTIES — kamus English / ui (Corinth Interactive)
@@ -38811,6 +39050,24 @@ CivitasI18N.register('en', 'ui', {
  "provinsi bertambang atau berbesi-beremas hidup": "a mining or iron-and-gold province lives"
 });
 
+CivitasI18N.register('en', 'ui', {
+ " bulan lagi. ": " more months. ",
+ " emas tunai": " gold in cash",
+ " poin (plafon 6 poin) dan menyumbang skor dinasti berplafon 150. ": " points (capped at 6 points) and contributes to the dynasty score capped at 150. ",
+ ", prestise dinasti ": ", dynasty prestige ",
+ ", prestise penguasa ": ", ruler prestige ",
+ ". Prestise kerajaan ": ". Kingdom prestige ",
+ ". Prestise kerajaan menaikkan peluang aliansi dan sumpah vasal diterima sebesar ": ". Kingdom prestige raises the chance of alliances and vassal oaths being accepted by ",
+ "; kemegahan tertinggi sudah tercapai": "; the highest grandeur has been reached",
+ "; tahap berikutnya berharga ": "; the next stage costs ",
+ "Bengkel pemahat sedang dilelang: tahap monumen 25% lebih mahal selama ": "The sculptors' workshop is auctioned: monument stages cost 25% more for ",
+ "Buku Monumen & Prestise Negeri": "Book of Monuments & Realm Prestige",
+ "Kepala Pemahat Agung": "Chief Sculptor",
+ "monumen berdiri atau prestise negeri hidup": "a monument stands or realm prestige lives",
+ "Monumen dinasti tingkat ": "Dynastic monument level ",
+ "Ukiran nama, patung semasa hidup, dan lelang bengkel diputuskan di Audiensi Kepala Pemahat Agung.": "Name carving, the living statue, and the workshop auction are decided at the Chief Sculptor's Audience."
+});
+
 /* CIVITAS: DYNASTIES — kamus English / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map"
    (jangan karang kunci, jangan ubah kunci; "where"/"dyn" di sana konteksnya).
@@ -40141,7 +40398,6 @@ CivitasI18N.register('zh', 'engine', {
   "Kemasyhuran ilmu dinasti sudah mencapai batasnya; cendekiawan negeri jauh pun sudah mengenal namamu.": "王朝的学术声望已达极限；连远方学者都知晓你的名字。",
   "Menukar kemasyhuran ilmu butuh 20 poin teknologi; tersedia ": "以学术换声望需要 20 点科技；现有 ",
   "Monumen dinasti sudah mencapai kemegahan tertinggi yang bisa dibangun manusia.": "王朝纪念碑已达人力所能建造的极致辉煌。",
-  "Monumen dinasti tingkat ": "王朝纪念碑第 ",
   "Monumen tahap berikutnya butuh ": "下一阶段纪念碑需要 ",
   "Pasar tetap ramai tanpa campur tangan istana.": "没有宫廷干预，市场依然热闹。",
   "Pekerja menemukan gerbang batu dan ruang bawah tanah peninggalan kerajaan yang telah lama hilang.": "工人们发现了早已消失的王国留下的石门与地窖。",
@@ -42876,6 +43132,42 @@ CivitasI18N.register('zh', 'engine', {
  "Regu penyelamat, tukang kayu, dan tabib istana menggali penambang yang terjebak: keresahan turun dan legitimasi naik, kas membayar.": "宫廷救援队、木匠与医师挖掘被困矿工：动荡下降，合法性上升，国库支付。",
  "Tambang Runtuh di Lorong Dalam": "深巷矿井坍塌",
  "Tidak ada titah; keluarga penambang menunggu di mulut tambang dan kota makin gelisah.": "没有旨意；矿工家属在矿口等待，城镇愈发不安。"
+});
+
+CivitasI18N.register('zh', 'engine', {
+ " di depan rakyat; pertandanya dibaca sebagai teguran, bukan kehancuran.": "在民众面前解读裂纹；征兆被读作告诫，而非毁灭。",
+ " ditambal pemahat istana; wajah penguasa kembali utuh di alun-alun.": "已由宫廷雕刻匠修补；君主的面容在广场上恢复完整。",
+ " emas, dan tahap monumen berikutnya berharga ": "金币，下一阶段纪念碑造价",
+ " emas. Ukir nama dinasti, dirikan patung Baginda semasa hidup, atau lelang bengkel pemahat istana ke saudagar batu.": "金币。请镌刻王朝之名、在陛下生前立像，或将宫廷雕刻作坊拍卖给石材商人。",
+ ", kas istana ": "，宫廷国库",
+ ", kepala pemahat agung dan monumen istana, menghadap langsung di singgasana.": "，宫廷雕刻与纪念碑主管，亲自来到王座前觐见。",
+ ", prestise negeri ": "，王国威望",
+ "; kas terisi, tetapi pahat negeri berikutnya lebih mahal.": "；国库充实了，但王国下一次雕刻将更昂贵。",
+ "; kemegahannya dipuji saudagar dan digerutui pendeta.": "；其宏伟受商人赞誉，却惹祭司抱怨。",
+ "; rakyat membaca nama para penguasa lama di alun-alun.": "；民众在广场上读着历代君主的名字。",
+ "Audiensi Kepala Pemahat Agung Istana ": "宫廷首席雕刻匠觐见 ",
+ "Baginda, batu monumen negeri saya periksa sendiri. Monumen dinasti kini tingkat ": "陛下，我亲自检查了王国的纪念碑石材。王朝纪念碑如今为",
+ "Bengkel pemahat istana dilelang ke saudagar batu atas usul ": "宫廷雕刻作坊已按提议拍卖给石材商人，提议者是",
+ "Bengkel pemahat istana dilelang ke saudagar batu: kas terisi sekarang, tetapi tahap monumen berikutnya lebih mahal selama lima tahun.": "宫廷雕刻作坊拍卖给石材商人：国库立即充实，但五年内下一阶段纪念碑造价更高。",
+ "Biarkan patung retak apa adanya": "任由开裂的雕像不管",
+ "Kepala pemahat agung istana": "宫廷首席雕刻匠",
+ "Kepala pemahat agung pulang ke bengkelnya; batu negeri tetap urusan pemahat rakyat.": "首席雕刻匠回到作坊；王国的石材仍是民间雕刻匠的事。",
+ "Lelang bengkel pemahat ke saudagar": "将雕刻作坊拍卖给商人",
+ "Minta pendeta menafsirkan pertandanya": "请祭司解读征兆",
+ "Nama dinasti diukir huruf emas di monumen negeri atas daftar pahat ": "王朝之名已按雕刻清单以金字镌刻在王国纪念碑上，清单出自",
+ "Nama para penguasa dinasti diukir ulang dengan huruf emas di monumen negeri: prestise dan legitimasi naik, kas membayar pemahatnya.": "王朝历代君主之名以金字重刻于王国纪念碑：威望与合法性上升，国库支付雕刻匠。",
+ "Patung monumen di alun-alun ibu kota retak dari mahkota sampai kaki; pendeta membacanya sebagai pertanda, pemahat menunggu titah, dan rakyat berkumpul menatap retaknya.": "首都广场上的纪念雕像从王冠裂到脚底；祭司将其读作征兆，雕刻匠等待旨意，民众聚集凝视裂纹。",
+ "Patung Penguasa Retak di Alun-alun": "广场上的君主雕像开裂",
+ "Patung penguasa semasa hidup": "生前君主雕像",
+ "Patung penguasa semasa hidup berdiri di alun-alun atas pahatan ": "生前君主雕像立于广场，雕刻者是",
+ "Patung penguasa yang masih memerintah didirikan di alun-alun: prestise melonjak, tetapi faksi Pendeta tersinggung oleh kemegahan semasa hidup.": "仍在位的君主雕像立于广场：威望飙升，但祭司派系对生前宏伟感到冒犯。",
+ "Patung retak di ": "开裂的雕像位于",
+ "Pemahat istana menambal retak patung dan memoles ulang wajahnya: keresahan ibu kota turun dan prestise pulih, kas membayar.": "宫廷雕刻匠修补雕像裂纹并重新打磨面容：首都动荡下降，威望恢复，国库支付。",
+ "Pendeta menafsirkan retak patung di ": "祭司解读了雕像裂纹，地点是",
+ "Pendeta menafsirkan retak patung di depan rakyat: kesatuan iman dan kesetiaan Pendeta naik sungguhan, kas membayar upacaranya.": "祭司在民众面前解读雕像裂纹：信仰统一与祭司忠诚真正上升，国库支付仪式。",
+ "Perbaiki patung dengan kas istana": "用宫廷国库修复雕像",
+ "Tidak ada titah; retak patung dibaca rakyat sendiri dan alun-alun makin gelisah.": "没有旨意；民众自行解读雕像裂纹，广场愈发不安。",
+ "Ukir nama dinasti di monumen": "在纪念碑上镌刻王朝之名"
 });
 
 /* CIVITAS: DYNASTIES — kamus 中文 / ui (Corinth Interactive)
@@ -45867,6 +46159,24 @@ CivitasI18N.register('zh', 'ui', {
  "Kepala Penambang Agung": "首席矿工",
  "Kepala Pengrajin Kulit": "首席皮匠",
  "provinsi bertambang atau berbesi-beremas hidup": "有采矿或产铁产金省份"
+});
+
+CivitasI18N.register('zh', 'ui', {
+ " bulan lagi. ": "个月。",
+ " emas tunai": "金币现金",
+ " poin (plafon 6 poin) dan menyumbang skor dinasti berplafon 150. ": "点（上限6点），并计入王朝分数，上限150。",
+ ", prestise dinasti ": "，王朝威望",
+ ", prestise penguasa ": "，君主威望",
+ ". Prestise kerajaan ": "。王国威望",
+ ". Prestise kerajaan menaikkan peluang aliansi dan sumpah vasal diterima sebesar ": "。王国威望使联盟与附庸誓言被接受的几率提高",
+ "; kemegahan tertinggi sudah tercapai": "；已达到最高宏伟",
+ "; tahap berikutnya berharga ": "；下一阶段造价",
+ "Bengkel pemahat sedang dilelang: tahap monumen 25% lebih mahal selama ": "雕刻作坊已拍卖：纪念碑阶段造价高25%，持续",
+ "Buku Monumen & Prestise Negeri": "纪念碑与王国威望之书",
+ "Kepala Pemahat Agung": "首席雕刻匠",
+ "monumen berdiri atau prestise negeri hidup": "纪念碑已立或王国威望尚存",
+ "Monumen dinasti tingkat ": "王朝纪念碑等级",
+ "Ukiran nama, patung semasa hidup, dan lelang bengkel diputuskan di Audiensi Kepala Pemahat Agung.": "镌名、生前雕像与作坊拍卖都在首席雕刻匠觐见时决定。"
 });
 
 /* CIVITAS: DYNASTIES — kamus 中文 / map (Corinth Interactive)
@@ -54576,7 +54886,7 @@ function economySprintHTML(k) {
     '<h3>Monumen Dinasti</h3>' +
     '<p class="small muted">Monumen tingkat ' + num(k.monumentLevel || 0) +
     ' berdiri untuk nama dinasti. Tahap berikutnya ' +
-    (E.monumentCostOf ? num(E.monumentCostOf(k)) : '—') +
+    (E.monumentCostOf ? num(E.monumentCostOf(k, S)) : '—') +
     ' emas tunai, prestise naik, legitimasi menguat perlahan, dan biaya rawatnya berjalan tiap bulan. Kas melimpah lebih baik terukir di batu daripada membusuk di gudang.</p>' +
     '<div class="btn-row"><button class="btn primary" data-act="engine" data-type="buildMonument">Bangun Monumen Dinasti</button></div>' +
     (techs.length ? techs.map(function (t) {
@@ -58352,8 +58662,43 @@ function viewPolitics() {
       '<div class="btn-row"><button class="btn light" data-act="engine" data-type="adoptHeir">Adopsi Pewaris</button></div>') +
     '</div>' + governorTenureBookHTML(k, pool) + prisonerBookHTML(k) +
     feastBookHTML(k) + fireBookHTML(k) + weaverBookHTML(k) +
-    visitBookHTML(k) + ambitionBookHTML(k) + audienceBookHTML() +
+    visitBookHTML(k) + ambitionBookHTML(k) + monumentBookHTML(k) +
+    audienceBookHTML() +
     '</div></div></div>';
+}
+/* Buku Monumen & Prestise Negeri: tingkat monumen, biaya tahap
+ * berikut persis mesin (termasuk lelang bengkel pemahat), prestise
+ * kerajaan vs dinasti vs penguasa, dan manfaat prestise yang
+ * sungguhan — bonus peluang diplomasi dan sumbangan skor. */
+function monumentBookHTML(k) {
+  if (!k) return '';
+  var ruler = byId(S.characters, k.rulerId);
+  var dyn = (S.dynasties || []).filter(function (d) {
+    return String(d.id) === String(k.dynastyId); })[0];
+  var bonus = (E && typeof E.prestigeDiplomacyBonus === 'function')
+    ? safe(function () { return E.prestigeDiplomacyBonus(k); }, 0) : 0;
+  var cost = (E && typeof E.monumentCostOf === 'function')
+    ? safe(function () { return E.monumentCostOf(k, S); }, null) : null;
+  var auctionLeft = typeof k.sculptorAuctionUntil === 'number'
+    ? Math.max(0, k.sculptorAuctionUntil - (S.date.year * 12 + S.date.month)) : 0;
+  return '<div class="panel" id="monument-book"><h2>Buku Monumen &amp; Prestise Negeri</h2>' +
+    '<p class="small muted">Monumen dinasti tingkat ' +
+    num(k.monumentLevel || 0) +
+    (cost != null && (k.monumentLevel || 0) < 10
+      ? '; tahap berikutnya berharga ' + num(cost) + ' emas tunai'
+      : '; kemegahan tertinggi sudah tercapai') +
+    '. Prestise kerajaan ' + num(Math.round(k.prestige || 0)) +
+    ', prestise dinasti ' + num(Math.round((dyn && dyn.prestige) || 0)) +
+    ', prestise penguasa ' + num(Math.round((ruler && ruler.prestige) || 0)) +
+    '. Prestise kerajaan menaikkan peluang aliansi dan sumpah vasal diterima sebesar ' +
+    num(Math.round(bonus * 1000) / 10) +
+    ' poin (plafon 6 poin) dan menyumbang skor dinasti berplafon 150. ' +
+    (auctionLeft > 0
+      ? 'Bengkel pemahat sedang dilelang: tahap monumen 25% lebih mahal selama ' +
+        num(auctionLeft) + ' bulan lagi. '
+      : '') +
+    'Ukiran nama, patung semasa hidup, dan lelang bengkel diputuskan di ' +
+    'Audiensi Kepala Pemahat Agung.</p></div>';
 }
 /* Buku Masa Jabatan Gubernur: siapa menjabat di mana, sejak kapan,
  * umur dan pengelolaan, penanda >12/>20 tahun, tombol rotasi ke
@@ -58530,7 +58875,8 @@ var AUDIENCE_BOOK = [
   ['millAudience', 'Kepala Penggiling Agung', 'provinsi berpadang hidup'],
   ['glassAudience', 'Kepala Pembuat Kaca', 'provinsi berpasar atau berbengkel hidup'],
   ['leatherAudience', 'Kepala Pengrajin Kulit', 'provinsi berpasar atau berbengkel hidup'],
-  ['miningAudience', 'Kepala Penambang Agung', 'provinsi bertambang atau berbesi-beremas hidup']
+  ['miningAudience', 'Kepala Penambang Agung', 'provinsi bertambang atau berbesi-beremas hidup'],
+  ['sculptorAudience', 'Kepala Pemahat Agung', 'monumen berdiri atau prestise negeri hidup']
 ];
 /* Buku Sumpah Perlindungan: riwayat sumpah vasal pemain sendiri —
  * tuan, lama sumpah, bonus diterima, upeti yang sungguh terbayar,
