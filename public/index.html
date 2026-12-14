@@ -1634,7 +1634,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'foreignWeaver', name: 'Penenun Asing Membawa Alat Tenun Baru', icon: '🧵', desc: 'Penenun asing tiba dengan alat tenun yang lebih cepat dari yang dikenal bengkel negeri; penenun lokal gelisah, pedagang kain mengintip peluang.' },
     { id: 'sacredTreeFallen', name: 'Pohon Keramat di Alun-alun Tumbang', icon: '🌳', desc: 'Pohon keramat tua di alun-alun ibu kota tumbang diterpa angin malam; pendeta menyebutnya pertanda, tukang kayu mengincar baloknya, rakyat menunggu titah takhta.' },
     { id: 'irrigationBreach', name: 'Saluran Irigasi Jebol di Musim Tanam', icon: '💧', desc: 'Tanggul saluran irigasi jebol di tengah musim tanam; air membanjiri petak rendah dan mengeringkan petak tinggi, petani menunggu titah takhta sebelum bibit mereka mati.' },
-    { id: 'whaleStranded', name: 'Paus Terdampar di Pantai', icon: '🐋', desc: 'Seekor paus besar terdampar di pantai provinsi ini; nelayan berkumpul membawa pisau dan keranjang, pendeta membaca pertanda, dan bau bangkainya mulai menekan kampung pesisir.' }
+    { id: 'whaleStranded', name: 'Paus Terdampar di Pantai', icon: '🐋', desc: 'Seekor paus besar terdampar di pantai provinsi ini; nelayan berkumpul membawa pisau dan keranjang, pendeta membaca pertanda, dan bau bangkainya mulai menekan kampung pesisir.' },
+    { id: 'skyStone', name: 'Batu Langit Jatuh', icon: '☄️', desc: 'Sebongkah batu langit jatuh berapi di provinsi ini dan meninggalkan kawah berasap; pandai besi mengincar besinya, pendeta membaca pertanda, rakyat berkumpul ketakutan di tepi kawah.' },
+    { id: 'fishRain', name: 'Hujan Ikan di Pelabuhan', icon: '🐠', desc: 'Badai laut mengangkat kawanan ikan dan menjatuhkannya di dermaga dan atap kampung pesisir; pangan gratis bertebaran, tetapi bau busuk dan jaring rusak menunggu titah takhta.' },
+    { id: 'beeSwarm', name: 'Sarang Lebah di Menara Lonceng', icon: '🐝', desc: 'Kawanan lebah bersarang di menara lonceng provinsi ini; madunya manis untuk dapur istana, tetapi lonceng yang berdentang membuat lebah mengamuk dan pasar di bawahnya sepi.' },
+    { id: 'wildHorses', name: 'Kawanan Kuda Liar Turun ke Ladang', icon: '🐴', desc: 'Kawanan kuda liar turun dari padang tinggi ke ladang provinsi ini; kuda-kudanya kuat untuk kavaleri istana, tetapi injakannya merusak tanaman dan petani menunggu titah takhta.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -5445,19 +5449,32 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       customs *= 1.10;
     }
     var tributeIn = 0, tributeOut = 0;
-    /* Upeti dibayar dari kas nyata pembayar (audit 14:51): negeri
-     * berkas negatif tidak menciptakan emas dari udara untuk
-     * penerima — pembayaran bulan ini dibatasi kas yang ada. */
+    /* Upeti dibayar dari kas nyata pembayar (audit 14:51) DAN plafon
+     * kas berlaku agregat per pembayar (audit 19:51): kas 10 dengan
+     * empat penerima upeti 20 dulu membayar 40 dari udara karena
+     * plafon yang sama dipakai ulang tiap penerima. Kini total
+     * terbayar = min(total kewajiban, kas ada), dibagi proporsional
+     * ke penerima; kekurangan tidak menciptakan emas. */
+    function tributeShare(payer, receiverId) {
+      var total = 0, mine = 0;
+      for (var ti = 0; ti < state.kingdoms.length; ti++) {
+        var recv = state.kingdoms[ti];
+        if (recv.alive && recv.tributes && recv.tributes[payer.id]) {
+          total += recv.tributes[payer.id];
+          if (recv.id === receiverId) mine = recv.tributes[payer.id];
+        }
+      }
+      if (!total || !mine) return 0;
+      return mine / total * Math.min(total, Math.max(0, payer.gold || 0));
+    }
     Object.keys(k.tributes || {}).forEach(function (id) {
       var payer = kg(state, +id);
-      if (payer && payer.alive)
-        tributeIn += Math.min(k.tributes[id] || 0,
-          Math.max(0, payer.gold || 0));
+      if (payer && payer.alive) tributeIn += tributeShare(payer, k.id);
     });
     for (var oi = 0; oi < state.kingdoms.length; oi++) {
       var o = state.kingdoms[oi];
       if (o.alive && o.tributes && o.tributes[k.id])
-        tributeOut += Math.min(o.tributes[k.id], Math.max(0, k.gold || 0));
+        tributeOut += tributeShare(k, o.id);
     }
     /* Upeti masuk baris sendiri, bukan disembunyikan di perdagangan. */
     var upkeep = 0, troopsTotal = 0;
@@ -6384,6 +6401,56 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       : expected.ratio < 1.10 ? 'berisiko'
       : expected.ratio < 1.45 ? 'menguntungkan' : 'sangat';
     return base;
+  }
+  /* Harga politik perang untuk lembar pratinjau (audit UI 19:51 #1):
+   * angka yang sama persis dengan yang ditagih declareWar dan
+   * pressClaim, supaya UI tidak menghitung ulang dan drift. */
+  function warPoliticalPreview(state, attackerId, defenderId, mode) {
+    var a = kg(state, attackerId), d = kg(state, defenderId);
+    if (!a || !d || !a.alive || !d.alive) return null;
+    ensureKingdomV2(state, a); ensureKingdomV2(state, d);
+    var pc = ch(state, state.player.characterId);
+    var press = mode === 'pressClaim';
+    var betray = d.vassalOf === a.id ||
+      a.alliances.indexOf(d.id) >= 0 ||
+      (a.defensivePacts || []).indexOf(d.id) >= 0 ||
+      absMonth(state) < ((a.brokenBondUntil || {})[d.id] || 0);
+    var hasCasus = !!(a.casusBelli[d.id] &&
+      a.casusBelli[d.id] >= state.date.year);
+    var hasClaim = pc ? hasThroneClaim(state, pc, d.id) : false;
+    var fabricated = !!(pc && pc.fabricatedClaims &&
+      pc.fabricatedClaims[d.id] != null);
+    var claimPressed = !!(pc && pc.claimPressed && pc.claimPressed[d.id]);
+    var breaksTruce = (a.truces || {})[d.id] >= state.date.year;
+    var offensiveFronts = state.wars.filter(function (x) {
+      return x.active && x.attackerId === a.id;
+    }).length;
+    var repDelta = 0, legDelta = 0;
+    if (betray) { repDelta -= 15; legDelta -= 8; }
+    else if (press) { if (!claimPressed) legDelta += 4; }
+    else if (hasCasus) legDelta += 4;
+    else if (hasClaim && !claimPressed) legDelta += 4;
+    else if (!hasClaim) repDelta -= 5;
+    if (!press && breaksTruce) { repDelta -= 12; legDelta -= 4; }
+    var blocked = null, waitMonths = 0;
+    if (offensiveFronts >= 3) blocked = 'fronts';
+    else if (press && breaksTruce) blocked = 'truce';
+    else if (press && absMonth(state) -
+        ((a.envoyAt || {})['press:' + d.id] || -99999) < 12) {
+      blocked = 'pressCooldown';
+      waitMonths = 12 - (absMonth(state) -
+        ((a.envoyAt || {})['press:' + d.id] || -99999));
+    } else if (!press && !hasCasus && !hasClaim &&
+        absMonth(state) - ((a.envoyAt || {}).declareWar || -99999) < 6) {
+      blocked = 'declareCooldown';
+      waitMonths = 6 - (absMonth(state) -
+        ((a.envoyAt || {}).declareWar || -99999));
+    }
+    return { betray: betray, hasCasus: hasCasus, hasClaim: hasClaim,
+      fabricated: fabricated, breaksTruce: breaksTruce,
+      offensiveFronts: offensiveFronts, repDelta: repDelta,
+      legDelta: legDelta, blocked: blocked, waitMonths: waitMonths,
+      vassalReleased: betray && d.vassalOf === a.id };
   }
   function counterSpyFresh(state, k) {
     ensureKingdomV2(state, k);
@@ -7689,9 +7756,17 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (c.dynastyId) dynastyLiving[c.dynastyId] = (dynastyLiving[c.dynastyId] || 0) + 1;
     });
 
-    /* Pernikahan otomatis dewasa (termasuk keluarga pemain). */
+    /* Pernikahan otomatis dewasa (termasuk keluarga pemain).
+     * Tokoh di kartu perjodohan menunggu tidak dinikahkan otomatis
+     * sebelum pemain memutuskan kartunya (set dihitung sekali). */
+    var reservedIds = {};
+    (state.pendingDecisions || []).forEach(function (d) {
+      if (!d) return;
+      if (d.heirId) reservedIds[d.heirId] = true;
+      if (d.candidateId) reservedIds[d.candidateId] = true;
+    });
     living.forEach(function (c) {
-      if (!c.alive || c.spouseId || c.imprisoned) return;
+      if (!c.alive || c.spouseId || c.imprisoned || reservedIds[c.id]) return;
       var age = ageOf(state, c);
       if (age < 16 || age > 55) return;
       /* Karakter pemain tidak dinikahkan diam-diam: ia memilih sendiri
@@ -7984,6 +8059,21 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     return clamp(Math.round((60 + provs.length * 10 + pop / 20000) *
       (1 + (k.inflation || 0))), 70, 320);
   }
+  /* Wibawa bertumpuk (audit 17:51 #2): pesta, jamuan faksi,
+   * kunjungan, dan buka lumbung hari yang sama dulu +13,6
+   * legitimasi. Aksi wibawa kedua dalam 3 bulan separuh hasil,
+   * ketiga seperempat — menurun, bukan ditolak, supaya jalan
+   * anti-buntu legitimasi rendah tetap ada. Save lama tanpa
+   * penanda = hasil penuh. */
+  function majestyFactor(state, k) {
+    ensureKingdomV2(state, k);
+    var now = absMonth(state);
+    var recent = now - (k.envoyAt.majestyAt || -99999) < 3;
+    var count = recent ? (k.envoyAt.majestyCount || 0) + 1 : 0;
+    k.envoyAt.majestyAt = now;
+    k.envoyAt.majestyCount = count;
+    return count === 0 ? 1 : count === 1 ? 0.5 : 0.25;
+  }
   function feastLegGain(k) {
     return k.legitimacy < 70 ? 7 : k.legitimacy < 85 ? 3 : 1;
   }
@@ -7999,9 +8089,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     k.gold = round1(k.gold - cost);
     k.granary = round1(Math.max(0, (k.granary || 0) -
       Math.round(kingdomProvinces(state, k.id).length * 1.5)));
-    k.legitimacy = clamp(k.legitimacy + feastLegGain(k), 1, 100);
+    var feastMaj = isPlayer ? majestyFactor(state, k) : 1;
+    k.legitimacy = clamp(k.legitimacy + feastLegGain(k) * feastMaj, 1, 100);
     (k.factions || []).forEach(function (f) {
-      f.loyalty = clamp(f.loyalty + feastFacGain(f), 0, 100); });
+      f.loyalty = clamp(f.loyalty + feastFacGain(f) * feastMaj, 0, 100); });
     if (ruler) {
       ensureCharacterDepth(ruler);
       ruler.stress = clamp(ruler.stress - 14, 0, 100);
@@ -8964,6 +9055,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           if (c.imprisoned) return no(c.name + ' sudah dipenjara; tidak ada yang berubah.');
           if (!inMyLand && !myKinC) return no(c.name +
             ' berada di luar yurisdiksimu; pengawalmu tidak bisa menangkap orang di negeri asing. Perang, klaim, atau diplomasi adalah jalanmu ke sana.');
+          var cThrone = state.kingdoms.filter(function (kk) {
+            return kk.alive && kk.rulerId === c.id && kk.id !== k.id;
+          })[0];
+          if (cThrone) return no(c.name + ' adalah penguasa ' +
+            cThrone.name + '; memenjarakannya di istanamu adalah ' +
+            'deklarasi perang di mata seluruh benua.');
           ensureKingdomV2(state, k);
           /* Penjara bukan sapu istana sehari (audit 09:51: 12 pemimpin
            * faksi beruntun sehari, legitimasi mentok lantai lalu
@@ -9213,7 +9310,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (absMonth(state) - (state.player.actionAt.gatherSupport || -99999) < 1) {
           return no('Para pendukung sudah berkumpul bulan ini. Jalankan waktu ke bulan berikutnya untuk menggalang lagi.');
         }
+        /* Vasal yang memerintah tidak menggalang DAN mengabdi di
+         * bulan yang sama (audit 16:51: +717 emas dan pengaruh
+         * mentok setahun di atas pendapatan negerinya sendiri). */
+        if (k && k.vassalOf &&
+            absMonth(state) - (state.player.actionAt.supportAny || -99999) < 1) {
+          return no('Bulan ini kamu sudah mengabdi kepada tuan feodalmu; menggalang dukungan sendiri menunggu bulan berikutnya.');
+        }
         state.player.actionAt.gatherSupport = absMonth(state);
+        state.player.actionAt.supportAny = absMonth(state);
         var gain = 9 + pc.stats.diplomacy * 0.5 + rng(state) * 6;
         state.player.influence = clamp(state.player.influence + gain, 0, 200);
         state.player.personalGold += ri(state, 4, 14);
@@ -9227,13 +9332,28 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (absMonth(state) - (state.player.actionAt.serveHost || -99999) < 1) {
           return no('Pengabdian bulan ini sudah dibayar. Jalankan waktu ke bulan berikutnya.');
         }
+        if (k && k.vassalOf &&
+            absMonth(state) - (state.player.actionAt.supportAny || -99999) < 1) {
+          return no('Bulan ini kamu sudah menggalang dukungan sendiri; mengabdi kepada tuan feodalmu menunggu bulan berikutnya.');
+        }
         state.player.actionAt.serveHost = absMonth(state);
+        state.player.actionAt.supportAny = absMonth(state);
         var host = kg(state, state.player.hostKingdomId);
-        if (!host || !host.alive) {
+        /* Vasal memerintah hanya mengabdi kepada tuan feodalnya
+         * sendiri, dan bayarannya dipotong dari kas tuan — bukan
+         * panglima istana ketiga dibayar dari udara (audit 16:51). */
+        if (k && k.vassalOf) {
+          host = kg(state, k.vassalOf);
+          if (!host || !host.alive) return no('Tuan feodalmu sudah runtuh; tidak ada istana tempat mengabdi musim ini.');
+        } else if (!host || !host.alive) {
           state.player.hostKingdomId = pickHost(state, k ? k.id : null);
           host = kg(state, state.player.hostKingdomId);
         }
         var pay = ri(state, 25, 55) + pc.stats.martial;
+        if (k && k.vassalOf && host) {
+          pay = Math.min(pay, Math.max(0, Math.floor(host.gold || 0)));
+          host.gold = round1(host.gold - pay);
+        }
         state.player.personalGold += pay;
         state.player.influence = clamp(state.player.influence + 5 + rng(state) * 5, 0, 200);
         pc.prestige += prestigeAllowance(state, 6);
@@ -9779,6 +9899,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
      * rusak) dibuang — resolveDecision membaca choices[0]. */
     state.pendingDecisions = state.pendingDecisions.filter(function (d) {
       return d && Array.isArray(d.choices);
+    });
+    /* Pasangan yang memerintah negeri lain tetapi lokasinya
+     * terlanjur pindah ke istana pasangannya (save lama sebelum
+     * audit 16:51) dikembalikan ke negerinya sendiri. */
+    state.kingdoms.forEach(function (kk) {
+      if (!kk.alive || !kk.rulerId) return;
+      var rr = state.characters.filter(function (c) {
+        return c && c.id === kk.rulerId; })[0];
+      if (rr && rr.alive && rr.locationKingdomId !== kk.id &&
+          rr.spouseId) rr.locationKingdomId = kk.id;
     });
     if (!state.counters || typeof state.counters !== 'object') state.counters = {};
     ['kingdomsFormed', 'playerKingdomsFormed', 'wars', 'collapses',
@@ -10334,7 +10464,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     pilgrimProcession: 3, lateDecree: 3, vassalTributeLate: 3,
     freeLandDispute: 4, scholarWorkPublished: 3, prisonerFamily: 3,
     uninvitedGuest: 2, marketFire: 2, foreignWeaver: 3,
-    sacredTreeFallen: 2, irrigationBreach: 3, whaleStranded: 2 };
+    sacredTreeFallen: 2, irrigationBreach: 3, whaleStranded: 2, skyStone: 2,
+    fishRain: 2, beeSwarm: 2, wildHorses: 2 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -10570,6 +10701,46 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'breachLabor', label: 'Kerja bakti petani setempat', desc: 'Petani setempat menutup jebolan dengan tenaga sendiri: lebih murah, tetapi keresahan naik karena hari tanam hilang.' },
       { id: 'breachFlood', label: 'Biarkan jadi rawa dan kolam ikan', desc: 'Petak yang banjir dibiarkan jadi rawa kolam ikan: pangan ladang turun, tetapi kas mendapat hasil ikan dan sewa rawa.' },
       { id: 'ignore', label: 'Biarkan air mencari jalannya', desc: 'Tidak ada titah; air terus menggerus tanggul dan petani mengurus nasibnya sendiri.' }];
+    if (kind === 'hunterAudience') return [
+      { id: 'huntGrand', label: 'Gelar perburuan besar istana', desc: 'Perburuan besar istana di hutan terluas: daging masuk lumbung dan wibawa naik, kas membayar jamuan dan pengawal, ada risiko kecelakaan berburu.' },
+      { id: 'huntBan', label: 'Larang berburu di hutan rakyat', desc: 'Hutan rakyat dilindungi supaya hewan dan kayu pulih: kemakmuran provinsi hutan jangka panjang naik, tetapi Bangsawan tersinggung.' },
+      { id: 'huntSellRights', label: 'Jual hak berburu ke gilda', desc: 'Hak berburu istana dijual ke gilda pemburu: kas dan kesetiaan Pedagang naik, rakyat hutan menggerutu.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala pemburu pulang ke pondok hutannya; hewan negeri tetap urusan pemburu rakyat.' }];
+    if (kind === 'skyStone') return [
+      { id: 'skyStoneMine', label: 'Tambang besi langitnya untuk istana', desc: 'Besi langit digali dan ditempa pandai besi istana: kas dan kemakmuran provinsi naik, pendeta menggerutu.' },
+      { id: 'skyStoneShrine', label: 'Dirikan tugu pertanda di kawahnya', desc: 'Kawah batu langit dijadikan tugu pertanda dengan upacara pendeta: legitimasi dan kesetiaan Pendeta naik, kas membayar tugunya.' },
+      { id: 'skyStoneBury', label: 'Kubur batu itu dalam-dalam', desc: 'Batu langit dikubur supaya rakyat tenang: keresahan provinsi turun, besi langit hilang selamanya.' },
+      { id: 'ignore', label: 'Biarkan kawahnya berasap', desc: 'Tidak ada titah; kawah berasap menakuti rakyat dan pendeta asing menyebar tafsirnya sendiri.' }];
+    if (kind === 'saltAudience') return [
+      { id: 'saltMonopoly', label: 'Monopoli garam istana', desc: 'Garam negeri hanya dijual lewat gudang istana: kas dan kesetiaan Pedagang naik, tetapi dapur rakyat menggerutu dan keresahan pesisir naik.' },
+      { id: 'saltFree', label: 'Bebaskan perdagangan garam', desc: 'Tambak dan pedagang garam bebas berjualan: kemakmuran pesisir dan kesetiaan Pedagang naik, pendeta dan gilda lama tersinggung.' },
+      { id: 'saltStockpile', label: 'Timbun garam untuk musim perang', desc: 'Garam ditimbun di gudang istana untuk mengawetkan pangan perang: lumbung efektif bertambah, kas membayar sekarang.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala gudang garam pulang ke tambaknya; garam negeri tetap urusan pedagang.' }];
+    if (kind === 'fishRain') return [
+      { id: 'fishRainHarvest', label: 'Kumpulkan dan asin ikannya untuk lumbung', desc: 'Ikan yang jatuh dikumpulkan dan diasinkan sebelum busuk: lumbung bertambah, kampung pesisir tetap bau beberapa hari.' },
+      { id: 'fishRainOmen', label: 'Rayakan sebagai pertanda laut', desc: 'Pendeta merayakan hujan ikan sebagai pertanda baik di dermaga: legitimasi dan kesetiaan Pendeta naik, kas membayar upacaranya.' },
+      { id: 'fishRainNets', label: 'Ganti jaring nelayan yang rusak', desc: 'Istana mengganti jaring dan perahu kecil yang rusak diterpa badai ikan: keresahan pesisir turun dan Pedagang senang, kas membayar.' },
+      { id: 'ignore', label: 'Biarkan ikan membusuk di dermaga', desc: 'Tidak ada titah; ikan membusuk di dermaga, bau dan penyakit ringan menekan kampung pesisir.' }];
+    if (kind === 'beeAudience') return [
+      { id: 'beeHives', label: 'Dirikan sarang lebah istana di provinsi madu', desc: 'Sarang buatan istana didirikan di provinsi berhutan dan berpadang: madu masuk lumbung dan keamanan pangan naik, kas membayar.' },
+      { id: 'beeTaxHoney', label: 'Pajaki madu dan lilin lebah negeri', desc: 'Madu dan lilin lebah dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan peternak lebah rakyat menggerutu.' },
+      { id: 'beeWaxCandles', label: 'Sumbang lilin lebah untuk kuil negeri', desc: 'Lilin lebah istana disumbangkan untuk kuil dan kapel negeri: legitimasi dan kesetiaan Pendeta naik, kas membayar lilinnya.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala peternak lebah pulang ke sarangnya; madu negeri tetap urusan peternak rakyat.' }];
+    if (kind === 'beeSwarm') return [
+      { id: 'beeHoneyHarvest', label: 'Panen madu sarang menara untuk dapur istana', desc: 'Madu sarang menara dipanen peternak istana: lumbung dan kas bertambah, lebah yang terusik membuat kampung di bawah menara gelisah.' },
+      { id: 'beeRelocate', label: 'Pindahkan sarang ke kebun istana', desc: 'Sarang dipindahkan utuh ke kebun istana dengan asap dan doa pendeta: legitimasi naik dan pasar kembali ramai, kas membayar peternaknya.' },
+      { id: 'beeSmoke', label: 'Asapi sarang sampai lebah pergi', desc: 'Sarang diasapi sampai kawanan lebah meninggalkan menara: pasar tenang kembali, tetapi pendeta dan peternak membaca tanda buruk.' },
+      { id: 'ignore', label: 'Biarkan lebah di menara lonceng', desc: 'Tidak ada titah; lonceng berdentang, lebah mengamuk, dan pasar di bawah menara makin sepi.' }];
+    if (kind === 'millAudience') return [
+      { id: 'millStones', label: 'Perbarui batu giling dan kincir negeri', desc: 'Batu giling dan kincir angin negeri diperbarui istana: tepung masuk lumbung dan keamanan pangan naik, kas membayar.' },
+      { id: 'millTaxFlour', label: 'Pajaki tepung gilingan negeri', desc: 'Tepung dari gilingan negeri dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan penggiling rakyat menggerutu.' },
+      { id: 'millFreeBread', label: 'Roti gratis dari gilingan istana', desc: 'Gilingan istana membagikan roti gratis di provinsi pangan terlemah: legitimasi naik dan keresahan turun, kas membayar gandumnya.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala penggiling pulang ke kincirnya; tepung negeri tetap urusan penggiling rakyat.' }];
+    if (kind === 'wildHorses') return [
+      { id: 'horseCapture', label: 'Tangkap dan latih untuk kavaleri istana', desc: 'Kuda liar ditangkap penggembala istana dan dilatih jadi kavaleri: pasukan berkuda bertambah, kas membayar penangkapnya.' },
+      { id: 'horseSell', label: 'Jual kuda liar ke pedagang negeri jauh', desc: 'Kawanan kuda liar dijual ke pedagang kuda negeri jauh: kas bertambah, petani yang ladangnya terinjak menggerutu.' },
+      { id: 'horsePasture', label: 'Sisihkan padang istana untuk kawanan itu', desc: 'Padang istana disisihkan dan dipagari untuk kawanan kuda liar: kemakmuran dan keamanan pangan provinsi naik, kas membayar pagarnya.' },
+      { id: 'ignore', label: 'Biarkan kuda liar menginjak ladang', desc: 'Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.' }];
     if (kind === 'fisheryAudience') return [
       { id: 'fisherySmokehouse', label: 'Bangun gudang pengasinan istana', desc: 'Gudang pengasinan dan garam istana dibangun di provinsi pesisir teramai: ikan awet masuk lumbung, keamanan pangan pesisir naik, kas membayar.' },
       { id: 'fisheryBoats', label: 'Danai armada perahu rakyat', desc: 'Perahu nelayan rakyat diperbaiki dengan dana istana: pendapatan dagang pesisir dan kesetiaan Pedagang naik, kas membayar.' },
@@ -10839,6 +11010,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextKitchenAudience !== 'number') th.nextKitchenAudience = now + 22;
     if (typeof th.nextWaterAudience !== 'number') th.nextWaterAudience = now + 18;
     if (typeof th.nextFisheryAudience !== 'number') th.nextFisheryAudience = now + 20;
+    if (typeof th.nextHunterAudience !== 'number') th.nextHunterAudience = now + 22;
+    if (typeof th.nextSaltAudience !== 'number') th.nextSaltAudience = now + 24;
+    if (typeof th.nextBeeAudience !== 'number') th.nextBeeAudience = now + 26;
+    if (typeof th.nextMillAudience !== 'number') th.nextMillAudience = now + 28;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
     if (!th.historyAt) th.historyAt = {};
     return th;
@@ -10965,8 +11140,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (ruler && (c.fatherId === ruler.id || c.motherId === ruler.id)) return 2;
         return 3;
       };
+      /* Tokoh yang sedang menunggu keputusan perjodohan pemain
+       * tidak dinikahkan AI diam-diam di tick yang sama — kartu
+       * singgasana tidak boleh basi sebelum dibaca. */
+      var reservedIds = {};
+      (state.pendingDecisions || []).forEach(function (d) {
+        if (!d) return;
+        if (d.heirId) reservedIds[d.heirId] = true;
+        if (d.candidateId) reservedIds[d.candidateId] = true;
+      });
       return state.characters.filter(function (c) {
-        return c.alive && !c.spouseId && !c.imprisoned && c.dynastyId === dynastyId &&
+        return c.alive && !c.spouseId && !c.imprisoned && !reservedIds[c.id] &&
+          c.dynastyId === dynastyId &&
           ageOf(state, c) >= 16 && ageOf(state, c) <= 45;
       }).sort(function (a, b) {
         return rankOf(a) - rankOf(b) ||
@@ -13568,6 +13753,167 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextWaterAudience = now + 48;
     return true;
   }
+  /* Audiensi Kepala Pemburu Istana: provinsi berhutan, keamanan
+   * pangan, dan musim dari state nyata. */
+  function maybeHunterDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextHunterAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'hunterAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var woods = provs.filter(function (x) { return x.terrain === 'forest'; });
+    if (!woods.length) { th.nextHunterAudience = now + 12; return false; }
+    var biggest = woods.slice().sort(function (a, b) {
+      return (b.population || 0) - (a.population || 0); })[0];
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.martial || 0) >
+            (chief.stats.martial || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala pemburu istana';
+    var text = 'Baginda, jejak rusa dan babi hutan negeri saya baca sendiri. ' +
+      'Hutan terluas ' + biggest.name +
+      ' keamanan pangannya ' + Math.round(biggest.foodSecurity || 60) +
+      ' dari seratus, provinsi berhutan negeri ' + woods.length +
+      ', lumbung berisi ' + Math.round(k.granary || 0) +
+      '. Gelar perburuan besar istana, larang berburu di hutan rakyat, ' +
+      'atau jual hak berburu ke gilda.';
+    var d = addDecision(state, { kind: 'hunterAudience',
+      key: 'hunterAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '🏹',
+      provinceId: biggest.id,
+      choices: decisionChoices('hunterAudience'),
+      title: 'Audiensi Kepala Pemburu ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala pemburu istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextHunterAudience = now + 3; return false; }
+    th.nextHunterAudience = now + 48;
+    return true;
+  }
+  /* Audiensi Kepala Gudang Garam: provinsi pesisir/tambak, harga
+   * pangan pasar, dan lumbung dari state nyata. */
+  function maybeSaltDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextSaltAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'saltAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var coast = provs.filter(function (x) { return x.coastal; });
+    if (!coast.length) { th.nextSaltAudience = now + 12; return false; }
+    var busiest = coast.slice().sort(function (a, b) {
+      return (b.population || 0) - (a.population || 0); })[0];
+    var grainPrice = (state.market && state.market.prices &&
+      state.market.prices.grain) || 1;
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.stewardship || 0) >
+            (chief.stats.stewardship || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala gudang garam istana';
+    var text = 'Baginda, tong garam negeri saya hitung sendiri. ' +
+      'Provinsi pesisir teramai ' + busiest.name +
+      ' keresahannya ' + Math.round(busiest.unrest || 0) +
+      ' dari seratus, harga pangan pasar ' +
+      (Math.round(grainPrice * 100) / 100) +
+      ', lumbung berisi ' + Math.round(k.granary || 0) +
+      '. Monopoli garam istana, bebaskan perdagangan garam, ' +
+      'atau timbun garam untuk musim perang.';
+    var d = addDecision(state, { kind: 'saltAudience',
+      key: 'saltAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '🧂',
+      provinceId: busiest.id,
+      choices: decisionChoices('saltAudience'),
+      title: 'Audiensi Kepala Gudang Garam ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala gudang garam istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextSaltAudience = now + 3; return false; }
+    th.nextSaltAudience = now + 48;
+    return true;
+  }
+  /* Audiensi Kepala Peternak Lebah Istana: provinsi berhutan dan
+   * berpadang, keamanan pangan, dan lumbung dari state nyata. */
+  function maybeBeeDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextBeeAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'beeAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var honey = provs.filter(function (x) {
+      return x.terrain === 'forest' || x.terrain === 'plains'; });
+    if (!honey.length) { th.nextBeeAudience = now + 12; return false; }
+    var best = honey.slice().sort(function (a, b) {
+      return (a.foodSecurity || 60) - (b.foodSecurity || 60); })[0];
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.stewardship || 0) >
+            (chief.stats.stewardship || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala peternak lebah istana';
+    var text = 'Baginda, sarang lebah negeri saya hitung sendiri. ' +
+      'Provinsi madu pangan terlemah ' + best.name +
+      ' keamanan pangannya ' + Math.round(best.foodSecurity || 60) +
+      ' dari seratus, keresahannya ' + Math.round(best.unrest || 0) +
+      ', lumbung berisi ' + Math.round(k.granary || 0) +
+      '. Dirikan sarang lebah istana, pajaki madu dan lilin lebah, ' +
+      'atau sumbang lilin lebah untuk kuil negeri.';
+    var d = addDecision(state, { kind: 'beeAudience',
+      key: 'beeAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '🐝',
+      provinceId: best.id,
+      choices: decisionChoices('beeAudience'),
+      title: 'Audiensi Kepala Peternak Lebah Istana ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala peternak lebah istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextBeeAudience = now + 3; return false; }
+    th.nextBeeAudience = now + 48;
+    return true;
+  }
+  /* Audiensi Kepala Penggiling Agung Istana: provinsi berpadang,
+   * keamanan pangan, dan lumbung dari state nyata. */
+  function maybeMillDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextMillAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'millAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var grain = provs.filter(function (x) {
+      return x.terrain === 'plains'; });
+    if (!grain.length) { th.nextMillAudience = now + 12; return false; }
+    var best = grain.slice().sort(function (a, b) {
+      return (a.foodSecurity || 60) - (b.foodSecurity || 60); })[0];
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.stewardship || 0) >
+            (chief.stats.stewardship || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala penggiling agung istana';
+    var text = 'Baginda, batu giling negeri saya periksa sendiri. ' +
+      'Provinsi gandum pangan terlemah ' + best.name +
+      ' keamanan pangannya ' + Math.round(best.foodSecurity || 60) +
+      ' dari seratus, keresahannya ' + Math.round(best.unrest || 0) +
+      ', lumbung berisi ' + Math.round(k.granary || 0) +
+      '. Perbarui batu giling negeri, pajaki tepung gilingan, ' +
+      'atau bagikan roti gratis dari gilingan istana.';
+    var d = addDecision(state, { kind: 'millAudience',
+      key: 'millAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '🌾',
+      provinceId: best.id,
+      choices: decisionChoices('millAudience'),
+      title: 'Audiensi Kepala Penggiling Agung Istana ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala penggiling agung istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextMillAudience = now + 3; return false; }
+    th.nextMillAudience = now + 48;
+    return true;
+  }
   /* Audiensi Kepala Pengasinan & Nelayan Agung: provinsi pesisir,
    * pelabuhan, lumbung, dan keamanan pangan pesisir dari state. */
   function maybeFisheryDecision(state, k, th) {
@@ -13865,7 +14211,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['weaverAudience', maybeWeaverDecision],
       ['kitchenAudience', maybeKitchenDecision],
       ['waterAudience', maybeWaterDecision],
-      ['fisheryAudience', maybeFisheryDecision]
+      ['fisheryAudience', maybeFisheryDecision],
+      ['hunterAudience', maybeHunterDecision],
+      ['saltAudience', maybeSaltDecision],
+      ['beeAudience', maybeBeeDecision],
+      ['millAudience', maybeMillDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -13883,9 +14233,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (!state) return null;
     if (state.version !== 2) migrateState(state);
     var def = byId(EVENT_TYPES, type), p = prov(state, provinceId);
-    /* Plafon event aktif di atas jumlah tipe (66) supaya tipe terakhir
+    /* Plafon event aktif di atas jumlah tipe (85) supaya tipe terakhir
      * tidak mati diam-diam saat dunia ramai. */
-    if (!def || !p || state.events.length >= 84) return null;
+    if (!def || !p || state.events.length >= 90) return null;
     var k = kg(state, p.ownerId);
     /* Pewaris Sakit hanya lahir bila ada pewaris/anak penguasa yang
      * hidup; pewarisnya diikat ke event (field opsional heirId/
@@ -14341,6 +14691,25 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
          (state.date.month >= 9 && state.date.month <= 11))) {
       add('irrigationBreach', (p.buildings.farm || 0) >= 3 ? 4 : 3);
     }
+    /* Batu langit bisa jatuh di provinsi berpenduduk mana pun. */
+    if (ownerK && ownerK.alive && (p.population || 0) > 0) {
+      add('skyStone', 2);
+    }
+    /* Hujan ikan hanya jatuh di provinsi pesisir nyata. */
+    if (ownerK && ownerK.alive && p.coastal) {
+      add('fishRain', (p.buildings && (p.buildings.port || 0) >= 1) ? 3 : 2);
+    }
+    /* Lebah bersarang di menara provinsi berpenduduk; ibu kota dan
+     * provinsi berhutan/berpadang lebih sering. */
+    if (ownerK && ownerK.alive && (p.population || 0) > 0) {
+      add('beeSwarm', (p.capital || p.terrain === 'forest' ||
+        p.terrain === 'plains') ? 3 : 2);
+    }
+    /* Kuda liar turun ke ladang provinsi berpadang berpenduduk. */
+    if (ownerK && ownerK.alive && p.terrain === 'plains' &&
+        (p.population || 0) > 0) {
+      add('wildHorses', 3);
+    }
     /* Paus hanya terdampar di pantai provinsi pesisir nyata. */
     if (ownerK && ownerK.alive && p.coastal) {
       add('whaleStranded', (p.buildings && (p.buildings.port || 0) >= 1) ? 3 : 2);
@@ -14694,6 +15063,19 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.foodSecurity = clamp((p.foodSecurity || 60) - 2.2 * s, 0, 100);
           p.unrest = clamp(p.unrest + 1.1 * s, 0, 100);
           p.scarcity = clamp(p.scarcity + 2 * s, 0, 92);
+        } else if (e.type === 'skyStone') {
+          p.unrest = clamp(p.unrest + 0.8 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.4 * s, 5, 100);
+        } else if (e.type === 'fishRain') {
+          p.unrest = clamp(p.unrest + 0.9 * s, 0, 100);
+          p.foodSecurity = clamp((p.foodSecurity || 60) - 0.6 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.4 * s, 5, 100);
+        } else if (e.type === 'beeSwarm') {
+          p.unrest = clamp(p.unrest + 0.7 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.3 * s, 5, 100);
+        } else if (e.type === 'wildHorses') {
+          p.unrest = clamp(p.unrest + 0.6 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.3 * s, 5, 100);
         } else if (e.type === 'whaleStranded') {
           p.unrest = clamp(p.unrest + 1.0 * s, 0, 100);
           p.foodSecurity = clamp((p.foodSecurity || 60) - 0.8 * s, 0, 100);
@@ -16268,17 +16650,32 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
            (ruler.ambitionHoldYears || 0) >= 2)) {
         ruler.ambitionHoldYears = 0;
         var done = byId(AMBITIONS, ruler.ambition);
-        ruler.prestige = (ruler.prestige || 0) + 40;
-        ruler.stress = clamp(ruler.stress - 18, 0, 100);
-        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        /* Ambisi putaran kedua (audit 17:51 #3): mengulang ambisi
+         * yang sudah pernah selesai memberi separuh hadiah —
+         * keran prestise akhir permainan tidak lagi memberi makan
+         * dirinya penuh. Save lama: ambitionsDone yang ada langsung
+         * dihitung putaran pertama. */
+        var ambRepeat = Array.isArray(ruler.ambitionsDone) &&
+          ruler.ambitionsDone.indexOf(ruler.ambition) >= 0;
+        ruler.prestige = (ruler.prestige || 0) + (ambRepeat ? 20 : 40);
+        ruler.stress = clamp(ruler.stress - (ambRepeat ? 9 : 18), 0, 100);
+        k.legitimacy = clamp(k.legitimacy + (ambRepeat ? 1 : 3), 1, 100);
         if (pk && k.id === pk.id) {
-          addHistory(state, 'politik', fullName(state, ruler) + ' mencapai ambisinya: ' +
-            (done ? done.name : ruler.ambition) + '. Prestise dan wibawa naik, ambisi baru lahir.',
+          addHistory(state, 'politik', ambRepeat
+            ? fullName(state, ruler) + ' menghidupkan kembali ambisi lamanya: ' +
+              (done ? done.name : ruler.ambition) +
+              '. Istana menghormatinya, tetapi kemasyhurannya tidak semeledak dulu.'
+            : fullName(state, ruler) + ' mencapai ambisinya: ' +
+              (done ? done.name : ruler.ambition) + '. Prestise dan wibawa naik, ambisi baru lahir.',
             k.id, k.dynastyId);
         }
         if (!Array.isArray(ruler.ambitionsDone)) ruler.ambitionsDone = [];
         if (ruler.ambitionsDone.indexOf(ruler.ambition) < 0)
           ruler.ambitionsDone.push(ruler.ambition);
+        if (!Array.isArray(ruler.ambitionLog)) ruler.ambitionLog = [];
+        ruler.ambitionLog.push({ id: ruler.ambition, year: state.date.year });
+        if (ruler.ambitionLog.length > 24)
+          ruler.ambitionLog = ruler.ambitionLog.slice(-24);
         var freshAmb = AMBITIONS.filter(function (x) {
           return ruler.ambitionsDone.indexOf(x.id) < 0; });
         var idx = AMBITIONS.map(function (x) { return x.id; }).indexOf(ruler.ambition);
@@ -18482,6 +18879,221 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         }
         msg = 'Petak banjir di ' + (p ? p.name : k.name) +
           ' dibiarkan jadi rawa kolam ikan; hasil ikan masuk kas, ladang menyusut.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'huntGrand' || choiceId === 'huntBan' ||
+        choiceId === 'huntSellRights') {
+      var huCh = ch(state, d.characterId);
+      var huName = huCh ? huCh.name : 'Kepala pemburu istana';
+      var huProv = p || prov(state, k.capitalId);
+      if (choiceId === 'huntGrand') {
+        payOrCredit(state, k, 40);
+        k.granary = round1((k.granary || 0) + 20);
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        var rulerHu = ch(state, k.rulerId);
+        var hurtHu = rulerHu && chance(state, 0.15);
+        if (hurtHu) rulerHu.health = clamp((rulerHu.health || 80) - 5, 1, 100);
+        msg = 'Perburuan besar istana digelar atas peta jejak ' + huName +
+          '; daging buruan memenuhi dapur dan lumbung' +
+          (hurtHu ? ', tetapi penguasa terluka ringan oleh babi hutan.' : '.');
+      } else if (choiceId === 'huntBan') {
+        if (huProv) {
+          huProv.prosperity = clamp(huProv.prosperity + 3, 5, 100);
+          huProv.foodSecurity = clamp((huProv.foodSecurity || 60) + 3, 0, 100);
+        }
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 3, 0, 100); });
+        msg = 'Berburu di hutan rakyat dilarang atas laporan ' + huName +
+          '; hewan dan kayu dibiarkan pulih, bangsawan menggerutu.';
+      } else {
+        k.gold = round1(k.gold + 70);
+        if (huProv) huProv.unrest = clamp(huProv.unrest + 3, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+        msg = 'Hak berburu istana dijual ke gilda atas daftar hutan ' + huName +
+          '; kas bertambah, rakyat hutan menggerutu.';
+      }
+    } else if (choiceId === 'skyStoneMine' || choiceId === 'skyStoneShrine' ||
+        choiceId === 'skyStoneBury') {
+      if (choiceId === 'skyStoneMine') {
+        k.gold = round1(k.gold + 60);
+        if (p) p.prosperity = clamp(p.prosperity + 2, 5, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 3, 0, 100); });
+        msg = 'Besi batu langit di ' + (p ? p.name : k.name) +
+          ' ditempa pandai besi istana; mata pedang negeri berkilau aneh.';
+      } else if (choiceId === 'skyStoneShrine') {
+        payOrCredit(state, k, 35);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        if (p) p.unrest = clamp(p.unrest - 3, 0, 100);
+        msg = 'Tugu pertanda didirikan di kawah batu langit ' +
+          (p ? p.name : k.name) + '; rakyat membaca langit yang dihormati.';
+      } else {
+        if (p) p.unrest = clamp(p.unrest - 5, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        msg = 'Batu langit di ' + (p ? p.name : k.name) +
+          ' dikubur dalam-dalam; kampung di tepi kawah kembali tidur tenang.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'saltMonopoly' || choiceId === 'saltFree' ||
+        choiceId === 'saltStockpile') {
+      var saCh = ch(state, d.characterId);
+      var saName = saCh ? saCh.name : 'Kepala gudang garam istana';
+      var saProv = p || prov(state, k.capitalId);
+      if (choiceId === 'saltMonopoly') {
+        k.gold = round1(k.gold + 80);
+        if (saProv) saProv.unrest = clamp(saProv.unrest + 4, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+        msg = 'Garam negeri dimonopoli gudang istana atas daftar tong ' + saName +
+          '; kas bertambah, dapur rakyat menggerutu.';
+      } else if (choiceId === 'saltFree') {
+        if (saProv) saProv.prosperity = clamp(saProv.prosperity + 4, 5, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 4, 0, 100);
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 2, 0, 100); });
+        msg = 'Perdagangan garam dibebaskan atas laporan tambak ' + saName +
+          '; dermaga pesisir kembali ramai.';
+      } else {
+        payOrCredit(state, k, 60);
+        k.granary = round1((k.granary || 0) + 30);
+        msg = 'Garam ditimbun untuk musim perang atas hitungan ' + saName +
+          '; pangan awet istana bertambah sebelum paceklik.';
+      }
+    } else if (choiceId === 'fishRainHarvest' || choiceId === 'fishRainOmen' ||
+        choiceId === 'fishRainNets') {
+      if (choiceId === 'fishRainHarvest') {
+        k.granary = round1((k.granary || 0) + 35);
+        if (p) p.unrest = clamp(p.unrest + 2, 0, 100);
+        msg = 'Hujan ikan di ' + (p ? p.name : k.name) +
+          ' dikumpulkan dan diasinkan; tong ikan memenuhi lumbung.';
+      } else if (choiceId === 'fishRainOmen') {
+        payOrCredit(state, k, 30);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        if (p) p.unrest = clamp(p.unrest - 3, 0, 100);
+        msg = 'Hujan ikan di ' + (p ? p.name : k.name) +
+          ' dirayakan sebagai pertanda laut; rakyat membaca langit yang murah hati.';
+      } else {
+        payOrCredit(state, k, 40);
+        if (p) {
+          p.unrest = clamp(p.unrest - 5, 0, 100);
+          p.prosperity = clamp(p.prosperity + 2, 5, 100);
+        }
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+        msg = 'Jaring nelayan ' + (p ? p.name : k.name) +
+          ' yang rusak diganti istana; perahu kembali melaut.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'beeHives' || choiceId === 'beeTaxHoney' ||
+        choiceId === 'beeWaxCandles') {
+      var beCh = ch(state, d.characterId);
+      var beName = beCh ? beCh.name : 'Kepala peternak lebah istana';
+      var beProv = p || prov(state, k.capitalId);
+      if (choiceId === 'beeHives') {
+        payOrCredit(state, k, 60);
+        k.granary = round1((k.granary || 0) + 25);
+        if (beProv) beProv.foodSecurity =
+          clamp((beProv.foodSecurity || 60) + 4, 0, 100);
+        msg = 'Sarang lebah istana didirikan atas hitungan sarang ' + beName +
+          '; madu pertama masuk lumbung sebelum musim paceklik.';
+      } else if (choiceId === 'beeTaxHoney') {
+        k.gold = round1(k.gold + 70);
+        if (beProv) beProv.unrest = clamp(beProv.unrest + 3, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 3, 0, 100); });
+        msg = 'Madu dan lilin lebah negeri dipajaki atas daftar sarang ' + beName +
+          '; kas bertambah, peternak rakyat menggerutu.';
+      } else {
+        payOrCredit(state, k, 30);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        msg = 'Lilin lebah istana disumbangkan untuk kuil negeri atas usul ' + beName +
+          '; cahaya kuil menyala dari sarang takhta sendiri.';
+      }
+    } else if (choiceId === 'beeHoneyHarvest' || choiceId === 'beeRelocate' ||
+        choiceId === 'beeSmoke') {
+      if (choiceId === 'beeHoneyHarvest') {
+        k.granary = round1((k.granary || 0) + 20);
+        k.gold = round1(k.gold + 30);
+        if (p) p.unrest = clamp(p.unrest + 2, 0, 100);
+        msg = 'Madu sarang menara ' + (p ? p.name : k.name) +
+          ' dipanen untuk dapur istana; tong madu memenuhi gudang.';
+      } else if (choiceId === 'beeRelocate') {
+        payOrCredit(state, k, 40);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        if (p) {
+          p.unrest = clamp(p.unrest - 3, 0, 100);
+          p.prosperity = clamp(p.prosperity + 2, 5, 100);
+        }
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+        msg = 'Sarang lebah menara ' + (p ? p.name : k.name) +
+          ' dipindahkan utuh ke kebun istana; pasar di bawah menara kembali ramai.';
+      } else {
+        if (p) {
+          p.unrest = clamp(p.unrest - 4, 0, 100);
+          p.prosperity = clamp(p.prosperity - 2, 5, 100);
+        }
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 3, 0, 100); });
+        msg = 'Sarang lebah menara ' + (p ? p.name : k.name) +
+          ' diasapi sampai pergi; lonceng kembali berdentang tanpa kawanan marah.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'millStones' || choiceId === 'millTaxFlour' ||
+        choiceId === 'millFreeBread') {
+      var miCh = ch(state, d.characterId);
+      var miName = miCh ? miCh.name : 'Kepala penggiling agung istana';
+      var miProv = p || prov(state, k.capitalId);
+      if (choiceId === 'millStones') {
+        payOrCredit(state, k, 60);
+        k.granary = round1((k.granary || 0) + 30);
+        if (miProv) miProv.foodSecurity =
+          clamp((miProv.foodSecurity || 60) + 4, 0, 100);
+        msg = 'Batu giling negeri diperbarui atas pemeriksaan ' + miName +
+          '; tepung pertama masuk lumbung sebelum musim paceklik.';
+      } else if (choiceId === 'millTaxFlour') {
+        k.gold = round1(k.gold + 70);
+        if (miProv) miProv.unrest = clamp(miProv.unrest + 3, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 3, 0, 100); });
+        msg = 'Tepung gilingan negeri dipajaki atas daftar gilingan ' + miName +
+          '; kas bertambah, penggiling rakyat menggerutu.';
+      } else {
+        payOrCredit(state, k, 30);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        if (miProv) miProv.unrest = clamp(miProv.unrest - 3, 0, 100);
+        msg = 'Roti gratis dari gilingan istana dibagikan atas usul ' + miName +
+          '; rakyat provinsi pangan terlemah makan dari takhta sendiri.';
+      }
+    } else if (choiceId === 'horseCapture' || choiceId === 'horseSell' ||
+        choiceId === 'horsePasture') {
+      if (choiceId === 'horseCapture') {
+        payOrCredit(state, k, 40);
+        k.army.cavalry = (k.army.cavalry || 0) + 15;
+        if (p) p.unrest = clamp(p.unrest - 2, 0, 100);
+        msg = 'Kuda liar ladang ' + (p ? p.name : k.name) +
+          ' ditangkap dan dilatih untuk kavaleri istana; derapnya terdengar di kandang takhta.';
+      } else if (choiceId === 'horseSell') {
+        k.gold = round1(k.gold + 80);
+        if (p) p.unrest = clamp(p.unrest + 2, 0, 100);
+        msg = 'Kawanan kuda liar ' + (p ? p.name : k.name) +
+          ' dijual ke pedagang kuda negeri jauh; kas bertambah dari padang sendiri.';
+      } else {
+        payOrCredit(state, k, 30);
+        if (p) {
+          p.prosperity = clamp(p.prosperity + 2, 5, 100);
+          p.foodSecurity = clamp((p.foodSecurity || 60) + 3, 0, 100);
+          p.unrest = clamp(p.unrest - 2, 0, 100);
+        }
+        msg = 'Padang istana disisihkan untuk kawanan kuda liar ' +
+          (p ? p.name : k.name) + '; ladang petani kembali tenang.';
       }
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'fisherySmokehouse' || choiceId === 'fisheryBoats' ||
@@ -20784,7 +21396,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       k.envoyAt.granary = absMonth(state);
       var need2 = kingdomProvinces(state, k.id).reduce(function (a, p) { return a + p.population / 2000; }, 0);
       var granaryNeedBefore = granaryNeedOf(state, k);
+      var granaryLegBefore = k.legitimacy;
+      var granaryMaj = majestyFactor(state, k);
       var given = Math.round(distributeGranary(state, k, Math.max(60, need2)));
+      if (granaryMaj < 1) k.legitimacy = clamp(granaryLegBefore +
+        (k.legitimacy - granaryLegBefore) * granaryMaj, 1, 100);
       throneHistory(state, k, 'granary', 'ekonomi',
         'Lumbung ' + k.name + ' dibuka untuk rakyat: ' + given + ' pangan dibagikan ke provinsi.', 12);
       return ok('Lumbung dibuka: ' + given +
@@ -21035,6 +21651,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var legGain = hot ? 2 : calmProv ? 0.5 : 1.2;
       if (k.legitimacy >= 92) legGain *= 0.25;
       else if (k.legitimacy >= 85) legGain *= 0.5;
+      /* Kunjungan ke provinsi membara adalah kerja nyata, bukan
+       * pamer wibawa — dikecualikan dari hasil menurun bertumpuk. */
+      if (!hot) legGain *= majestyFactor(state, k);
       k.legitimacy = clamp(k.legitimacy + legGain, 1, 100);
       var vgov = ch(state, (k.governors || {})[vp.id]);
       if (vgov && vgov.alive) {
@@ -21178,13 +21797,24 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
        * lebih harum dengan tur hadiah triwulanan. */
       var giftRep = k.reputation >= 85 ? 0 : k.reputation >= 70 ? 2 : 5;
       if (recentlyThreatened) giftRep = Math.min(giftRep, 2);
+      /* Rotasi ancam-A/hadiah-B bukan cucian reputasi (audit 17:51
+       * #1): hadiah ke istana mana pun diterima dingin bila kamu
+       * mengancam istana lain dalam 12 bulan terakhir. */
+      var threatenedAnyone = absMonth(state) -
+        (k.envoyAt.threatenAny || -99999) < 12;
+      if (threatenedAnyone && !recentlyThreatened)
+        giftRep = Math.min(giftRep, 1);
       k.reputation = clamp(k.reputation + giftRep, 0, 100);
-      if (!recentlyThreatened) delete target.casusBelli[k.id];
+      if (!recentlyThreatened && !threatenedAnyone)
+        delete target.casusBelli[k.id];
       var tr = ch(state, target.rulerId);
       if (tr) { if (!pc.relations) pc.relations = {}; pc.relations[tr.id] = clamp((pc.relations[tr.id] || 0) + 22, -100, 100); }
       return ok(recentlyThreatened
         ? 'Hadiah emas dan rempah dikirim ke ' + target.name +
           ', tetapi mereka belum lupa ancamanmu: dendam lama belum padam.'
+        : threatenedAnyone
+        ? 'Utusan hadiahmu diterima dingin di ' + target.name +
+          '; kabar ancamanmu ke istana lain masih segar di seluruh benua.'
         : 'Hadiah emas dan rempah dikirim ke ' + target.name + '. Reputasi naik, dendam lama padam.');
     }
     if (type === 'threaten') {
@@ -21583,9 +22213,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
        * melonjak, dan legitimasi hanya naik bila mereka memang
        * sedang renggang sebelum dijamu. */
       var loyBefore = f.loyalty;
-      f.loyalty = clamp(f.loyalty + (loyBefore >= 80 ? 6 : 16), 0, 100);
+      var courtMaj = majestyFactor(state, k);
+      f.loyalty = clamp(f.loyalty + (loyBefore >= 80 ? 6 : 16) * courtMaj, 0, 100);
       setRelation(pc, ch(state, f.leaderId), 28);
-      if (loyBefore < 70) k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+      if (loyBefore < 70) k.legitimacy = clamp(k.legitimacy + 2 * courtMaj, 1, 100);
       return ok((f.leaderName || 'Pemimpin') + ' dari faksi ' + f.name +
         ' dijamu dan diberi kehormatan. Kesetiaan faksi kini ' + Math.round(f.loyalty) + '.');
     }
@@ -21917,9 +22548,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var c = ch(state, characterId) || ch(state, state.player.characterId);
     if (!c || !c.alive || c.spouseId || ageOf(state, c) < 16) return [];
     var refused = (state.player && state.player.proposalRefused) || {};
+    /* Penguasa negeri lain bukan calon biasa: menikahinya dulu
+     * memindahkan penguasa itu ke istanamu sementara negerinya
+     * tetap dipimpinnya dari jauh, mahar dibayar kasnya sendiri,
+     * lalu ia bisa dipenjara sebagai pasangan (audit 16:51). */
+    var rulingIds = {};
+    state.kingdoms.forEach(function (kk) {
+      if (kk.alive && kk.rulerId) rulingIds[kk.rulerId] = kk.id;
+    });
     return state.characters.filter(function (x) {
       var age = ageOf(state, x);
       return x.alive && !x.spouseId && !x.imprisoned && x.id !== c.id &&
+        !rulingIds[x.id] &&
         !(refused[x.id] > absMonth(state)) &&
         x.gender !== c.gender && age >= 16 && age <= 48 &&
         !(c.dynastyId && x.dynastyId === c.dynastyId);
@@ -22047,7 +22687,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     qualityTargetOf: qualityTargetOf, lawEffects: lawEffects,
     buildPreview: buildPreview, crisisPolicies: crisisPolicies,
     armyPower: armyPower, neighborKingdoms: neighborKingdoms,
-    taxCollectedRate: taxCollectedRate, combinedArmsBonus: combinedArmsBonus,
+    taxCollectedRate: taxCollectedRate, customsVolume: customsVolume,
+    combinedArmsBonus: combinedArmsBonus,
     migrateState: migrateState, repairState: repairState,
     hasThroneClaim: hasThroneClaim, economyReport: economyReport,
     triggerEvent: triggerEvent, activeEvents: activeEvents,
@@ -22063,7 +22704,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     monumentCostOf: monumentCostOf,
     fortLevelOf: fortLevelOf, siegeAccess: siegeAccess, neutralAnnexCost: neutralAnnexCost,
     activeRebellions: activeRebellions, startRebellion: startRebellion,
-    warPreview: warPreview, siegeStrength: siegeStrength,
+    warPreview: warPreview, warPoliticalPreview: warPoliticalPreview,
+    siegeStrength: siegeStrength,
     sabotageDefensePreview: sabotageDefensePreview,
     throneSecurityPreview: throneSecurityPreview,
     supplyConvoyPreview: supplyConvoyPreview, seasonMod: seasonMod,
@@ -27401,6 +28043,154 @@ CivitasI18N.register('ms', 'engine', {
   "Pukat besar dilarang supaya ikan muda tumbuh: kemakmuran pesisir jangka panjang naik, tetapi Pedagang dan juragan perahu menggerutu.": "Pukat besar dilarang supaya ikan muda membesar: kemakmuran pesisir jangka panjang meningkat, tetapi Pedagang dan juragan perahu merungut.",
   "Seekor paus besar terdampar di pantai provinsi ini; nelayan berkumpul membawa pisau dan keranjang, pendeta membaca pertanda, dan bau bangkainya mulai menekan kampung pesisir.": "Seekor paus besar terdampar di pantai wilayah ini; nelayan berkumpul membawa pisau dan bakul, pendeta membaca petanda, dan bau bangkainya mula menekan kampung pesisir.",
   "Tidak ada titah; bangkai paus membusuk, bau menekan kampung dan penyakit ringan menyebar.": "Tiada titah; bangkai paus membusuk, bau menekan kampung dan penyakit ringan merebak.",
+  " adalah penguasa ": " ialah pemerintah ",
+  " dari seratus, provinsi berhutan negeri ": " daripada seratus, wilayah berhutan negeri ",
+  " dikubur dalam-dalam; kampung di tepi kawah kembali tidur tenang.": " dikebumikan dalam-dalam; kampung di tepi kawah kembali tidur tenang.",
+  " ditempa pandai besi istana; mata pedang negeri berkilau aneh.": " ditempa pandai besi istana; mata pedang negeri berkilau aneh.",
+  ", kepala pemburu istana, menghadap langsung di singgasana.": ", ketua pemburu istana, menghadap langsung di singgahsana.",
+  ", tetapi penguasa terluka ringan oleh babi hutan.": ", tetapi pemerintah cedera ringan oleh babi hutan.",
+  ". Gelar perburuan besar istana, larang berburu di hutan rakyat, atau jual hak berburu ke gilda.": ". Adakan perburuan besar istana, larang berburu di hutan rakyat, atau jual hak berburu kepada persatuan.",
+  "; daging buruan memenuhi dapur dan lumbung": "; daging buruan memenuhi dapur dan jelapang",
+  "; hewan dan kayu dibiarkan pulih, bangsawan menggerutu.": "; haiwan dan kayu dibiarkan pulih, bangsawan merungut.",
+  "; kas bertambah, rakyat hutan menggerutu.": "; perbendaharaan bertambah, rakyat hutan merungut.",
+  "; memenjarakannya di istanamu adalah deklarasi perang di mata seluruh benua.": "; memenjarakannya di istanamu ialah pengisytiharan perang di mata seluruh benua.",
+  "; rakyat membaca langit yang dihormati.": "; rakyat membaca langit yang dihormati.",
+  "Audiensi Kepala Pemburu ": "Audiensi Ketua Pemburu ",
+  "Baginda, jejak rusa dan babi hutan negeri saya baca sendiri. Hutan terluas ": "Tuanku, jejak rusa dan babi hutan negeri saya baca sendiri. Hutan terluas ",
+  "Batu langit di ": "Batu langit di ",
+  "Batu langit dikubur supaya rakyat tenang: keresahan provinsi turun, besi langit hilang selamanya.": "Batu langit dikebumikan supaya rakyat tenang: keresahan wilayah turun, besi langit hilang selama-lamanya.",
+  "Batu Langit Jatuh": "Batu Langit Jatuh",
+  "Berburu di hutan rakyat dilarang atas laporan ": "Berburu di hutan rakyat dilarang atas laporan ",
+  "Besi batu langit di ": "Besi batu langit di ",
+  "Besi langit digali dan ditempa pandai besi istana: kas dan kemakmuran provinsi naik, pendeta menggerutu.": "Besi langit digali dan ditempa pandai besi istana: perbendaharaan dan kemakmuran wilayah meningkat, pendeta merungut.",
+  "Biarkan kawahnya berasap": "Biarkan kawahnya berasap",
+  "Bulan ini kamu sudah mengabdi kepada tuan feodalmu; menggalang dukungan sendiri menunggu bulan berikutnya.": "Bulan ini kamu sudah mengabdi kepada tuan feodalmu; menggalang sokongan sendiri menunggu bulan berikutnya.",
+  "Bulan ini kamu sudah menggalang dukungan sendiri; mengabdi kepada tuan feodalmu menunggu bulan berikutnya.": "Bulan ini kamu sudah menggalang sokongan sendiri; mengabdi kepada tuan feodalmu menunggu bulan berikutnya.",
+  "Dirikan tugu pertanda di kawahnya": "Dirikan tugu petanda di kawahnya",
+  "Gelar perburuan besar istana": "Adakan perburuan besar istana",
+  "Hak berburu istana dijual ke gilda atas daftar hutan ": "Hak berburu istana dijual kepada persatuan atas senarai hutan ",
+  "Hak berburu istana dijual ke gilda pemburu: kas dan kesetiaan Pedagang naik, rakyat hutan menggerutu.": "Hak berburu istana dijual kepada persatuan pemburu: perbendaharaan dan kesetiaan Pedagang meningkat, rakyat hutan merungut.",
+  "Hutan rakyat dilindungi supaya hewan dan kayu pulih: kemakmuran provinsi hutan jangka panjang naik, tetapi Bangsawan tersinggung.": "Hutan rakyat dilindungi supaya haiwan dan kayu pulih: kemakmuran wilayah hutan jangka panjang meningkat, tetapi Bangsawan tersinggung.",
+  "Jual hak berburu ke gilda": "Jual hak berburu kepada persatuan",
+  "Kawah batu langit dijadikan tugu pertanda dengan upacara pendeta: legitimasi dan kesetiaan Pendeta naik, kas membayar tugunya.": "Kawah batu langit dijadikan tugu petanda dengan upacara pendeta: keabsahan dan kesetiaan Pendeta meningkat, perbendaharaan membayar tugunya.",
+  "Kepala pemburu istana": "Ketua pemburu istana",
+  "Kepala pemburu pulang ke pondok hutannya; hewan negeri tetap urusan pemburu rakyat.": "Ketua pemburu pulang ke pondok hutannya; haiwan negeri tetap urusan pemburu rakyat.",
+  "Kubur batu itu dalam-dalam": "Kebumikan batu itu dalam-dalam",
+  "Larang berburu di hutan rakyat": "Larang berburu di hutan rakyat",
+  "Perburuan besar istana di hutan terluas: daging masuk lumbung dan wibawa naik, kas membayar jamuan dan pengawal, ada risiko kecelakaan berburu.": "Perburuan besar istana di hutan terluas: daging masuk jelapang dan wibawa meningkat, perbendaharaan membayar jamuan dan pengawal, ada risiko kemalangan berburu.",
+  "Perburuan besar istana digelar atas peta jejak ": "Perburuan besar istana diadakan atas peta jejak ",
+  "Sebongkah batu langit jatuh berapi di provinsi ini dan meninggalkan kawah berasap; pandai besi mengincar besinya, pendeta membaca pertanda, rakyat berkumpul ketakutan di tepi kawah.": "Sebongkah batu langit jatuh berapi di wilayah ini dan meninggalkan kawah berasap; pandai besi mengincar besinya, pendeta membaca petanda, rakyat berkumpul ketakutan di tepi kawah.",
+  "Tambang besi langitnya untuk istana": "Lombong besi langitnya untuk istana",
+  "Tidak ada titah; kawah berasap menakuti rakyat dan pendeta asing menyebar tafsirnya sendiri.": "Tiada titah; kawah berasap menakuti rakyat dan pendeta asing menyebar tafsirnya sendiri.",
+  "Tuan feodalmu sudah runtuh; tidak ada istana tempat mengabdi musim ini.": "Tuan feodalmu sudah runtuh; tiada istana tempat mengabdi musim ini.",
+  "Tugu pertanda didirikan di kawah batu langit ": "Tugu petanda didirikan di kawah batu langit ",
+  " dari seratus, harga pangan pasar ": " daripada seratus, harga makanan pasaran ",
+  " dikumpulkan dan diasinkan; tong ikan memenuhi lumbung.": " dikumpul dan diasinkan; tong ikan memenuhi jelapang.",
+  " dirayakan sebagai pertanda laut; rakyat membaca langit yang murah hati.": " diraikan sebagai petanda laut; rakyat membaca langit yang murah hati.",
+  " keresahannya ": " keresahannya ",
+  " menghidupkan kembali ambisi lamanya: ": " menghidupkan kembali cita-cita lamanya: ",
+  " yang rusak diganti istana; perahu kembali melaut.": " yang rosak diganti istana; perahu kembali ke laut.",
+  ", kepala gudang garam istana, menghadap langsung di singgasana.": ", ketua gudang garam istana, menghadap terus di singgahsana.",
+  ". Istana menghormatinya, tetapi kemasyhurannya tidak semeledak dulu.": ". Istana menghormatinya, tetapi kemasyhurannya tidak semeledak dahulu.",
+  ". Monopoli garam istana, bebaskan perdagangan garam, atau timbun garam untuk musim perang.": ". Monopoli garam istana, bebaskan perdagangan garam, atau timbun garam untuk musim perang.",
+  "; dermaga pesisir kembali ramai.": "; dermaga pesisir kembali meriah.",
+  "; kabar ancamanmu ke istana lain masih segar di seluruh benua.": "; khabar ancaman anda ke istana lain masih segar di seluruh benua.",
+  "; kas bertambah, dapur rakyat menggerutu.": "; perbendaharaan bertambah, dapur rakyat menggerutu.",
+  "; pangan awet istana bertambah sebelum paceklik.": "; makanan awet istana bertambah sebelum musim kemarau panjang.",
+  "Audiensi Kepala Gudang Garam ": "Audiens Ketua Gudang Garam ",
+  "Badai laut mengangkat kawanan ikan dan menjatuhkannya di dermaga dan atap kampung pesisir; pangan gratis bertebaran, tetapi bau busuk dan jaring rusak menunggu titah takhta.": "Ribut laut mengangkat kawanan ikan dan menjatuhkannya di dermaga dan atap kampung pesisir; makanan percuma bertebaran, tetapi bau busuk dan jaring rosak menunggu titah takhta.",
+  "Baginda, tong garam negeri saya hitung sendiri. Provinsi pesisir teramai ": "Tuanku, tong garam negeri saya kira sendiri. Wilayah pesisir paling meriah ",
+  "Bebaskan perdagangan garam": "Bebaskan perdagangan garam",
+  "Biarkan ikan membusuk di dermaga": "Biarkan ikan membusuk di dermaga",
+  "Ganti jaring nelayan yang rusak": "Ganti jaring nelayan yang rosak",
+  "Garam ditimbun di gudang istana untuk mengawetkan pangan perang: lumbung efektif bertambah, kas membayar sekarang.": "Garam ditimbun di gudang istana untuk mengawetkan makanan perang: jelapang berkesan bertambah, perbendaharaan membayar sekarang.",
+  "Garam ditimbun untuk musim perang atas hitungan ": "Garam ditimbun untuk musim perang atas kiraan ",
+  "Garam negeri dimonopoli gudang istana atas daftar tong ": "Garam negeri dimonopoli gudang istana atas senarai tong ",
+  "Garam negeri hanya dijual lewat gudang istana: kas dan kesetiaan Pedagang naik, tetapi dapur rakyat menggerutu dan keresahan pesisir naik.": "Garam negeri hanya dijual melalui gudang istana: perbendaharaan dan kesetiaan Saudagar naik, tetapi dapur rakyat menggerutu dan keresahan pesisir naik.",
+  "Hujan ikan di ": "Hujan ikan di ",
+  "Hujan Ikan di Pelabuhan": "Hujan Ikan di Pelabuhan",
+  "Ikan yang jatuh dikumpulkan dan diasinkan sebelum busuk: lumbung bertambah, kampung pesisir tetap bau beberapa hari.": "Ikan yang jatuh dikumpul dan diasinkan sebelum busuk: jelapang bertambah, kampung pesisir tetap berbau beberapa hari.",
+  "Istana mengganti jaring dan perahu kecil yang rusak diterpa badai ikan: keresahan pesisir turun dan Pedagang senang, kas membayar.": "Istana mengganti jaring dan perahu kecil yang rosak diterpa ribut ikan: keresahan pesisir turun dan Saudagar gembira, perbendaharaan membayar.",
+  "Jaring nelayan ": "Jaring nelayan ",
+  "Kepala gudang garam istana": "Ketua gudang garam istana",
+  "Kepala gudang garam pulang ke tambaknya; garam negeri tetap urusan pedagang.": "Ketua gudang garam pulang ke tambaknya; garam negeri tetap urusan saudagar.",
+  "Kumpulkan dan asin ikannya untuk lumbung": "Kumpul dan asinkan ikannya untuk jelapang",
+  "Monopoli garam istana": "Monopoli garam istana",
+  "Pendeta merayakan hujan ikan sebagai pertanda baik di dermaga: legitimasi dan kesetiaan Pendeta naik, kas membayar upacaranya.": "Pendeta meraikan hujan ikan sebagai petanda baik di dermaga: keabsahan dan kesetiaan Pendeta naik, perbendaharaan membayar upacaranya.",
+  "Perdagangan garam dibebaskan atas laporan tambak ": "Perdagangan garam dibebaskan atas laporan tambak ",
+  "Rayakan sebagai pertanda laut": "Raikan sebagai petanda laut",
+  "Tambak dan pedagang garam bebas berjualan: kemakmuran pesisir dan kesetiaan Pedagang naik, pendeta dan gilda lama tersinggung.": "Tambak dan saudagar garam bebas berjualan: kemakmuran pesisir dan kesetiaan Saudagar naik, pendeta dan persatuan lama tersinggung.",
+  "Tidak ada titah; ikan membusuk di dermaga, bau dan penyakit ringan menekan kampung pesisir.": "Tiada titah; ikan membusuk di dermaga, bau dan penyakit ringan menekan kampung pesisir.",
+  "Timbun garam untuk musim perang": "Timbun garam untuk musim perang",
+  "Utusan hadiahmu diterima dingin di ": "Utusan hadiah anda diterima dingin di ",
+  " dari seratus, keresahannya ": " daripada seratus, keresahannya ",
+  " diasapi sampai pergi; lonceng kembali berdentang tanpa kawanan marah.": " diasapi sampai pergi; loceng kembali berdentang tanpa kawanan marah.",
+  " dipanen untuk dapur istana; tong madu memenuhi gudang.": " dituai untuk dapur istana; tong madu memenuhi gudang.",
+  " dipindahkan utuh ke kebun istana; pasar di bawah menara kembali ramai.": " dipindahkan utuh ke kebun istana; pasar di bawah menara kembali meriah.",
+  ", kepala peternak lebah istana, menghadap langsung di singgasana.": ", ketua penternak lebah istana, menghadap terus di singgahsana.",
+  ". Dirikan sarang lebah istana, pajaki madu dan lilin lebah, atau sumbang lilin lebah untuk kuil negeri.": ". Dirikan sarang lebah istana, cukaikan madu dan lilin lebah, atau sumbang lilin lebah untuk kuil negeri.",
+  "; cahaya kuil menyala dari sarang takhta sendiri.": "; cahaya kuil menyala dari sarang takhta sendiri.",
+  "; kas bertambah, peternak rakyat menggerutu.": "; perbendaharaan bertambah, penternak rakyat menggerutu.",
+  "; madu pertama masuk lumbung sebelum musim paceklik.": "; madu pertama masuk jelapang sebelum musim kemarau panjang.",
+  "Asapi sarang sampai lebah pergi": "Asapi sarang sampai lebah pergi",
+  "Audiensi Kepala Peternak Lebah Istana ": "Audiens Ketua Penternak Lebah Istana ",
+  "Baginda, sarang lebah negeri saya hitung sendiri. Provinsi madu pangan terlemah ": "Tuanku, sarang lebah negeri saya kira sendiri. Wilayah madu makanan terlemah ",
+  "Biarkan lebah di menara lonceng": "Biarkan lebah di menara loceng",
+  "Dirikan sarang lebah istana di provinsi madu": "Dirikan sarang lebah istana di wilayah madu",
+  "Kawanan lebah bersarang di menara lonceng provinsi ini; madunya manis untuk dapur istana, tetapi lonceng yang berdentang membuat lebah mengamuk dan pasar di bawahnya sepi.": "Kawanan lebah bersarang di menara loceng wilayah ini; madunya manis untuk dapur istana, tetapi loceng yang berdentang membuat lebah mengamuk dan pasar di bawahnya sepi.",
+  "Kepala peternak lebah istana": "Ketua penternak lebah istana",
+  "Kepala peternak lebah pulang ke sarangnya; madu negeri tetap urusan peternak rakyat.": "Ketua penternak lebah pulang ke sarangnya; madu negeri tetap urusan penternak rakyat.",
+  "Lilin lebah istana disumbangkan untuk kuil dan kapel negeri: legitimasi dan kesetiaan Pendeta naik, kas membayar lilinnya.": "Lilin lebah istana disumbangkan untuk kuil dan kapel negeri: keabsahan dan kesetiaan Pendeta naik, perbendaharaan membayar lilinnya.",
+  "Lilin lebah istana disumbangkan untuk kuil negeri atas usul ": "Lilin lebah istana disumbangkan untuk kuil negeri atas usul ",
+  "Madu dan lilin lebah dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan peternak lebah rakyat menggerutu.": "Madu dan lilin lebah dicukaikan melalui gudang istana: perbendaharaan terisi, tetapi Saudagar dan penternak lebah rakyat menggerutu.",
+  "Madu dan lilin lebah negeri dipajaki atas daftar sarang ": "Madu dan lilin lebah negeri dicukaikan atas senarai sarang ",
+  "Madu sarang menara ": "Madu sarang menara ",
+  "Madu sarang menara dipanen peternak istana: lumbung dan kas bertambah, lebah yang terusik membuat kampung di bawah menara gelisah.": "Madu sarang menara dituai penternak istana: jelapang dan perbendaharaan bertambah, lebah yang terusik membuat kampung di bawah menara gelisah.",
+  "Pajaki madu dan lilin lebah negeri": "Cukaikan madu dan lilin lebah negeri",
+  "Panen madu sarang menara untuk dapur istana": "Tuai madu sarang menara untuk dapur istana",
+  "Pindahkan sarang ke kebun istana": "Pindahkan sarang ke kebun istana",
+  "Sarang buatan istana didirikan di provinsi berhutan dan berpadang: madu masuk lumbung dan keamanan pangan naik, kas membayar.": "Sarang buatan istana didirikan di wilayah berhutan dan berpadang: madu masuk jelapang dan keselamatan makanan naik, perbendaharaan membayar.",
+  "Sarang diasapi sampai kawanan lebah meninggalkan menara: pasar tenang kembali, tetapi pendeta dan peternak membaca tanda buruk.": "Sarang diasapi sampai kawanan lebah meninggalkan menara: pasar tenang kembali, tetapi pendeta dan penternak membaca tanda buruk.",
+  "Sarang dipindahkan utuh ke kebun istana dengan asap dan doa pendeta: legitimasi naik dan pasar kembali ramai, kas membayar peternaknya.": "Sarang dipindahkan utuh ke kebun istana dengan asap dan doa pendeta: keabsahan naik dan pasar kembali meriah, perbendaharaan membayar penternaknya.",
+  "Sarang Lebah di Menara Lonceng": "Sarang Lebah di Menara Loceng",
+  "Sarang lebah istana didirikan atas hitungan sarang ": "Sarang lebah istana didirikan atas kiraan sarang ",
+  "Sarang lebah menara ": "Sarang lebah menara ",
+  "Sumbang lilin lebah untuk kuil negeri": "Sumbang lilin lebah untuk kuil negeri",
+  "Tidak ada titah; lonceng berdentang, lebah mengamuk, dan pasar di bawah menara makin sepi.": "Tiada titah; loceng berdentang, lebah mengamuk, dan pasar di bawah menara makin sepi.",
+  " dijual ke pedagang kuda negeri jauh; kas bertambah dari padang sendiri.": " dijual kepada saudagar kuda negeri jauh; perbendaharaan bertambah dari padang sendiri.",
+  " ditangkap dan dilatih untuk kavaleri istana; derapnya terdengar di kandang takhta.": " ditangkap dan dilatih untuk kavaleri istana; derapnya terdengar di kandang takhta.",
+  ", kepala penggiling agung istana, menghadap langsung di singgasana.": ", ketua pengisar agung istana, menghadap terus di singgahsana.",
+  ". Perbarui batu giling negeri, pajaki tepung gilingan, atau bagikan roti gratis dari gilingan istana.": ". Perbaharui batu kisar negeri, cukaikan tepung kisaran, atau agihkan roti percuma dari kisaran istana.",
+  "; kas bertambah, penggiling rakyat menggerutu.": "; perbendaharaan bertambah, pengisar rakyat menggerutu.",
+  "; ladang petani kembali tenang.": "; ladang petani kembali tenang.",
+  "; rakyat provinsi pangan terlemah makan dari takhta sendiri.": "; rakyat wilayah makanan terlemah makan dari takhta sendiri.",
+  "; tepung pertama masuk lumbung sebelum musim paceklik.": "; tepung pertama masuk jelapang sebelum musim kemarau panjang.",
+  "Audiensi Kepala Penggiling Agung Istana ": "Audiens Ketua Pengisar Agung Istana ",
+  "Baginda, batu giling negeri saya periksa sendiri. Provinsi gandum pangan terlemah ": "Tuanku, batu kisar negeri saya periksa sendiri. Wilayah gandum makanan terlemah ",
+  "Batu giling dan kincir angin negeri diperbarui istana: tepung masuk lumbung dan keamanan pangan naik, kas membayar.": "Batu kisar dan kincir angin negeri diperbaharui istana: tepung masuk jelapang dan keselamatan makanan naik, perbendaharaan membayar.",
+  "Batu giling negeri diperbarui atas pemeriksaan ": "Batu kisar negeri diperbaharui atas pemeriksaan ",
+  "Biarkan kuda liar menginjak ladang": "Biarkan kuda liar memijak ladang",
+  "Gilingan istana membagikan roti gratis di provinsi pangan terlemah: legitimasi naik dan keresahan turun, kas membayar gandumnya.": "Kisaran istana mengagihkan roti percuma di wilayah makanan terlemah: keabsahan naik dan keresahan turun, perbendaharaan membayar gandumnya.",
+  "Jual kuda liar ke pedagang negeri jauh": "Jual kuda liar kepada saudagar negeri jauh",
+  "Kawanan kuda liar ": "Kawanan kuda liar ",
+  "Kawanan kuda liar dijual ke pedagang kuda negeri jauh: kas bertambah, petani yang ladangnya terinjak menggerutu.": "Kawanan kuda liar dijual kepada saudagar kuda negeri jauh: perbendaharaan bertambah, petani yang ladangnya terpijak menggerutu.",
+  "Kawanan kuda liar turun dari padang tinggi ke ladang provinsi ini; kuda-kudanya kuat untuk kavaleri istana, tetapi injakannya merusak tanaman dan petani menunggu titah takhta.": "Kawanan kuda liar turun dari padang tinggi ke ladang wilayah ini; kuda-kudanya kuat untuk kavaleri istana, tetapi pijakannya merosakkan tanaman dan petani menunggu titah takhta.",
+  "Kawanan Kuda Liar Turun ke Ladang": "Kawanan Kuda Liar Turun ke Ladang",
+  "Kepala penggiling agung istana": "Ketua pengisar agung istana",
+  "Kepala penggiling pulang ke kincirnya; tepung negeri tetap urusan penggiling rakyat.": "Ketua pengisar pulang ke kincirnya; tepung negeri tetap urusan pengisar rakyat.",
+  "Kuda liar ditangkap penggembala istana dan dilatih jadi kavaleri: pasukan berkuda bertambah, kas membayar penangkapnya.": "Kuda liar ditangkap penggembala istana dan dilatih menjadi kavaleri: pasukan berkuda bertambah, perbendaharaan membayar penangkapnya.",
+  "Kuda liar ladang ": "Kuda liar ladang ",
+  "Padang istana disisihkan dan dipagari untuk kawanan kuda liar: kemakmuran dan keamanan pangan provinsi naik, kas membayar pagarnya.": "Padang istana disisihkan dan dipagari untuk kawanan kuda liar: kemakmuran dan keselamatan makanan wilayah naik, perbendaharaan membayar pagarnya.",
+  "Padang istana disisihkan untuk kawanan kuda liar ": "Padang istana disisihkan untuk kawanan kuda liar ",
+  "Pajaki tepung gilingan negeri": "Cukaikan tepung kisaran negeri",
+  "Perbarui batu giling dan kincir negeri": "Perbaharui batu kisar dan kincir negeri",
+  "Roti gratis dari gilingan istana": "Roti percuma dari kisaran istana",
+  "Roti gratis dari gilingan istana dibagikan atas usul ": "Roti percuma dari kisaran istana diagihkan atas usul ",
+  "Sisihkan padang istana untuk kawanan itu": "Sisihkan padang istana untuk kawanan itu",
+  "Tangkap dan latih untuk kavaleri istana": "Tangkap dan latih untuk kavaleri istana",
+  "Tepung dari gilingan negeri dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan penggiling rakyat menggerutu.": "Tepung dari kisaran negeri dicukaikan melalui gudang istana: perbendaharaan terisi, tetapi Saudagar dan pengisar rakyat menggerutu.",
+  "Tepung gilingan negeri dipajaki atas daftar gilingan ": "Tepung kisaran negeri dicukaikan atas senarai kisaran ",
+  "Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.": "Tiada titah; kuda liar terus memijak ladang dan petani makin gelisah."
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -29501,7 +30291,6 @@ CivitasI18N.register('ms', 'ui', {
   "klaim susunan istana · kedaluwarsa ": "tuntutan susunan istana · luput ",
   "Meja Klaim & Warisan Takhta": "Meja Tuntutan & Warisan Takhta",
   " / 100 · kelangkaan ": " / 100 · kelangkaan ",
-  " Jeda berjalan: ": " Jeda berjalan: ",
   " Kas belum cukup untuk operasi ini.": " Perbendaharaan belum cukup untuk operasi ini.",
   " prestasi lain terukir sebelumnya.": " prestij lain terukir sebelumnya.",
   " provinsi lain lebih aman pangannya.": " wilayah lain lebih selamat pangannya.",
@@ -29517,7 +30306,6 @@ CivitasI18N.register('ms', 'ui', {
   "Lihat ": "Lihat ",
   "Musim berjalan, isi lumbung, dan provinsi yang lapar duluan — dibaca sebelum memutuskan beli pangan atau membuka lumbung.": "Musim berjalan, isi jelapang, dan wilayah yang lapar dahulu — dibaca sebelum memutuskan beli pangan atau membuka jelapang.",
   "Musim ini": "Musim ini",
-  "Operasi ketertiban: keresahan turun 30, kemakmuran turun 2; provinsi ini menunggu 6 bulan sebelum operasi berikutnya.": "Operasi ketertiban: keresahan turun 30, kemakmuran turun 2; wilayah ini menunggu 6 bulan sebelum operasi berikutnya.",
   "Pangan cukup": "Pangan cukup",
   "Provinsi paling rawan pangan": "Wilayah paling rawan pangan",
   "Rata-rata keamanan pangan": "Purata keselamatan pangan",
@@ -30216,6 +31004,88 @@ CivitasI18N.register('ms', 'ui', {
   "segera kedaluwarsa": "segera luput",
   "Semua klaim yang dipegang dinastimu, termasuk yang diwarisi anak-cucu. Klaim susunan istana kedaluwarsa sepuluh tahun sesudah disusun dan tidak hidup lagi di anak sesudahnya. ": "Semua tuntutan yang dipegang dinasti anda, termasuk yang diwarisi anak-cucu. Tuntutan rekaan istana luput sepuluh tahun selepas disusun dan tidak hidup lagi pada anak selepasnya. ",
   "Tidak ada klaim yang segera kedaluwarsa.": "Tiada tuntutan yang segera luput.",
+  " bulan. ": " bulan. ",
+  " emas ditagih kembali penuh oleh tuan lamamu. ": " emas dituntut kembali penuh oleh tuan lamamu. ",
+  " mengangkat senjata untuk menundukkanmu lagi ": " mengangkat senjata untuk menundukkanmu lagi ",
+  " persen.": " peratus.",
+  ", reputasi −6": ", reputasi −6",
+  ", yang pertama dilaporkan kepala pemburu di singgasana.": ", yang pertama dilaporkan ketua pemburu di singgahsana.",
+  ". Peluang ": ". Peluang ",
+  "; perburuan besar istana, larangan berburu, dan hak berburu gilda diputuskan di Audiensi Kepala Pemburu. ": "; perburuan besar istana, larangan berburu, dan hak berburu persatuan diputuskan di Audiensi Ketua Pemburu. ",
+  "Belum ada hutan untuk diburu.": "Belum ada hutan untuk diburu.",
+  "Bonus perlindungan ": "Bonus perlindungan ",
+  "Buku Hutan & Perburuan": "Buku Hutan & Perburuan",
+  "Hutan pangan terlemah kini ": "Hutan makanan terlemah kini ",
+  "Kamu berdiri sebagai bangsawan merdeka tanpa tuan. Tidak ada perang dari pelepasan ini; kumpulkan pengaruh untuk merebut takhta atau mendirikan kerajaan.": "Kamu berdiri sebagai bangsawan merdeka tanpa tuan. Tiada perang daripada pelepasan ini; kumpulkan pengaruh untuk merebut takhta atau mendirikan kerajaan.",
+  "kemakmuran ": "kemakmuran ",
+  "Kepala Pemburu": "Ketua Pemburu",
+  "Lepaskan Sumpah Pengabdian?": "Lepaskan Sumpah Pengabdian?",
+  "Merdeka dari ": "Merdeka daripada ",
+  "Negeri ini belum punya provinsi berhutan.": "Negeri ini belum punya wilayah berhutan.",
+  "provinsi berhutan hidup": "wilayah berhutan hidup",
+  "Provinsi berhutan negeri ": "Wilayah berhutan negeri ",
+  "Sumpah vasalmu sudah berjalan ": "Sumpah vasalmu sudah berjalan ",
+  "Tidak ada bonus perlindungan yang ditagih kembali. ": "Tiada bonus perlindungan yang dituntut kembali. ",
+  "tuan lamamu": "tuan lamamu",
+  "Ya, Lepaskan Sumpah": "Ya, Lepaskan Sumpah",
+  "Ya, Nyatakan Kemerdekaan": "Ya, Isytiharkan Kemerdekaan",
+  " (kemajuan ": " (kemajuan ",
+  " dari 6 ambisi sudah pernah selesai": " daripada 6 cita-cita sudah pernah selesai",
+  " Jeda provinsi berjalan: ": " Jeda wilayah berjalan: ",
+  " kini mengejar ": " kini mengejar ",
+  " Pengawal baru beroperasi bulan ini; operasi berikutnya menunggu bulan depan.": " Pengawal baru beroperasi bulan ini; operasi berikutnya menunggu bulan depan.",
+  " Provinsi sedang dalam pemberontakan aktif; tentukan sikap pemberontakan di tab Militer dulu.": " Wilayah sedang dalam pemberontakan aktif; tentukan sikap pemberontakan di tab Ketenteraan dahulu.",
+  ", kemakmuran turun 2": ", kemakmuran turun 2",
+  ", legitimasi turun 1 karena provinsi belum membara": ", keabsahan turun 1 kerana wilayah belum membara",
+  ", relasi gubernur turun 6; provinsi ini menunggu 6 bulan sebelum operasi berikutnya.": ", hubungan gabenor turun 6; wilayah ini menunggu 6 bulan sebelum operasi berikutnya.",
+  ". Ambisi ini putaran kedua: hadiah prestise dan wibawanya separuh dari pertama kali.": ". Cita-cita ini pusingan kedua: hadiah prestij dan wibawanya separuh daripada kali pertama.",
+  "ambisi yang belum tercatat": "cita-cita yang belum tercatat",
+  "Belum ada ambisi yang selesai tercatat; ambisi pertama yang tuntas memberi prestise penuh.": "Belum ada cita-cita yang selesai tercatat; cita-cita pertama yang tuntas memberi prestij penuh.",
+  "Buku Ambisi & Jalan Hidup": "Buku Cita-cita & Jalan Hidup",
+  "Kepala Gudang Garam": "Ketua Gudang Garam",
+  "Operasi ketertiban: keresahan turun ": "Operasi ketenteraman: keresahan turun ",
+  "provinsi pesisir hidup": "wilayah pesisir hidup",
+  "selesai tahun ": "selesai tahun ",
+  " emas per bulan biaya istana, di luar impor pangan defisit.": " emas sebulan kos istana, di luar import makanan defisit.",
+  " · bantuan pangan tingkat ": " · bantuan makanan tahap ",
+  " · volume dagang bea ": " · volum dagang cukai ",
+  "% (puncak terkumpul di tarif ±30%; di atas itu kas turun dan keresahan naik) · sasaran keresahan pajak ": "% (puncak terkumpul pada kadar ±30%; di atas itu perbendaharaan turun dan keresahan naik) · sasaran keresahan cukai ",
+  "% sebesar ×": "% sebesar ×",
+  "% terkumpul efektif ±": "% terkumpul berkesan ±",
+  ", yang pertama dilaporkan kepala peternak lebah di singgasana.": ", yang pertama dilaporkan ketua penternak lebah di singgahsana.",
+  "; sarang istana, pajak madu, dan lilin kuil diputuskan di Audiensi Kepala Peternak Lebah. ": "; sarang istana, cukai madu, dan lilin kuil diputuskan dalam Audiens Ketua Penternak Lebah. ",
+  "Belum ada provinsi madu untuk diternak lebahnya.": "Belum ada wilayah madu untuk diternak lebahnya.",
+  "Buku Madu & Peternakan Lebah": "Buku Madu & Penternakan Lebah",
+  "Kepala Peternak Lebah": "Ketua Penternak Lebah",
+  "Negeri ini belum punya provinsi berhutan atau berpadang.": "Negeri ini belum punya wilayah berhutan atau berpadang.",
+  "Pajak tanah ": "Cukai tanah ",
+  "provinsi berhutan atau berpadang hidup": "wilayah berhutan atau berpadang hidup",
+  "Provinsi madu negeri ": "Wilayah madu negeri ",
+  "Provinsi madu pangan terlemah kini ": "Wilayah madu makanan terlemah kini ",
+  " bulan lagi atau pakai casus belli/klaim yang sah.": " bulan lagi atau gunakan casus belli/tuntutan yang sah.",
+  " dari maks 3.": " daripada maks 3.",
+  ", dan vasal itu lepas dari ikatan feodal": ", dan naungan itu lepas daripada ikatan feudal",
+  ", yang pertama dilaporkan kepala penggiling agung di singgasana.": ", yang pertama dilaporkan ketua pengisar agung di singgahsana.",
+  "; batu giling, pajak tepung, dan roti gratis diputuskan di Audiensi Kepala Penggiling Agung. ": "; batu kisar, cukai tepung, dan roti percuma diputuskan dalam Audiens Ketua Pengisar Agung. ",
+  "Belum ada provinsi gandum untuk digiling tepungnya.": "Belum ada wilayah gandum untuk dikisar tepungnya.",
+  "Belum bisa: 3 front ofensif sudah terbuka; selesaikan satu perang dulu.": "Belum boleh: 3 medan ofensif sudah terbuka; selesaikan satu perang dahulu.",
+  "Belum bisa: gencatan masih berlaku; klaim tidak hilang, tuntut sesudah gencatan berakhir.": "Belum boleh: gencatan senjata masih berkuat kuasa; tuntutan tidak hilang, tuntut selepas gencatan berakhir.",
+  "Belum bisa: perang ofensif tanpa alasan sah berjedah; tunggu ": "Belum boleh: perang ofensif tanpa alasan sah berjedah; tunggu ",
+  "Belum bisa: tuntutan klaim atas negeri ini baru diajukan; tunggu ": "Belum boleh: tuntutan atas negeri ini baru diajukan; tunggu ",
+  "Buku Stok & Lumbung": "Buku Stok & Jelapang",
+  "Front ofensif terbuka kini ": "Medan ofensif terbuka kini ",
+  "Gencatan dilanggar: reputasi −12 lagi, legitimasi −4 lagi, mereka memegang casus belli 8 tahun.": "Gencatan dilanggar: reputasi −12 lagi, keabsahan −4 lagi, mereka memegang casus belli 8 tahun.",
+  "Harga politik: casus belli sah — legitimasi +4, tanpa hukuman reputasi.": "Harga politik: casus belli sah — keabsahan +4, tanpa hukuman reputasi.",
+  "Harga politik: klaim takhta sah — legitimasi +4 sekali per klaim, tanpa hukuman reputasi.": "Harga politik: tuntutan takhta sah — keabsahan +4 sekali setiap tuntutan, tanpa hukuman reputasi.",
+  "Harga politik: menyerang ikatan sendiri — reputasi −15, legitimasi −8, mereka memegang casus belli 8 tahun": "Harga politik: menyerang ikatan sendiri — reputasi −15, keabsahan −8, mereka memegang casus belli 8 tahun",
+  "Harga politik: tanpa alasan sah — reputasi −5.": "Harga politik: tanpa alasan sah — reputasi −5.",
+  "Kepala Penggiling Agung": "Ketua Pengisar Agung",
+  "Klaim fabrikasi ini habis dipakai menuntut.": "Tuntutan fabrikasi ini habis digunakan menuntut.",
+  "Negeri ini belum punya provinsi berpadang.": "Negeri ini belum punya wilayah berpadang.",
+  "provinsi berpadang hidup": "wilayah berpadang hidup",
+  "Provinsi gandum negeri ": "Wilayah gandum negeri ",
+  "Provinsi gandum pangan terlemah kini ": "Wilayah gandum makanan terlemah kini ",
+  "Sekutu penyerang yang mungkin ikut": "Sekutu penyerang yang mungkin menyertai"
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -33975,6 +34845,154 @@ CivitasI18N.register('en', 'engine', {
   "Pukat besar dilarang supaya ikan muda tumbuh: kemakmuran pesisir jangka panjang naik, tetapi Pedagang dan juragan perahu menggerutu.": "Great dragnets are banned so young fish can grow: long-term coastal prosperity rises, but Merchants and boat masters grumble.",
   "Seekor paus besar terdampar di pantai provinsi ini; nelayan berkumpul membawa pisau dan keranjang, pendeta membaca pertanda, dan bau bangkainya mulai menekan kampung pesisir.": "A great whale has stranded on this province's beach; fishermen gather with knives and baskets, priests read omens, and the carcass's smell begins to press on the coastal villages.",
   "Tidak ada titah; bangkai paus membusuk, bau menekan kampung dan penyakit ringan menyebar.": "No decree; the whale carcass rots, its smell presses on the villages and mild sickness spreads.",
+  " adalah penguasa ": " rules ",
+  " dari seratus, provinsi berhutan negeri ": " of a hundred, the realm's forested provinces number ",
+  " dikubur dalam-dalam; kampung di tepi kawah kembali tidur tenang.": " was buried deep; the villages at the crater's edge sleep soundly again.",
+  " ditempa pandai besi istana; mata pedang negeri berkilau aneh.": " was forged by palace smiths; the realm's sword blades gleam strangely.",
+  ", kepala pemburu istana, menghadap langsung di singgasana.": ", chief huntsman of the palace, appears in person at the throne.",
+  ", tetapi penguasa terluka ringan oleh babi hutan.": ", but the ruler was lightly wounded by a wild boar.",
+  ". Gelar perburuan besar istana, larang berburu di hutan rakyat, atau jual hak berburu ke gilda.": ". Hold a great palace hunt, ban hunting in the people's forests, or sell the hunting rights to the guild.",
+  "; daging buruan memenuhi dapur dan lumbung": "; game meat fills the kitchen and granary",
+  "; hewan dan kayu dibiarkan pulih, bangsawan menggerutu.": "; beasts and timber are left to recover, the nobles grumble.",
+  "; kas bertambah, rakyat hutan menggerutu.": "; the treasury grows, the forest folk grumble.",
+  "; memenjarakannya di istanamu adalah deklarasi perang di mata seluruh benua.": "; imprisoning them in your palace is a declaration of war in the eyes of the whole continent.",
+  "; rakyat membaca langit yang dihormati.": "; the people read a sky that is honoured.",
+  "Audiensi Kepala Pemburu ": "Audience with the Chief Huntsman ",
+  "Baginda, jejak rusa dan babi hutan negeri saya baca sendiri. Hutan terluas ": "Majesty, I read the tracks of the realm's deer and boar myself. The widest forest is ",
+  "Batu langit di ": "The sky stone in ",
+  "Batu langit dikubur supaya rakyat tenang: keresahan provinsi turun, besi langit hilang selamanya.": "The sky stone is buried so the people rest easy: provincial unrest falls, the sky iron is lost forever.",
+  "Batu Langit Jatuh": "Sky Stone Falls",
+  "Berburu di hutan rakyat dilarang atas laporan ": "Hunting in the people's forests was banned on the report of ",
+  "Besi batu langit di ": "The sky-stone iron in ",
+  "Besi langit digali dan ditempa pandai besi istana: kas dan kemakmuran provinsi naik, pendeta menggerutu.": "Sky iron is dug out and forged by palace smiths: treasury and provincial prosperity rise, the priests grumble.",
+  "Biarkan kawahnya berasap": "Leave its crater smoking",
+  "Bulan ini kamu sudah mengabdi kepada tuan feodalmu; menggalang dukungan sendiri menunggu bulan berikutnya.": "This month you already served your feudal lord; rallying your own support waits until next month.",
+  "Bulan ini kamu sudah menggalang dukungan sendiri; mengabdi kepada tuan feodalmu menunggu bulan berikutnya.": "This month you already rallied your own support; serving your feudal lord waits until next month.",
+  "Dirikan tugu pertanda di kawahnya": "Raise an omen monument at its crater",
+  "Gelar perburuan besar istana": "Hold a great palace hunt",
+  "Hak berburu istana dijual ke gilda atas daftar hutan ": "The palace hunting rights were sold to the guild from the forest list of ",
+  "Hak berburu istana dijual ke gilda pemburu: kas dan kesetiaan Pedagang naik, rakyat hutan menggerutu.": "The palace hunting rights are sold to the hunters' guild: treasury and Merchant loyalty rise, the forest folk grumble.",
+  "Hutan rakyat dilindungi supaya hewan dan kayu pulih: kemakmuran provinsi hutan jangka panjang naik, tetapi Bangsawan tersinggung.": "The people's forests are protected so beasts and timber recover: long-term forest prosperity rises, but the Nobles take offence.",
+  "Jual hak berburu ke gilda": "Sell the hunting rights to the guild",
+  "Kawah batu langit dijadikan tugu pertanda dengan upacara pendeta: legitimasi dan kesetiaan Pendeta naik, kas membayar tugunya.": "The sky stone's crater becomes an omen monument with priestly ceremony: legitimacy and Priest loyalty rise, the treasury pays for the monument.",
+  "Kepala pemburu istana": "Palace chief huntsman",
+  "Kepala pemburu pulang ke pondok hutannya; hewan negeri tetap urusan pemburu rakyat.": "The chief huntsman returns to his forest lodge; the realm's beasts remain the people's hunters' affair.",
+  "Kubur batu itu dalam-dalam": "Bury that stone deep",
+  "Larang berburu di hutan rakyat": "Ban hunting in the people's forests",
+  "Perburuan besar istana di hutan terluas: daging masuk lumbung dan wibawa naik, kas membayar jamuan dan pengawal, ada risiko kecelakaan berburu.": "A great palace hunt in the widest forest: meat enters the granary and authority rises, the treasury pays for feast and guards, with a risk of hunting accidents.",
+  "Perburuan besar istana digelar atas peta jejak ": "The great palace hunt was held from the track map of ",
+  "Sebongkah batu langit jatuh berapi di provinsi ini dan meninggalkan kawah berasap; pandai besi mengincar besinya, pendeta membaca pertanda, rakyat berkumpul ketakutan di tepi kawah.": "A sky stone fell in flames on this province, leaving a smoking crater; smiths covet its iron, priests read omens, and the people gather fearfully at the crater's edge.",
+  "Tambang besi langitnya untuk istana": "Mine its sky iron for the palace",
+  "Tidak ada titah; kawah berasap menakuti rakyat dan pendeta asing menyebar tafsirnya sendiri.": "No decree; the smoking crater frightens the people and foreign priests spread their own readings.",
+  "Tuan feodalmu sudah runtuh; tidak ada istana tempat mengabdi musim ini.": "Your feudal lord has fallen; there is no court to serve this season.",
+  "Tugu pertanda didirikan di kawah batu langit ": "An omen monument was raised at the sky stone's crater in ",
+  " dari seratus, harga pangan pasar ": " of a hundred, the market food price is ",
+  " dikumpulkan dan diasinkan; tong ikan memenuhi lumbung.": " was gathered and salted; barrels of fish fill the granary.",
+  " dirayakan sebagai pertanda laut; rakyat membaca langit yang murah hati.": " was celebrated as an omen of the sea; the people read a generous sky.",
+  " keresahannya ": " has unrest ",
+  " menghidupkan kembali ambisi lamanya: ": " revives an old ambition: ",
+  " yang rusak diganti istana; perahu kembali melaut.": " that were damaged were replaced by the court; the boats return to sea.",
+  ", kepala gudang garam istana, menghadap langsung di singgasana.": ", keeper of the palace salt stores, appears in person at the throne.",
+  ". Istana menghormatinya, tetapi kemasyhurannya tidak semeledak dulu.": ". The court honours it, but the glory is not what it was the first time.",
+  ". Monopoli garam istana, bebaskan perdagangan garam, atau timbun garam untuk musim perang.": ". Monopolise salt for the palace, free the salt trade, or stockpile salt for the war season.",
+  "; dermaga pesisir kembali ramai.": "; the coastal docks are busy again.",
+  "; kabar ancamanmu ke istana lain masih segar di seluruh benua.": "; news of your threats to other courts is still fresh across the continent.",
+  "; kas bertambah, dapur rakyat menggerutu.": "; the treasury grows, and common kitchens grumble.",
+  "; pangan awet istana bertambah sebelum paceklik.": "; the palace's preserved food grows before the lean season.",
+  "Audiensi Kepala Gudang Garam ": "Audience with the Keeper of the Salt Stores, ",
+  "Badai laut mengangkat kawanan ikan dan menjatuhkannya di dermaga dan atap kampung pesisir; pangan gratis bertebaran, tetapi bau busuk dan jaring rusak menunggu titah takhta.": "A sea storm lifted a shoal of fish and dropped it on the docks and roofs of the coastal village; free food lies scattered, but the stench and torn nets await the throne's decree.",
+  "Baginda, tong garam negeri saya hitung sendiri. Provinsi pesisir teramai ": "Your Majesty, I count the realm's salt barrels myself. The busiest coastal province, ",
+  "Bebaskan perdagangan garam": "Free the salt trade",
+  "Biarkan ikan membusuk di dermaga": "Let the fish rot on the docks",
+  "Ganti jaring nelayan yang rusak": "Replace the fishermen's torn nets",
+  "Garam ditimbun di gudang istana untuk mengawetkan pangan perang: lumbung efektif bertambah, kas membayar sekarang.": "Salt is stockpiled in the palace stores to preserve war rations: the effective granary grows, and the treasury pays now.",
+  "Garam ditimbun untuk musim perang atas hitungan ": "Salt was stockpiled for the war season on the count of ",
+  "Garam negeri dimonopoli gudang istana atas daftar tong ": "The realm's salt was monopolised by the palace stores on the barrel list of ",
+  "Garam negeri hanya dijual lewat gudang istana: kas dan kesetiaan Pedagang naik, tetapi dapur rakyat menggerutu dan keresahan pesisir naik.": "The realm's salt is sold only through the palace stores: treasury and Merchant loyalty rise, but common kitchens grumble and coastal unrest grows.",
+  "Hujan ikan di ": "The fish rain at ",
+  "Hujan Ikan di Pelabuhan": "Rain of Fish at the Harbour",
+  "Ikan yang jatuh dikumpulkan dan diasinkan sebelum busuk: lumbung bertambah, kampung pesisir tetap bau beberapa hari.": "The fallen fish are gathered and salted before they rot: the granary grows, and the coastal village smells for days.",
+  "Istana mengganti jaring dan perahu kecil yang rusak diterpa badai ikan: keresahan pesisir turun dan Pedagang senang, kas membayar.": "The court replaces nets and small boats damaged by the fish storm: coastal unrest falls and Merchants are pleased; the treasury pays.",
+  "Jaring nelayan ": "The fishermen's nets at ",
+  "Kepala gudang garam istana": "Keeper of the palace salt stores",
+  "Kepala gudang garam pulang ke tambaknya; garam negeri tetap urusan pedagang.": "The keeper of the salt stores returns to his salt pans; the realm's salt remains the merchants' affair.",
+  "Kumpulkan dan asin ikannya untuk lumbung": "Gather and salt the fish for the granary",
+  "Monopoli garam istana": "Palace salt monopoly",
+  "Pendeta merayakan hujan ikan sebagai pertanda baik di dermaga: legitimasi dan kesetiaan Pendeta naik, kas membayar upacaranya.": "Priests celebrate the fish rain as a good omen at the docks: legitimacy and Priest loyalty rise; the treasury pays for the ceremony.",
+  "Perdagangan garam dibebaskan atas laporan tambak ": "The salt trade was freed on the salt-pan report of ",
+  "Rayakan sebagai pertanda laut": "Celebrate it as an omen of the sea",
+  "Tambak dan pedagang garam bebas berjualan: kemakmuran pesisir dan kesetiaan Pedagang naik, pendeta dan gilda lama tersinggung.": "Salt pans and salt merchants sell freely: coastal prosperity and Merchant loyalty rise; priests and the old guild take offence.",
+  "Tidak ada titah; ikan membusuk di dermaga, bau dan penyakit ringan menekan kampung pesisir.": "No decree; the fish rot on the docks, and stench and mild sickness press on the coastal village.",
+  "Timbun garam untuk musim perang": "Stockpile salt for the war season",
+  "Utusan hadiahmu diterima dingin di ": "Your gift envoy is received coldly at ",
+  " dari seratus, keresahannya ": " of a hundred, its unrest is ",
+  " diasapi sampai pergi; lonceng kembali berdentang tanpa kawanan marah.": " was smoked out until it left; the bell tolls again without an angry swarm.",
+  " dipanen untuk dapur istana; tong madu memenuhi gudang.": " was harvested for the palace kitchen; barrels of honey fill the storehouse.",
+  " dipindahkan utuh ke kebun istana; pasar di bawah menara kembali ramai.": " was moved whole to the palace gardens; the market below the tower is busy again.",
+  ", kepala peternak lebah istana, menghadap langsung di singgasana.": ", keeper of the palace bees, appears in person at the throne.",
+  ". Dirikan sarang lebah istana, pajaki madu dan lilin lebah, atau sumbang lilin lebah untuk kuil negeri.": ". Found palace beehives, tax honey and beeswax, or donate beeswax candles to the realm's temples.",
+  "; cahaya kuil menyala dari sarang takhta sendiri.": "; temple light now burns from the throne's own hives.",
+  "; kas bertambah, peternak rakyat menggerutu.": "; the treasury grows, and common beekeepers grumble.",
+  "; madu pertama masuk lumbung sebelum musim paceklik.": "; the first honey enters the granary before the lean season.",
+  "Asapi sarang sampai lebah pergi": "Smoke the hive until the bees leave",
+  "Audiensi Kepala Peternak Lebah Istana ": "Audience with the Keeper of the Palace Bees, ",
+  "Baginda, sarang lebah negeri saya hitung sendiri. Provinsi madu pangan terlemah ": "Your Majesty, I count the realm's beehives myself. The honey province weakest in food, ",
+  "Biarkan lebah di menara lonceng": "Leave the bees in the bell tower",
+  "Dirikan sarang lebah istana di provinsi madu": "Found palace beehives in the honey province",
+  "Kawanan lebah bersarang di menara lonceng provinsi ini; madunya manis untuk dapur istana, tetapi lonceng yang berdentang membuat lebah mengamuk dan pasar di bawahnya sepi.": "A swarm of bees has nested in this province's bell tower; its honey is sweet for the palace kitchen, but the tolling bell enrages the bees and the market below falls quiet.",
+  "Kepala peternak lebah istana": "Keeper of the palace bees",
+  "Kepala peternak lebah pulang ke sarangnya; madu negeri tetap urusan peternak rakyat.": "The keeper of the bees returns to his hives; the realm's honey remains the common beekeepers' affair.",
+  "Lilin lebah istana disumbangkan untuk kuil dan kapel negeri: legitimasi dan kesetiaan Pendeta naik, kas membayar lilinnya.": "Palace beeswax candles are donated to the realm's temples and chapels: legitimacy and Priest loyalty rise; the treasury pays for the candles.",
+  "Lilin lebah istana disumbangkan untuk kuil negeri atas usul ": "Palace beeswax candles were donated to the realm's temples on the proposal of ",
+  "Madu dan lilin lebah dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan peternak lebah rakyat menggerutu.": "Honey and beeswax are taxed through the palace stores: the treasury fills, but Merchants and common beekeepers grumble.",
+  "Madu dan lilin lebah negeri dipajaki atas daftar sarang ": "The realm's honey and beeswax were taxed on the hive list of ",
+  "Madu sarang menara ": "The tower hive's honey at ",
+  "Madu sarang menara dipanen peternak istana: lumbung dan kas bertambah, lebah yang terusik membuat kampung di bawah menara gelisah.": "The tower hive's honey is harvested by palace beekeepers: granary and treasury grow, and the disturbed bees unsettle the village below the tower.",
+  "Pajaki madu dan lilin lebah negeri": "Tax the realm's honey and beeswax",
+  "Panen madu sarang menara untuk dapur istana": "Harvest the tower hive's honey for the palace kitchen",
+  "Pindahkan sarang ke kebun istana": "Move the hive to the palace gardens",
+  "Sarang buatan istana didirikan di provinsi berhutan dan berpadang: madu masuk lumbung dan keamanan pangan naik, kas membayar.": "Palace-made hives are founded in the forested and plains province: honey enters the granary and food security rises; the treasury pays.",
+  "Sarang diasapi sampai kawanan lebah meninggalkan menara: pasar tenang kembali, tetapi pendeta dan peternak membaca tanda buruk.": "The hive is smoked until the swarm leaves the tower: the market calms again, but priests and beekeepers read a bad sign.",
+  "Sarang dipindahkan utuh ke kebun istana dengan asap dan doa pendeta: legitimasi naik dan pasar kembali ramai, kas membayar peternaknya.": "The hive is moved whole to the palace gardens with smoke and priestly prayer: legitimacy rises and the market is busy again; the treasury pays the beekeepers.",
+  "Sarang Lebah di Menara Lonceng": "Beehive in the Bell Tower",
+  "Sarang lebah istana didirikan atas hitungan sarang ": "Palace beehives were founded on the hive count of ",
+  "Sarang lebah menara ": "The tower beehive at ",
+  "Sumbang lilin lebah untuk kuil negeri": "Donate beeswax candles to the realm's temples",
+  "Tidak ada titah; lonceng berdentang, lebah mengamuk, dan pasar di bawah menara makin sepi.": "No decree; the bell tolls, the bees rage, and the market below the tower grows ever quieter.",
+  " dijual ke pedagang kuda negeri jauh; kas bertambah dari padang sendiri.": " was sold to horse merchants of a far realm; the treasury grows from its own pasture.",
+  " ditangkap dan dilatih untuk kavaleri istana; derapnya terdengar di kandang takhta.": " was captured and trained for the palace cavalry; its hooves now sound in the throne's stables.",
+  ", kepala penggiling agung istana, menghadap langsung di singgasana.": ", chief miller of the palace, appears in person at the throne.",
+  ". Perbarui batu giling negeri, pajaki tepung gilingan, atau bagikan roti gratis dari gilingan istana.": ". Renew the realm's millstones, tax the mills' flour, or give out free bread from the palace mills.",
+  "; kas bertambah, penggiling rakyat menggerutu.": "; the treasury grows, and common millers grumble.",
+  "; ladang petani kembali tenang.": "; the farmers' fields are calm again.",
+  "; rakyat provinsi pangan terlemah makan dari takhta sendiri.": "; the people of the weakest-food province eat from the throne itself.",
+  "; tepung pertama masuk lumbung sebelum musim paceklik.": "; the first flour enters the granary before the lean season.",
+  "Audiensi Kepala Penggiling Agung Istana ": "Audience with the Chief Miller of the Palace, ",
+  "Baginda, batu giling negeri saya periksa sendiri. Provinsi gandum pangan terlemah ": "Your Majesty, I inspect the realm's millstones myself. The grain province weakest in food, ",
+  "Batu giling dan kincir angin negeri diperbarui istana: tepung masuk lumbung dan keamanan pangan naik, kas membayar.": "The realm's millstones and windmills are renewed by the palace: flour enters the granary and food security rises; the treasury pays.",
+  "Batu giling negeri diperbarui atas pemeriksaan ": "The realm's millstones were renewed on the inspection of ",
+  "Biarkan kuda liar menginjak ladang": "Leave the wild horses trampling the fields",
+  "Gilingan istana membagikan roti gratis di provinsi pangan terlemah: legitimasi naik dan keresahan turun, kas membayar gandumnya.": "The palace mills give out free bread in the weakest-food province: legitimacy rises and unrest falls; the treasury pays for the grain.",
+  "Jual kuda liar ke pedagang negeri jauh": "Sell the wild horses to merchants of a far realm",
+  "Kawanan kuda liar ": "The wild horse herd of ",
+  "Kawanan kuda liar dijual ke pedagang kuda negeri jauh: kas bertambah, petani yang ladangnya terinjak menggerutu.": "The wild horse herd is sold to horse merchants of a far realm: the treasury grows, and farmers whose fields were trampled grumble.",
+  "Kawanan kuda liar turun dari padang tinggi ke ladang provinsi ini; kuda-kudanya kuat untuk kavaleri istana, tetapi injakannya merusak tanaman dan petani menunggu titah takhta.": "A herd of wild horses has come down from the high pasture into this province's fields; the horses are strong for palace cavalry, but their trampling ruins crops and the farmers await the throne's decree.",
+  "Kawanan Kuda Liar Turun ke Ladang": "Wild Horse Herd Comes Down to the Fields",
+  "Kepala penggiling agung istana": "Chief miller of the palace",
+  "Kepala penggiling pulang ke kincirnya; tepung negeri tetap urusan penggiling rakyat.": "The chief miller returns to his mill; the realm's flour remains the common millers' affair.",
+  "Kuda liar ditangkap penggembala istana dan dilatih jadi kavaleri: pasukan berkuda bertambah, kas membayar penangkapnya.": "The wild horses are captured by palace herders and trained as cavalry: the mounted troops grow; the treasury pays the captors.",
+  "Kuda liar ladang ": "The wild horses of the fields of ",
+  "Padang istana disisihkan dan dipagari untuk kawanan kuda liar: kemakmuran dan keamanan pangan provinsi naik, kas membayar pagarnya.": "Palace pasture is set aside and fenced for the wild horse herd: the province's prosperity and food security rise; the treasury pays for the fence.",
+  "Padang istana disisihkan untuk kawanan kuda liar ": "Palace pasture was set aside for the wild horse herd of ",
+  "Pajaki tepung gilingan negeri": "Tax the realm's mill flour",
+  "Perbarui batu giling dan kincir negeri": "Renew the realm's millstones and mills",
+  "Roti gratis dari gilingan istana": "Free bread from the palace mills",
+  "Roti gratis dari gilingan istana dibagikan atas usul ": "Free bread from the palace mills was given out on the proposal of ",
+  "Sisihkan padang istana untuk kawanan itu": "Set aside palace pasture for the herd",
+  "Tangkap dan latih untuk kavaleri istana": "Capture and train them for the palace cavalry",
+  "Tepung dari gilingan negeri dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan penggiling rakyat menggerutu.": "Flour from the realm's mills is taxed through the palace stores: the treasury fills, but Merchants and common millers grumble.",
+  "Tepung gilingan negeri dipajaki atas daftar gilingan ": "The realm's mill flour was taxed on the mill list of ",
+  "Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.": "No decree; the wild horses keep trampling the fields and the farmers grow ever more restless."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -36139,7 +37157,6 @@ CivitasI18N.register('en', 'ui', {
   "klaim susunan istana · kedaluwarsa ": "court-fabricated claim · expires in ",
   "Meja Klaim & Warisan Takhta": "Claims & Throne Inheritance Desk",
   " / 100 · kelangkaan ": " / 100 · scarcity ",
-  " Jeda berjalan: ": " Cooldown running: ",
   " Kas belum cukup untuk operasi ini.": " The treasury cannot yet afford this operation.",
   " prestasi lain terukir sebelumnya.": " more achievements were carved earlier.",
   " provinsi lain lebih aman pangannya.": " other provinces are safer for food.",
@@ -36155,7 +37172,6 @@ CivitasI18N.register('en', 'ui', {
   "Lihat ": "View ",
   "Musim berjalan, isi lumbung, dan provinsi yang lapar duluan — dibaca sebelum memutuskan beli pangan atau membuka lumbung.": "The current season, the granary's contents, and which province hungers first — read before deciding to buy food or open the granary.",
   "Musim ini": "This season",
-  "Operasi ketertiban: keresahan turun 30, kemakmuran turun 2; provinsi ini menunggu 6 bulan sebelum operasi berikutnya.": "Order operation: unrest falls 30, prosperity falls 2; this province waits 6 months before the next operation.",
   "Pangan cukup": "Food lasts",
   "Provinsi paling rawan pangan": "Provinces most at risk for food",
   "Rata-rata keamanan pangan": "Average food security",
@@ -36854,6 +37870,88 @@ CivitasI18N.register('en', 'ui', {
   "segera kedaluwarsa": "expiring soon",
   "Semua klaim yang dipegang dinastimu, termasuk yang diwarisi anak-cucu. Klaim susunan istana kedaluwarsa sepuluh tahun sesudah disusun dan tidak hidup lagi di anak sesudahnya. ": "Every claim your dynasty holds, including those inherited by children and grandchildren. A court-fabricated claim expires ten years after it is drawn up and does not live on in children afterwards. ",
   "Tidak ada klaim yang segera kedaluwarsa.": "No claim is about to expire.",
+  " bulan. ": " months. ",
+  " emas ditagih kembali penuh oleh tuan lamamu. ": " gold is clawed back in full by your former lord. ",
+  " mengangkat senjata untuk menundukkanmu lagi ": " takes up arms to subdue you again: ",
+  " persen.": " percent.",
+  ", reputasi −6": ", reputation −6",
+  ", yang pertama dilaporkan kepala pemburu di singgasana.": ", the first the chief huntsman reports at the throne.",
+  ". Peluang ": ". Chance ",
+  "; perburuan besar istana, larangan berburu, dan hak berburu gilda diputuskan di Audiensi Kepala Pemburu. ": "; the great palace hunt, hunting bans, and guild hunting rights are decided at the Chief Huntsman's audience. ",
+  "Belum ada hutan untuk diburu.": "There is no forest to hunt yet.",
+  "Bonus perlindungan ": "The protection bonus of ",
+  "Buku Hutan & Perburuan": "Book of Forests & Hunting",
+  "Hutan pangan terlemah kini ": "The weakest forest for food is now ",
+  "Kamu berdiri sebagai bangsawan merdeka tanpa tuan. Tidak ada perang dari pelepasan ini; kumpulkan pengaruh untuk merebut takhta atau mendirikan kerajaan.": "You stand as a free noble without a lord. No war follows this release; gather influence to seize a throne or found a kingdom.",
+  "kemakmuran ": "prosperity ",
+  "Kepala Pemburu": "Chief Huntsman",
+  "Lepaskan Sumpah Pengabdian?": "Release Your Oath of Service?",
+  "Merdeka dari ": "Break free from ",
+  "Negeri ini belum punya provinsi berhutan.": "This realm has no forested province yet.",
+  "provinsi berhutan hidup": "forested provinces alive",
+  "Provinsi berhutan negeri ": "The realm's forested provinces number ",
+  "Sumpah vasalmu sudah berjalan ": "Your vassal oath has run for ",
+  "Tidak ada bonus perlindungan yang ditagih kembali. ": "No protection bonus is clawed back. ",
+  "tuan lamamu": "your former lord",
+  "Ya, Lepaskan Sumpah": "Yes, Release the Oath",
+  "Ya, Nyatakan Kemerdekaan": "Yes, Declare Independence",
+  " (kemajuan ": " (progress ",
+  " dari 6 ambisi sudah pernah selesai": " of 6 ambitions have been completed before",
+  " Jeda provinsi berjalan: ": " Province cooldown running: ",
+  " kini mengejar ": " now pursues ",
+  " Pengawal baru beroperasi bulan ini; operasi berikutnya menunggu bulan depan.": " The guard has just operated this month; the next operation waits until next month.",
+  " Provinsi sedang dalam pemberontakan aktif; tentukan sikap pemberontakan di tab Militer dulu.": " The province is in active rebellion; decide the rebellion stance in the Military tab first.",
+  ", kemakmuran turun 2": ", prosperity falls 2",
+  ", legitimasi turun 1 karena provinsi belum membara": ", legitimacy falls 1 because the province is not yet ablaze",
+  ", relasi gubernur turun 6; provinsi ini menunggu 6 bulan sebelum operasi berikutnya.": ", governor relations fall 6; this province waits 6 months before the next operation.",
+  ". Ambisi ini putaran kedua: hadiah prestise dan wibawanya separuh dari pertama kali.": ". This ambition is a second round: its prestige and legitimacy rewards are half of the first time.",
+  "ambisi yang belum tercatat": "an ambition not yet recorded",
+  "Belum ada ambisi yang selesai tercatat; ambisi pertama yang tuntas memberi prestise penuh.": "No completed ambition is recorded yet; the first one finished grants full prestige.",
+  "Buku Ambisi & Jalan Hidup": "Book of Ambitions & Life Paths",
+  "Kepala Gudang Garam": "Keeper of the Salt Stores",
+  "Operasi ketertiban: keresahan turun ": "Order operation: unrest falls ",
+  "provinsi pesisir hidup": "a living coastal province",
+  "selesai tahun ": "completed in year ",
+  " emas per bulan biaya istana, di luar impor pangan defisit.": " gold per month in palace costs, beyond deficit food imports.",
+  " · bantuan pangan tingkat ": " · food relief level ",
+  " · volume dagang bea ": " · trade volume at customs ",
+  "% (puncak terkumpul di tarif ±30%; di atas itu kas turun dan keresahan naik) · sasaran keresahan pajak ": "% (collection peaks at a ±30% rate; above that the treasury falls and unrest rises) · tax unrest target ",
+  "% sebesar ×": "% is ×",
+  "% terkumpul efektif ±": "% collects effectively ≈",
+  ", yang pertama dilaporkan kepala peternak lebah di singgasana.": ", the first reported by the keeper of the bees at the throne.",
+  "; sarang istana, pajak madu, dan lilin kuil diputuskan di Audiensi Kepala Peternak Lebah. ": "; palace hives, the honey tax, and temple candles are decided at the Audience with the Keeper of the Bees. ",
+  "Belum ada provinsi madu untuk diternak lebahnya.": "No honey province yet for its bees to be kept.",
+  "Buku Madu & Peternakan Lebah": "Book of Honey & Beekeeping",
+  "Kepala Peternak Lebah": "Keeper of the Bees",
+  "Negeri ini belum punya provinsi berhutan atau berpadang.": "This realm has no forested or plains province yet.",
+  "Pajak tanah ": "Land tax ",
+  "provinsi berhutan atau berpadang hidup": "a living forested or plains province",
+  "Provinsi madu negeri ": "Honey provinces of the realm: ",
+  "Provinsi madu pangan terlemah kini ": "The honey province weakest in food is now ",
+  " bulan lagi atau pakai casus belli/klaim yang sah.": " more months, or use a lawful casus belli/claim.",
+  " dari maks 3.": " of at most 3.",
+  ", dan vasal itu lepas dari ikatan feodal": ", and that vassal breaks free of the feudal bond",
+  ", yang pertama dilaporkan kepala penggiling agung di singgasana.": ", the first reported by the chief miller at the throne.",
+  "; batu giling, pajak tepung, dan roti gratis diputuskan di Audiensi Kepala Penggiling Agung. ": "; millstones, the flour tax, and free bread are decided at the Audience with the Chief Miller. ",
+  "Belum ada provinsi gandum untuk digiling tepungnya.": "No grain province yet for its flour to be milled.",
+  "Belum bisa: 3 front ofensif sudah terbuka; selesaikan satu perang dulu.": "Not yet: 3 offensive fronts are already open; finish one war first.",
+  "Belum bisa: gencatan masih berlaku; klaim tidak hilang, tuntut sesudah gencatan berakhir.": "Not yet: the truce still holds; the claim is not lost, press it after the truce ends.",
+  "Belum bisa: perang ofensif tanpa alasan sah berjedah; tunggu ": "Not yet: offensive war without just cause is on cooldown; wait ",
+  "Belum bisa: tuntutan klaim atas negeri ini baru diajukan; tunggu ": "Not yet: a claim on this realm was just pressed; wait ",
+  "Buku Stok & Lumbung": "Book of Stock & Granary",
+  "Front ofensif terbuka kini ": "Offensive fronts now open: ",
+  "Gencatan dilanggar: reputasi −12 lagi, legitimasi −4 lagi, mereka memegang casus belli 8 tahun.": "Truce broken: reputation −12 more, legitimacy −4 more, they gain a casus belli for 8 years.",
+  "Harga politik: casus belli sah — legitimasi +4, tanpa hukuman reputasi.": "Political price: lawful casus belli — legitimacy +4, no reputation penalty.",
+  "Harga politik: klaim takhta sah — legitimasi +4 sekali per klaim, tanpa hukuman reputasi.": "Political price: lawful throne claim — legitimacy +4 once per claim, no reputation penalty.",
+  "Harga politik: menyerang ikatan sendiri — reputasi −15, legitimasi −8, mereka memegang casus belli 8 tahun": "Political price: attacking your own bond — reputation −15, legitimacy −8, they gain a casus belli for 8 years",
+  "Harga politik: tanpa alasan sah — reputasi −5.": "Political price: no just cause — reputation −5.",
+  "Kepala Penggiling Agung": "Chief Miller",
+  "Klaim fabrikasi ini habis dipakai menuntut.": "This fabricated claim is spent by pressing it.",
+  "Negeri ini belum punya provinsi berpadang.": "This realm has no plains province yet.",
+  "provinsi berpadang hidup": "a living plains province",
+  "Provinsi gandum negeri ": "Grain provinces of the realm: ",
+  "Provinsi gandum pangan terlemah kini ": "The grain province weakest in food is now ",
+  "Sekutu penyerang yang mungkin ikut": "Attacking allies who may join"
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -40671,6 +41769,154 @@ CivitasI18N.register('zh', 'engine', {
   "Pukat besar dilarang supaya ikan muda tumbuh: kemakmuran pesisir jangka panjang naik, tetapi Pedagang dan juragan perahu menggerutu.": "禁止大拖网以便幼鱼长大：沿海长期繁荣上升，但商人与船主抱怨。",
   "Seekor paus besar terdampar di pantai provinsi ini; nelayan berkumpul membawa pisau dan keranjang, pendeta membaca pertanda, dan bau bangkainya mulai menekan kampung pesisir.": "一头巨鲸搁浅在本省海滩；渔民带着刀与篮子聚集，祭司解读征兆，尸体的气味开始笼罩沿海村庄。",
   "Tidak ada titah; bangkai paus membusuk, bau menekan kampung dan penyakit ringan menyebar.": "无谕令；鲸尸腐烂，气味笼罩村庄，轻微疾病蔓延。",
+  " adalah penguasa ": "是君主，国度为",
+  " dari seratus, provinsi berhutan negeri ": "（满分一百），全国森林行省有",
+  " dikubur dalam-dalam; kampung di tepi kawah kembali tidur tenang.": " 已深埋地下；坑边村庄重归安眠。",
+  " ditempa pandai besi istana; mata pedang negeri berkilau aneh.": " 已由宫廷铁匠锻造；全国剑刃泛着奇异光泽。",
+  ", kepala pemburu istana, menghadap langsung di singgasana.": "，宫廷猎人总管，亲自来到王座前觐见。",
+  ", tetapi penguasa terluka ringan oleh babi hutan.": "，但君主被野猪轻伤。",
+  ". Gelar perburuan besar istana, larang berburu di hutan rakyat, atau jual hak berburu ke gilda.": "。是举行宫廷大猎、禁止在百姓森林狩猎，还是把狩猎权卖给行会。",
+  "; daging buruan memenuhi dapur dan lumbung": "；猎物填满厨房与粮仓",
+  "; hewan dan kayu dibiarkan pulih, bangsawan menggerutu.": "；野兽与木材得以恢复，贵族抱怨不已。",
+  "; kas bertambah, rakyat hutan menggerutu.": "；国库增加，林中百姓抱怨。",
+  "; memenjarakannya di istanamu adalah deklarasi perang di mata seluruh benua.": "；在你的宫中囚禁他/她，在整个大陆眼中即是宣战。",
+  "; rakyat membaca langit yang dihormati.": "；百姓视之为受敬重的天象。",
+  "Audiensi Kepala Pemburu ": "猎人总管觐见：",
+  "Baginda, jejak rusa dan babi hutan negeri saya baca sendiri. Hutan terluas ": "陛下，全国鹿与野猪的足迹由我亲自查看。最广袤的森林是",
+  "Batu langit di ": "天外之石，地点在",
+  "Batu langit dikubur supaya rakyat tenang: keresahan provinsi turun, besi langit hilang selamanya.": "埋葬天外之石以安民心：行省民怨下降，天铁永远消失。",
+  "Batu Langit Jatuh": "天外之石坠落",
+  "Berburu di hutan rakyat dilarang atas laporan ": "百姓森林狩猎已禁止，报告出自",
+  "Besi batu langit di ": "天外之石的铁，地点在",
+  "Besi langit digali dan ditempa pandai besi istana: kas dan kemakmuran provinsi naik, pendeta menggerutu.": "天铁被挖出并由宫廷铁匠锻造：国库与行省繁荣上升，祭司抱怨。",
+  "Biarkan kawahnya berasap": "任其陨石坑冒烟",
+  "Bulan ini kamu sudah mengabdi kepada tuan feodalmu; menggalang dukungan sendiri menunggu bulan berikutnya.": "本月你已为封建领主效力；集结自己的支持须等下月。",
+  "Bulan ini kamu sudah menggalang dukungan sendiri; mengabdi kepada tuan feodalmu menunggu bulan berikutnya.": "本月你已集结自己的支持；为封建领主效力须等下月。",
+  "Dirikan tugu pertanda di kawahnya": "在其陨石坑立征兆碑",
+  "Gelar perburuan besar istana": "举行宫廷大猎",
+  "Hak berburu istana dijual ke gilda atas daftar hutan ": "宫廷狩猎权已按森林名单卖给行会，名单出自",
+  "Hak berburu istana dijual ke gilda pemburu: kas dan kesetiaan Pedagang naik, rakyat hutan menggerutu.": "宫廷狩猎权卖给猎人行会：国库与商人忠诚上升，林中百姓抱怨。",
+  "Hutan rakyat dilindungi supaya hewan dan kayu pulih: kemakmuran provinsi hutan jangka panjang naik, tetapi Bangsawan tersinggung.": "保护百姓森林以便野兽与木材恢复：森林行省长期繁荣上升，但贵族感到冒犯。",
+  "Jual hak berburu ke gilda": "把狩猎权卖给行会",
+  "Kawah batu langit dijadikan tugu pertanda dengan upacara pendeta: legitimasi dan kesetiaan Pendeta naik, kas membayar tugunya.": "天外之石的陨石坑以祭司仪式建成征兆碑：合法性与祭司忠诚上升，国库支付碑的费用。",
+  "Kepala pemburu istana": "宫廷猎人总管",
+  "Kepala pemburu pulang ke pondok hutannya; hewan negeri tetap urusan pemburu rakyat.": "猎人总管回到林中小屋；全国野兽仍是百姓猎人自己的事。",
+  "Kubur batu itu dalam-dalam": "深埋那块石头",
+  "Larang berburu di hutan rakyat": "禁止在百姓森林狩猎",
+  "Perburuan besar istana di hutan terluas: daging masuk lumbung dan wibawa naik, kas membayar jamuan dan pengawal, ada risiko kecelakaan berburu.": "在最广袤森林举行宫廷大猎：猎肉入库，威望上升，国库支付宴席与护卫，有狩猎事故风险。",
+  "Perburuan besar istana digelar atas peta jejak ": "宫廷大猎已按足迹图举行，图出自",
+  "Sebongkah batu langit jatuh berapi di provinsi ini dan meninggalkan kawah berasap; pandai besi mengincar besinya, pendeta membaca pertanda, rakyat berkumpul ketakutan di tepi kawah.": "一块天外之石带着火焰坠落本省，留下冒烟的陨石坑；铁匠觊觎其铁，祭司解读征兆，百姓恐惧地聚集在坑边。",
+  "Tambang besi langitnya untuk istana": "为宫廷开采其天铁",
+  "Tidak ada titah; kawah berasap menakuti rakyat dan pendeta asing menyebar tafsirnya sendiri.": "无谕令；冒烟的陨石坑吓坏百姓，外来祭司散布自己的解读。",
+  "Tuan feodalmu sudah runtuh; tidak ada istana tempat mengabdi musim ini.": "你的封建领主已倒台；本季无宫廷可效力。",
+  "Tugu pertanda didirikan di kawah batu langit ": "征兆碑已立于天外之石陨石坑，地点在",
+  " dari seratus, harga pangan pasar ": "（满分一百），市场粮价为",
+  " dikumpulkan dan diasinkan; tong ikan memenuhi lumbung.": "的鱼被收集腌制；鱼桶装满了粮仓。",
+  " dirayakan sebagai pertanda laut; rakyat membaca langit yang murah hati.": "被庆祝为海洋的吉兆；百姓读出了慷慨的天意。",
+  " keresahannya ": "动荡为",
+  " menghidupkan kembali ambisi lamanya: ": "重拾旧日的抱负：",
+  " yang rusak diganti istana; perahu kembali melaut.": "受损的渔网由宫廷更换；渔船重返大海。",
+  ", kepala gudang garam istana, menghadap langsung di singgasana.": "，宫廷盐仓总管，亲自来到御座前觐见。",
+  ". Istana menghormatinya, tetapi kemasyhurannya tidak semeledak dulu.": "。宫廷敬重此事，但声望已不如初次那般耀眼。",
+  ". Monopoli garam istana, bebaskan perdagangan garam, atau timbun garam untuk musim perang.": "。由宫廷垄断盐业、放开盐的贸易，或为战季囤盐。",
+  "; dermaga pesisir kembali ramai.": "；沿海码头重现繁忙。",
+  "; kabar ancamanmu ke istana lain masih segar di seluruh benua.": "；你威胁其他宫廷的消息仍在大陆上传得沸沸扬扬。",
+  "; kas bertambah, dapur rakyat menggerutu.": "；国库充盈，百姓的厨房却怨声载道。",
+  "; pangan awet istana bertambah sebelum paceklik.": "；宫廷的腌制存粮在歉收季前增加了。",
+  "Audiensi Kepala Gudang Garam ": "盐仓总管觐见：",
+  "Badai laut mengangkat kawanan ikan dan menjatuhkannya di dermaga dan atap kampung pesisir; pangan gratis bertebaran, tetapi bau busuk dan jaring rusak menunggu titah takhta.": "海上风暴卷起鱼群，洒落在码头和沿海村庄的屋顶上；免费的食物遍地都是，但恶臭与破网正等待王座的旨意。",
+  "Baginda, tong garam negeri saya hitung sendiri. Provinsi pesisir teramai ": "陛下，王国的盐桶由我亲自清点。最繁忙的沿海省份",
+  "Bebaskan perdagangan garam": "放开盐的贸易",
+  "Biarkan ikan membusuk di dermaga": "任鱼在码头腐烂",
+  "Ganti jaring nelayan yang rusak": "更换渔民破损的渔网",
+  "Garam ditimbun di gudang istana untuk mengawetkan pangan perang: lumbung efektif bertambah, kas membayar sekarang.": "盐被囤积在宫廷仓库中以腌制军粮：有效粮仓增加，国库现在付款。",
+  "Garam ditimbun untuk musim perang atas hitungan ": "按",
+  "Garam negeri dimonopoli gudang istana atas daftar tong ": "王国的盐按",
+  "Garam negeri hanya dijual lewat gudang istana: kas dan kesetiaan Pedagang naik, tetapi dapur rakyat menggerutu dan keresahan pesisir naik.": "王国的盐只能通过宫廷仓库出售：国库与商人忠诚上升，但百姓厨房怨声载道，沿海动荡加剧。",
+  "Hujan ikan di ": "落在",
+  "Hujan Ikan di Pelabuhan": "港口鱼雨",
+  "Ikan yang jatuh dikumpulkan dan diasinkan sebelum busuk: lumbung bertambah, kampung pesisir tetap bau beberapa hari.": "落下的鱼在腐烂前被收集腌制：粮仓增加，沿海村庄几日之内仍有气味。",
+  "Istana mengganti jaring dan perahu kecil yang rusak diterpa badai ikan: keresahan pesisir turun dan Pedagang senang, kas membayar.": "宫廷更换被鱼雨风暴损坏的渔网和小船：沿海动荡下降，商人满意，国库付款。",
+  "Jaring nelayan ": "渔民的渔网",
+  "Kepala gudang garam istana": "宫廷盐仓总管",
+  "Kepala gudang garam pulang ke tambaknya; garam negeri tetap urusan pedagang.": "盐仓总管回到他的盐田；王国的盐仍是商人们的事。",
+  "Kumpulkan dan asin ikannya untuk lumbung": "收集并腌制鱼入粮仓",
+  "Monopoli garam istana": "宫廷盐业垄断",
+  "Pendeta merayakan hujan ikan sebagai pertanda baik di dermaga: legitimasi dan kesetiaan Pendeta naik, kas membayar upacaranya.": "祭司在码头庆祝鱼雨为吉兆：合法性与祭司忠诚上升，国库支付仪式费用。",
+  "Perdagangan garam dibebaskan atas laporan tambak ": "盐的贸易按",
+  "Rayakan sebagai pertanda laut": "庆祝为海洋吉兆",
+  "Tambak dan pedagang garam bebas berjualan: kemakmuran pesisir dan kesetiaan Pedagang naik, pendeta dan gilda lama tersinggung.": "盐田与盐商自由买卖：沿海繁荣与商人忠诚上升，祭司与旧行会心生不满。",
+  "Tidak ada titah; ikan membusuk di dermaga, bau dan penyakit ringan menekan kampung pesisir.": "没有旨意；鱼在码头腐烂，恶臭与轻微疾病压迫着沿海村庄。",
+  "Timbun garam untuk musim perang": "为战季囤盐",
+  "Utusan hadiahmu diterima dingin di ": "你的赠礼使者受到冷遇，地点在",
+  " dari seratus, keresahannya ": "（满分一百），其动荡为",
+  " diasapi sampai pergi; lonceng kembali berdentang tanpa kawanan marah.": "的蜂巢被烟熏至离去；钟声再度响起，不再有愤怒的蜂群。",
+  " dipanen untuk dapur istana; tong madu memenuhi gudang.": "的蜂蜜被采收供宫廷厨房；蜜桶装满了仓库。",
+  " dipindahkan utuh ke kebun istana; pasar di bawah menara kembali ramai.": "被完整移至宫廷花园；塔下市场重现热闹。",
+  ", kepala peternak lebah istana, menghadap langsung di singgasana.": "，宫廷养蜂总管，亲自来到御座前觐见。",
+  ". Dirikan sarang lebah istana, pajaki madu dan lilin lebah, atau sumbang lilin lebah untuk kuil negeri.": "。请设立宫廷蜂箱、对蜂蜜与蜂蜡征税，或向王国神庙捐献蜂蜡烛。",
+  "; cahaya kuil menyala dari sarang takhta sendiri.": "；神庙之光如今燃自王座自己的蜂箱。",
+  "; kas bertambah, peternak rakyat menggerutu.": "；国库充盈，民间养蜂人怨声载道。",
+  "; madu pertama masuk lumbung sebelum musim paceklik.": "；第一批蜂蜜在歉收季前进入粮仓。",
+  "Asapi sarang sampai lebah pergi": "烟熏蜂巢直至蜜蜂离去",
+  "Audiensi Kepala Peternak Lebah Istana ": "宫廷养蜂总管觐见：",
+  "Baginda, sarang lebah negeri saya hitung sendiri. Provinsi madu pangan terlemah ": "陛下，王国的蜂箱由我亲自清点。粮食最弱的蜂蜜省份",
+  "Biarkan lebah di menara lonceng": "任蜜蜂留在钟楼",
+  "Dirikan sarang lebah istana di provinsi madu": "在蜂蜜省份设立宫廷蜂箱",
+  "Kawanan lebah bersarang di menara lonceng provinsi ini; madunya manis untuk dapur istana, tetapi lonceng yang berdentang membuat lebah mengamuk dan pasar di bawahnya sepi.": "一群蜜蜂在本省钟楼筑巢；其蜂蜜可供宫廷厨房，但钟声激怒蜜蜂，塔下市场变得冷清。",
+  "Kepala peternak lebah istana": "宫廷养蜂总管",
+  "Kepala peternak lebah pulang ke sarangnya; madu negeri tetap urusan peternak rakyat.": "养蜂总管回到他的蜂箱；王国的蜂蜜仍是民间养蜂人的事。",
+  "Lilin lebah istana disumbangkan untuk kuil dan kapel negeri: legitimasi dan kesetiaan Pendeta naik, kas membayar lilinnya.": "宫廷蜂蜡烛捐给王国神庙与礼拜堂：合法性与祭司忠诚上升，国库支付蜡烛费用。",
+  "Lilin lebah istana disumbangkan untuk kuil negeri atas usul ": "宫廷蜂蜡烛按提议捐给王国神庙，提议者为",
+  "Madu dan lilin lebah dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan peternak lebah rakyat menggerutu.": "蜂蜜与蜂蜡通过宫廷仓库征税：国库充盈，但商人与民间养蜂人怨声载道。",
+  "Madu dan lilin lebah negeri dipajaki atas daftar sarang ": "王国的蜂蜜与蜂蜡按蜂箱清单征税，清单来自",
+  "Madu sarang menara ": "塔楼蜂巢的蜂蜜，地点在",
+  "Madu sarang menara dipanen peternak istana: lumbung dan kas bertambah, lebah yang terusik membuat kampung di bawah menara gelisah.": "塔楼蜂巢的蜂蜜由宫廷养蜂人采收：粮仓与国库增加，受惊的蜜蜂使塔下村庄不安。",
+  "Pajaki madu dan lilin lebah negeri": "对王国蜂蜜与蜂蜡征税",
+  "Panen madu sarang menara untuk dapur istana": "采收塔楼蜂巢蜂蜜供宫廷厨房",
+  "Pindahkan sarang ke kebun istana": "将蜂巢移至宫廷花园",
+  "Sarang buatan istana didirikan di provinsi berhutan dan berpadang: madu masuk lumbung dan keamanan pangan naik, kas membayar.": "宫廷蜂箱设立于森林与平原省份：蜂蜜进入粮仓，粮食安全上升，国库付款。",
+  "Sarang diasapi sampai kawanan lebah meninggalkan menara: pasar tenang kembali, tetapi pendeta dan peternak membaca tanda buruk.": "蜂巢被烟熏直至蜂群离开钟楼：市场恢复平静，但祭司与养蜂人读出了凶兆。",
+  "Sarang dipindahkan utuh ke kebun istana dengan asap dan doa pendeta: legitimasi naik dan pasar kembali ramai, kas membayar peternaknya.": "蜂巢以烟与祭司祈祷完整移至宫廷花园：合法性上升，市场重现热闹，国库支付养蜂人费用。",
+  "Sarang Lebah di Menara Lonceng": "钟楼蜂巢",
+  "Sarang lebah istana didirikan atas hitungan sarang ": "宫廷蜂箱按蜂箱清点设立，清点者为",
+  "Sarang lebah menara ": "塔楼蜂巢，地点在",
+  "Sumbang lilin lebah untuk kuil negeri": "向王国神庙捐献蜂蜡烛",
+  "Tidak ada titah; lonceng berdentang, lebah mengamuk, dan pasar di bawah menara makin sepi.": "没有旨意；钟声响起，蜜蜂发怒，塔下市场愈发冷清。",
+  " dijual ke pedagang kuda negeri jauh; kas bertambah dari padang sendiri.": "被卖给远方王国的马商；国库因自家草原而充盈。",
+  " ditangkap dan dilatih untuk kavaleri istana; derapnya terdengar di kandang takhta.": "被捕获并训练为宫廷骑兵；其蹄声响彻王座马厩。",
+  ", kepala penggiling agung istana, menghadap langsung di singgasana.": "，宫廷磨坊总管，亲自来到御座前觐见。",
+  ". Perbarui batu giling negeri, pajaki tepung gilingan, atau bagikan roti gratis dari gilingan istana.": "。请更新王国磨石、对磨坊面粉征税，或从宫廷磨坊分发免费面包。",
+  "; kas bertambah, penggiling rakyat menggerutu.": "；国库充盈，民间磨坊主怨声载道。",
+  "; ladang petani kembali tenang.": "；农民的田地重归安宁。",
+  "; rakyat provinsi pangan terlemah makan dari takhta sendiri.": "；粮食最弱省份的百姓吃上了王座的面包。",
+  "; tepung pertama masuk lumbung sebelum musim paceklik.": "；第一批面粉在歉收季前进入粮仓。",
+  "Audiensi Kepala Penggiling Agung Istana ": "宫廷磨坊总管觐见：",
+  "Baginda, batu giling negeri saya periksa sendiri. Provinsi gandum pangan terlemah ": "陛下，王国的磨石由我亲自检查。粮食最弱的谷物省份",
+  "Batu giling dan kincir angin negeri diperbarui istana: tepung masuk lumbung dan keamanan pangan naik, kas membayar.": "王国磨石与风车由宫廷更新：面粉进入粮仓，粮食安全上升，国库付款。",
+  "Batu giling negeri diperbarui atas pemeriksaan ": "王国磨石按检查更新，检查者为",
+  "Biarkan kuda liar menginjak ladang": "任野马践踏田地",
+  "Gilingan istana membagikan roti gratis di provinsi pangan terlemah: legitimasi naik dan keresahan turun, kas membayar gandumnya.": "宫廷磨坊在粮食最弱省份分发免费面包：合法性上升，动荡下降，国库支付谷物费用。",
+  "Jual kuda liar ke pedagang negeri jauh": "将野马卖给远方王国商人",
+  "Kawanan kuda liar ": "野马群，地点在",
+  "Kawanan kuda liar dijual ke pedagang kuda negeri jauh: kas bertambah, petani yang ladangnya terinjak menggerutu.": "野马群卖给远方王国马商：国库充盈，田地被践踏的农民怨声载道。",
+  "Kawanan kuda liar turun dari padang tinggi ke ladang provinsi ini; kuda-kudanya kuat untuk kavaleri istana, tetapi injakannya merusak tanaman dan petani menunggu titah takhta.": "一群野马从高原草场下到本省田地；这些马强壮可充宫廷骑兵，但践踏毁坏庄稼，农民等待王座旨意。",
+  "Kawanan Kuda Liar Turun ke Ladang": "野马群下到田地",
+  "Kepala penggiling agung istana": "宫廷磨坊总管",
+  "Kepala penggiling pulang ke kincirnya; tepung negeri tetap urusan penggiling rakyat.": "磨坊总管回到他的磨坊；王国的面粉仍是民间磨坊主的事。",
+  "Kuda liar ditangkap penggembala istana dan dilatih jadi kavaleri: pasukan berkuda bertambah, kas membayar penangkapnya.": "野马被宫廷牧人捕获并训练为骑兵：骑兵部队增加，国库支付捕获者费用。",
+  "Kuda liar ladang ": "田野野马，地点在",
+  "Padang istana disisihkan dan dipagari untuk kawanan kuda liar: kemakmuran dan keamanan pangan provinsi naik, kas membayar pagarnya.": "宫廷草场划出并围栏供野马群：该省繁荣与粮食安全上升，国库支付围栏费用。",
+  "Padang istana disisihkan untuk kawanan kuda liar ": "宫廷草场划给野马群，地点在",
+  "Pajaki tepung gilingan negeri": "对王国磨坊面粉征税",
+  "Perbarui batu giling dan kincir negeri": "更新王国磨石与磨坊",
+  "Roti gratis dari gilingan istana": "宫廷磨坊免费面包",
+  "Roti gratis dari gilingan istana dibagikan atas usul ": "宫廷磨坊免费面包按提议分发，提议者为",
+  "Sisihkan padang istana untuk kawanan itu": "为马群划出宫廷草场",
+  "Tangkap dan latih untuk kavaleri istana": "捕获并训练为宫廷骑兵",
+  "Tepung dari gilingan negeri dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan penggiling rakyat menggerutu.": "王国磨坊面粉通过宫廷仓库征税：国库充盈，但商人与民间磨坊主怨声载道。",
+  "Tepung gilingan negeri dipajaki atas daftar gilingan ": "王国磨坊面粉按磨坊清单征税，清单来自",
+  "Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.": "没有旨意；野马继续践踏田地，农民愈发不安。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -42807,7 +44053,6 @@ CivitasI18N.register('zh', 'ui', {
   "klaim susunan istana · kedaluwarsa ": "宫廷伪造宣称 · ",
   "Meja Klaim & Warisan Takhta": "宣称与王位继承桌",
   " / 100 · kelangkaan ": " / 100 · 稀缺",
-  " Jeda berjalan: ": " 冷却中：",
   " Kas belum cukup untuk operasi ini.": " 国库尚不足以承担此次行动。",
   " prestasi lain terukir sebelumnya.": " 项成就更早刻下。",
   " provinsi lain lebih aman pangannya.": " 个行省粮食更安全。",
@@ -42823,7 +44068,6 @@ CivitasI18N.register('zh', 'ui', {
   "Lihat ": "查看",
   "Musim berjalan, isi lumbung, dan provinsi yang lapar duluan — dibaca sebelum memutuskan beli pangan atau membuka lumbung.": "当前季节、粮仓存量，以及哪个行省先挨饿——在决定买粮或开仓前先读。",
   "Musim ini": "本季",
-  "Operasi ketertiban: keresahan turun 30, kemakmuran turun 2; provinsi ini menunggu 6 bulan sebelum operasi berikutnya.": "治安行动：动荡下降30，繁荣下降2；该行省需等6个月才能再次行动。",
   "Pangan cukup": "粮食可撑",
   "Provinsi paling rawan pangan": "粮食风险最高的行省",
   "Rata-rata keamanan pangan": "平均粮食安全",
@@ -43522,6 +44766,88 @@ CivitasI18N.register('zh', 'ui', {
   "segera kedaluwarsa": "即将过期",
   "Semua klaim yang dipegang dinastimu, termasuk yang diwarisi anak-cucu. Klaim susunan istana kedaluwarsa sepuluh tahun sesudah disusun dan tidak hidup lagi di anak sesudahnya. ": "你的王朝持有的全部宣称，包括子孙继承的。宫廷伪造宣称在拟定十年后过期，之后不再在子嗣身上延续。",
   "Tidak ada klaim yang segera kedaluwarsa.": "没有即将过期的宣称。",
+  " bulan. ": "个月。",
+  " emas ditagih kembali penuh oleh tuan lamamu. ": "金币将被旧领主全额追回。",
+  " mengangkat senjata untuk menundukkanmu lagi ": "动武再次征服你的概率为",
+  " persen.": "%。",
+  ", reputasi −6": "，声望−6",
+  ", yang pertama dilaporkan kepala pemburu di singgasana.": "，是猎人总管在王座前首先报告的。",
+  ". Peluang ": "。概率：",
+  "; perburuan besar istana, larangan berburu, dan hak berburu gilda diputuskan di Audiensi Kepala Pemburu. ": "；宫廷大猎、狩猎禁令与行会狩猎权在猎人总管觐见时决定。",
+  "Belum ada hutan untuk diburu.": "尚无森林可狩猎。",
+  "Bonus perlindungan ": "保护奖金",
+  "Buku Hutan & Perburuan": "森林与狩猎册",
+  "Hutan pangan terlemah kini ": "粮食最弱的森林现在是",
+  "Kamu berdiri sebagai bangsawan merdeka tanpa tuan. Tidak ada perang dari pelepasan ini; kumpulkan pengaruh untuk merebut takhta atau mendirikan kerajaan.": "你成为无领主的自由贵族。此次脱离不会引发战争；集结影响力以夺取王位或建立王国。",
+  "kemakmuran ": "繁荣",
+  "Kepala Pemburu": "猎人总管",
+  "Lepaskan Sumpah Pengabdian?": "解除效忠誓言？",
+  "Merdeka dari ": "脱离以下领主独立：",
+  "Negeri ini belum punya provinsi berhutan.": "该国尚无森林行省。",
+  "provinsi berhutan hidup": "森林行省活跃",
+  "Provinsi berhutan negeri ": "全国森林行省有",
+  "Sumpah vasalmu sudah berjalan ": "你的封臣誓言已持续",
+  "Tidak ada bonus perlindungan yang ditagih kembali. ": "没有保护奖金被追回。",
+  "tuan lamamu": "你的旧领主",
+  "Ya, Lepaskan Sumpah": "是，解除誓言",
+  "Ya, Nyatakan Kemerdekaan": "是，宣布独立",
+  " (kemajuan ": "（进度",
+  " dari 6 ambisi sudah pernah selesai": "个抱负中已完成过",
+  " Jeda provinsi berjalan: ": " 省份冷却中：",
+  " kini mengejar ": "如今追求",
+  " Pengawal baru beroperasi bulan ini; operasi berikutnya menunggu bulan depan.": " 守卫本月刚行动过；下一次行动要等到下个月。",
+  " Provinsi sedang dalam pemberontakan aktif; tentukan sikap pemberontakan di tab Militer dulu.": " 该省正处于活跃叛乱中；请先在军事页决定对叛乱的态度。",
+  ", kemakmuran turun 2": "，繁荣下降2",
+  ", legitimasi turun 1 karena provinsi belum membara": "，因该省尚未燃起动荡，合法性下降1",
+  ", relasi gubernur turun 6; provinsi ini menunggu 6 bulan sebelum operasi berikutnya.": "，总督关系下降6；该省下一次行动前需等待6个月。",
+  ". Ambisi ini putaran kedua: hadiah prestise dan wibawanya separuh dari pertama kali.": "。这是第二轮抱负：其威望与合法性奖励只有初次的一半。",
+  "ambisi yang belum tercatat": "尚未记录的抱负",
+  "Belum ada ambisi yang selesai tercatat; ambisi pertama yang tuntas memberi prestise penuh.": "尚无已完成抱负的记录；第一个完成的抱负给予全部威望。",
+  "Buku Ambisi & Jalan Hidup": "抱负与人生之路之书",
+  "Kepala Gudang Garam": "盐仓总管",
+  "Operasi ketertiban: keresahan turun ": "治安行动：动荡下降",
+  "provinsi pesisir hidup": "有活着的沿海省份",
+  "selesai tahun ": "完成于年份",
+  " emas per bulan biaya istana, di luar impor pangan defisit.": "金币/月的宫廷开支，尚不含赤字粮食进口。",
+  " · bantuan pangan tingkat ": " · 粮食救济等级",
+  " · volume dagang bea ": " · 关税下的贸易量，税率",
+  "% (puncak terkumpul di tarif ±30%; di atas itu kas turun dan keresahan naik) · sasaran keresahan pajak ": "%（征收在约30%税率达峰；超过后国库下降、动荡上升）· 税收动荡目标",
+  "% sebesar ×": "%时为×",
+  "% terkumpul efektif ±": "%实际征收约",
+  ", yang pertama dilaporkan kepala peternak lebah di singgasana.": "，是养蜂总管在御座前首先报告的省份。",
+  "; sarang istana, pajak madu, dan lilin kuil diputuskan di Audiensi Kepala Peternak Lebah. ": "；宫廷蜂箱、蜂蜜税与神庙蜡烛在养蜂总管觐见时决定。",
+  "Belum ada provinsi madu untuk diternak lebahnya.": "尚无可养蜂的蜂蜜省份。",
+  "Buku Madu & Peternakan Lebah": "蜂蜜与养蜂之书",
+  "Kepala Peternak Lebah": "养蜂总管",
+  "Negeri ini belum punya provinsi berhutan atau berpadang.": "本国尚无森林或平原省份。",
+  "Pajak tanah ": "土地税",
+  "provinsi berhutan atau berpadang hidup": "有活着的森林或平原省份",
+  "Provinsi madu negeri ": "王国蜂蜜省份：",
+  "Provinsi madu pangan terlemah kini ": "如今粮食最弱的蜂蜜省份是",
+  " bulan lagi atau pakai casus belli/klaim yang sah.": "个月，或使用合法的宣战理由/宣称。",
+  " dari maks 3.": "，上限3条。",
+  ", dan vasal itu lepas dari ikatan feodal": "，且该附庸脱离封建纽带",
+  ", yang pertama dilaporkan kepala penggiling agung di singgasana.": "，是磨坊总管在御座前首先报告的省份。",
+  "; batu giling, pajak tepung, dan roti gratis diputuskan di Audiensi Kepala Penggiling Agung. ": "；磨石、面粉税与免费面包在磨坊总管觐见时决定。",
+  "Belum ada provinsi gandum untuk digiling tepungnya.": "尚无可磨面粉的谷物省份。",
+  "Belum bisa: 3 front ofensif sudah terbuka; selesaikan satu perang dulu.": "尚不可：已有3条进攻战线；先结束一场战争。",
+  "Belum bisa: gencatan masih berlaku; klaim tidak hilang, tuntut sesudah gencatan berakhir.": "尚不可：停战仍有效；宣称不会消失，待停战结束后再提出。",
+  "Belum bisa: perang ofensif tanpa alasan sah berjedah; tunggu ": "尚不可：无正当理由的进攻战争处于冷却；等待",
+  "Belum bisa: tuntutan klaim atas negeri ini baru diajukan; tunggu ": "尚不可：刚对该国提出宣称；等待",
+  "Buku Stok & Lumbung": "库存与粮仓之书",
+  "Front ofensif terbuka kini ": "当前进攻战线：",
+  "Gencatan dilanggar: reputasi −12 lagi, legitimasi −4 lagi, mereka memegang casus belli 8 tahun.": "违反停战：声望再−12，合法性再−4，对方获得8年宣战理由。",
+  "Harga politik: casus belli sah — legitimasi +4, tanpa hukuman reputasi.": "政治代价：合法宣战理由——合法性+4，无声望惩罚。",
+  "Harga politik: klaim takhta sah — legitimasi +4 sekali per klaim, tanpa hukuman reputasi.": "政治代价：合法王位宣称——每项宣称合法性+4一次，无声望惩罚。",
+  "Harga politik: menyerang ikatan sendiri — reputasi −15, legitimasi −8, mereka memegang casus belli 8 tahun": "政治代价：攻击自己的盟约——声望−15，合法性−8，对方获得8年宣战理由",
+  "Harga politik: tanpa alasan sah — reputasi −5.": "政治代价：无正当理由——声望−5。",
+  "Kepala Penggiling Agung": "磨坊总管",
+  "Klaim fabrikasi ini habis dipakai menuntut.": "这份伪造宣称一经提出即告耗尽。",
+  "Negeri ini belum punya provinsi berpadang.": "本国尚无平原省份。",
+  "provinsi berpadang hidup": "有活着的平原省份",
+  "Provinsi gandum negeri ": "王国谷物省份：",
+  "Provinsi gandum pangan terlemah kini ": "如今粮食最弱的谷物省份是",
+  "Sekutu penyerang yang mungkin ikut": "可能参战的进攻盟友"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -50065,7 +51391,7 @@ function wayOutHTML() {
       '<div class="btn-row">' +
       (claim ? '<button class="btn wine" data-act="engine" data-type="raiseClaim">Rebut Takhta Leluhur</button>' : '') +
       '<button class="btn wine" data-act="engine" data-type="foundNewKingdom">Dirikan Kerajaan Baru</button>' +
-      '<button class="btn light" data-act="engine" data-type="declareIndependence">Nyatakan Kemerdekaan</button></div>' +
+      '<button class="btn light" data-act="independence-open">Nyatakan Kemerdekaan</button></div>' +
       (alive.length ? '<label class="f" for="vassal-target">Atau berlindung sebagai vasal</label>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><select id="vassal-target" style="flex:1 1 180px">' +
         alive.map(function (x) {
@@ -50624,7 +51950,11 @@ var EVENT_ICON = { drought: 'wheat', bumper: 'wheat', cropFailure: 'wheat', pest
   war: 'sword', rebellion: 'sword', diplomacy: 'seal', succession: 'crown',
   crisis: 'coin', crisisOverrun: 'coin', building: 'tower', faction: 'scales', plot: 'eye',
   tribute: 'seal', alliance: 'seal', peace: 'seal', granary: 'wheat',
-  whaleStranded: 'ship', fisheryAudience: 'ship' };
+  whaleStranded: 'ship', fisheryAudience: 'ship',
+  hunterAudience: 'sword', skyStone: 'star',
+  saltAudience: 'coin', fishRain: 'ship',
+  beeAudience: 'wheat', beeSwarm: 'wheat',
+  millAudience: 'wheat', wildHorses: 'sword' };
 /* Lukisan kartu kejadian dari aset tertanam yang sudah ada. Jenis yang
    tidak dikenal jatuh ke balai singgasana, bukan kotak kosong. */
 function eventArt(e) {
@@ -52048,7 +53378,14 @@ function routeDeskSummaryHTML(r) {
 /* Tombol Redam Kerusuhan yang jujur: harga rumus mesin yang sama,
  * akibat dan jeda tampil sebelum ditekan, nonaktif beralasan. */
 function suppressButtonHTML(p, mine) {
-  var cost = Math.round(35 + (p.population || 0) / 2500);
+  /* Satu rumus dengan mesin (audit UI 17:51 #2): dulu label
+   * 35+penduduk/2500 dan keresahan -30 datar, mesin menagih
+   * 35+penduduk/1200 dan menurunkan bertingkat 30/18/10. */
+  var cost = Math.round(35 + (p.population || 0) / 1200);
+  var drop = (p.unrest || 0) >= 75 ? 30 : (p.unrest || 0) >= 50 ? 18 : 10;
+  var rebel = arrOf(S.rebellions).some(function (r) {
+    return r && r.active !== false &&
+      arrOf(r.provinceIds).map(String).indexOf(String(p.id)) >= 0; });
   var now = S.date.year * 12 + S.date.month;
   var env = objOf(mine.envoyAt);
   var leftProv = env['suppress:' + p.id] != null
@@ -52057,13 +53394,18 @@ function suppressButtonHTML(p, mine) {
     ? 1 - (now - Number(env.suppressAny)) : 0;
   var left = Math.max(leftProv, leftAny);
   var poor = (mine.gold || 0) < cost;
-  var dis = left > 0 || poor;
+  var dis = left > 0 || poor || rebel;
   return '<div class="btn-row"><button class="btn wine" data-act="suppress" data-id="' +
     esc(p.id) + '"' + (dis ? ' disabled' : '') + '>Redam Kerusuhan (' +
     num(cost) + ' emas)</button></div>' +
-    '<p class="small muted">Operasi ketertiban: keresahan turun 30, kemakmuran turun 2; ' +
-    'provinsi ini menunggu 6 bulan sebelum operasi berikutnya.' +
-    (left > 0 ? ' Jeda berjalan: ' + num(left) + ' bulan lagi.' : '') +
+    '<p class="small muted">Operasi ketertiban: keresahan turun ' + num(drop) +
+    ', kemakmuran turun 2' +
+    ((p.unrest || 0) < 60 ? ', legitimasi turun 1 karena provinsi belum membara' : '') +
+    ', relasi gubernur turun 6; provinsi ini menunggu 6 bulan ' +
+    'sebelum operasi berikutnya.' +
+    (rebel ? ' Provinsi sedang dalam pemberontakan aktif; tentukan sikap pemberontakan di tab Militer dulu.' : '') +
+    (leftProv > 0 ? ' Jeda provinsi berjalan: ' + num(leftProv) + ' bulan lagi.' : '') +
+    (leftAny > 0 && leftProv <= 0 ? ' Pengawal baru beroperasi bulan ini; operasi berikutnya menunggu bulan depan.' : '') +
     (poor ? ' Kas belum cukup untuk operasi ini.' : '') + '</p>';
 }
 /* Buku Musim & Lumbung: berapa bulan pangan cukup, provinsi mana
@@ -52211,6 +53553,16 @@ function economySprintHTML(k) {
       return '<option value="' + i + '"' + (relief === i ? ' selected' : '') + '>' + t + '</option>';
     }).join('') + '</select>' +
     '<p class="small muted">Tanah dan dagang mengisi kas; terlalu tinggi memanaskan keresahan dan mematikan rute. Bantuan pangan menukar emas dengan perut kenyang.</p>' +
+    '<p class="small" id="fiscal-preview">Pajak tanah ' + fmt1(land) +
+    '% terkumpul efektif ±' +
+    fmt1((E && E.taxCollectedRate ? E.taxCollectedRate(land / 100) : land / 100) * 100) +
+    '% (puncak terkumpul di tarif ±30%; di atas itu kas turun dan keresahan naik) · sasaran keresahan pajak ' +
+    fmt1(Math.max(0, land * 1.5 - 8)) +
+    ' · volume dagang bea ' + fmt1(trade) + '% sebesar ×' +
+    fmt1(E && E.customsVolume ? E.customsVolume(trade / 100) : 1) +
+    ' · bantuan pangan tingkat ' + fmt1(relief) + ' menelan ' +
+    fmt1(relief * provsOf(k.id).length * 0.7) +
+    ' emas per bulan biaya istana, di luar impor pangan defisit.</p>' +
     '<div class="btn-row"><button class="btn primary" data-act="apply-fiscal">Tetapkan Kebijakan Fiskal</button></div>' +
     '<h3>Kreditur</h3>' +
     (arrOf(r.creditors).length ? arrOf(r.creditors).map(function (c) {
@@ -52418,6 +53770,11 @@ function warPreviewSheet(targetId, mode) {
       fmt1(pre.stores) + '</dd>' +
       '<dt>Mesin pengepungan</dt><dd>' + num(pre.siegeEngines) + '</dd></dl>' +
       '<p class="small muted">Angka efektif sudah memasukkan milisi tanah sendiri, benteng, kota, medan, kualitas, moral, komandan, logistik, musim, teknologi, pasokan, dan sekutu. Di bawah 0,86× pengepungan biasanya tidak maju; 0,86–1,10× lambat dan berisiko. Keadaan dan dadu bulanan tetap bisa mengubah hasil.</p>' +
+      (arrOf(pre.attackerAllies).length ? '<h3>Sekutu penyerang yang mungkin ikut</h3>' +
+        arrOf(pre.attackerAllies).map(function (a) {
+          return '<p class="small"><b>' + esc(kingdomName(a.id)) +
+            '</b> · peluang ' + num((a.chance || 1) * 100) + '%</p>';
+        }).join('') : '') +
       (allies.length ? '<h3>Sekutu bertahan yang mungkin turun</h3>' + allies.map(function (a) {
         return '<p class="small"><b>' + esc(kingdomName(a.id)) + '</b> · peluang ' +
           num(a.chance * 100) + '% · sumbangan efektif ' + num(a.contribution) + '</p>';
@@ -52433,6 +53790,28 @@ function warPreviewSheet(targetId, mode) {
       (objOf(pre.supplyFlow).convoy <= 0
         ? '<div class="note warn">Kas tidak cukup untuk konvoi otomatis; pasokan akan menyusut tanpa pemasukan kas.</div>' : '');
   }
+  var pol = k && E.warPoliticalPreview
+    ? safe(function () {
+        return E.warPoliticalPreview(S, k.id, x.id,
+          press ? 'pressClaim' : 'declareWar'); }, null) : null;
+  if (pol) {
+    var polLines = [];
+    if (pol.betray) polLines.push('Harga politik: menyerang ikatan sendiri — reputasi −15, legitimasi −8, mereka memegang casus belli 8 tahun' +
+      (pol.vassalReleased ? ', dan vasal itu lepas dari ikatan feodal' : '') + '.');
+    else if (pol.hasCasus) polLines.push('Harga politik: casus belli sah — legitimasi +4, tanpa hukuman reputasi.');
+    else if (pol.hasClaim) polLines.push('Harga politik: klaim takhta sah — legitimasi +4 sekali per klaim, tanpa hukuman reputasi.');
+    else if (!press) polLines.push('Harga politik: tanpa alasan sah — reputasi −5.');
+    if (!press && pol.breaksTruce) polLines.push('Gencatan dilanggar: reputasi −12 lagi, legitimasi −4 lagi, mereka memegang casus belli 8 tahun.');
+    if (press && pol.fabricated) polLines.push('Klaim fabrikasi ini habis dipakai menuntut.');
+    polLines.push('Front ofensif terbuka kini ' + num(pol.offensiveFronts) + ' dari maks 3.');
+    if (pol.blocked === 'fronts') polLines.push('Belum bisa: 3 front ofensif sudah terbuka; selesaikan satu perang dulu.');
+    else if (pol.blocked === 'truce') polLines.push('Belum bisa: gencatan masih berlaku; klaim tidak hilang, tuntut sesudah gencatan berakhir.');
+    else if (pol.blocked === 'pressCooldown') polLines.push('Belum bisa: tuntutan klaim atas negeri ini baru diajukan; tunggu ' + num(pol.waitMonths) + ' bulan lagi.');
+    else if (pol.blocked === 'declareCooldown') polLines.push('Belum bisa: perang ofensif tanpa alasan sah berjedah; tunggu ' + num(pol.waitMonths) + ' bulan lagi atau pakai casus belli/klaim yang sah.');
+    body += '<div class="note ' + (pol.betray || pol.blocked ? 'warn' : '') +
+      '" id="war-political-price">' + polLines.map(function (l) {
+        return '<p class="small">' + esc(l) + '</p>'; }).join('') + '</div>';
+  }
   openSheet('<div id="war-preview"><h2>' +
     (press ? 'Tuntut Klaim Takhta?' : 'Nyatakan Perang?') + '</h2>' +
     '<p><b>' + esc(k ? k.name : 'Dinastimu') + '</b> melawan <b>' + esc(x.name) + '</b></p>' +
@@ -52441,7 +53820,8 @@ function warPreviewSheet(targetId, mode) {
     '<div class="btn-row"><button class="btn light" data-act="close-dialog">Batal</button>' +
     '<button class="btn wine" data-act="war-confirm" data-type="' +
     (press ? 'pressClaim' : 'declareWar') + '" data-id="' + esc(x.id) + '"' +
-    (k && pre && pre.available ? '' : ' disabled aria-disabled="true"') + '>' +
+    (k && pre && pre.available && !(pol && pol.blocked)
+      ? '' : ' disabled aria-disabled="true"') + '>' +
     (press ? 'Tuntut dengan Senjata' : 'Bunyikan Genderang') + '</button></div></div>');
 }
 function supplyConvoyHTML(w, front) {
@@ -54982,7 +56362,8 @@ function viewEconomy() {
     '<div class="btn-row"><button class="btn primary" data-act="apply-tax">Tetapkan Pajak &amp; Bea</button></div></div>' +
     creditorPanelHTML(k) +
     '</div></div>' + seasonGranaryBookHTML(k) + seasonCalendarHTML(k) + gateBookHTML(k) +
-    waterBookHTML(k) +
+    waterBookHTML(k) + forestBookHTML(k) + honeyBookHTML(k) +
+    stockBookHTML(k) +
     priceBoardHTML(k) +
     economySprintHTML(k) + '</div>';
 }
@@ -55959,7 +57340,7 @@ function viewPolitics() {
     '<h3>Istana</h3><div class="btn-row">' +
     '<button class="btn primary" data-act="engine" data-type="feast">Pesta Kerajaan · ' +
     num(feastCostNow(k)) + ' emas</button>' +
-    (k.vassalOf ? '<button class="btn wine" data-act="engine" data-type="declareIndependence">Nyatakan Kemerdekaan</button>' : '') +
+    (k.vassalOf ? '<button class="btn wine" data-act="independence-open">Nyatakan Kemerdekaan</button>' : '') +
     '</div><p class="small muted">Pesta sebesar negeri ini menaikkan legitimasi +' +
     (k.legitimacy < 70 ? 7 : k.legitimacy < 85 ? 3 : 1) +
     ' dan kesetiaan faksi (hasil menurun di atas 70), dibayar dari kas dan lumbung.' +
@@ -55991,7 +57372,7 @@ function viewPolitics() {
       '<div class="btn-row"><button class="btn light" data-act="engine" data-type="adoptHeir">Adopsi Pewaris</button></div>') +
     '</div>' + governorTenureBookHTML(k, pool) + prisonerBookHTML(k) +
     feastBookHTML(k) + fireBookHTML(k) + weaverBookHTML(k) +
-    visitBookHTML(k) + audienceBookHTML() +
+    visitBookHTML(k) + ambitionBookHTML(k) + audienceBookHTML() +
     '</div></div></div>';
 }
 /* Buku Masa Jabatan Gubernur: siapa menjabat di mana, sejak kapan,
@@ -56162,7 +57543,11 @@ var AUDIENCE_BOOK = [
   ['weaverAudience', 'Kepala Penenun Agung', 'bengkel dan stok kain hidup'],
   ['kitchenAudience', 'Kepala Dapur Istana', 'lumbung dan pangan ibu kota hidup'],
   ['waterAudience', 'Kepala Juru Air', 'ladang dan keamanan pangan provinsi hidup'],
-  ['fisheryAudience', 'Kepala Pengasinan', 'provinsi pesisir dan pelabuhan hidup']
+  ['fisheryAudience', 'Kepala Pengasinan', 'provinsi pesisir dan pelabuhan hidup'],
+  ['hunterAudience', 'Kepala Pemburu', 'provinsi berhutan hidup'],
+  ['saltAudience', 'Kepala Gudang Garam', 'provinsi pesisir hidup'],
+  ['beeAudience', 'Kepala Peternak Lebah', 'provinsi berhutan atau berpadang hidup'],
+  ['millAudience', 'Kepala Penggiling Agung', 'provinsi berpadang hidup']
 ];
 /* Buku Sumpah Perlindungan: riwayat sumpah vasal pemain sendiri —
  * tuan, lama sumpah, bonus diterima, upeti yang sungguh terbayar,
@@ -56587,6 +57972,125 @@ function waterBookHTML(k) {
       '), yang pertama dilaporkan Kepala Juru Air di singgasana.'
       : 'Belum ada provinsi untuk diairi.') + '</p>' +
     (rows || '<p class="small muted">Belum ada provinsi untuk diairi.</p>') +
+    '</div>';
+}
+/* Buku Hutan & Perburuan: provinsi berhutan negeri, keamanan
+ * pangan, kemakmuran, dan keresahannya — angka yang sama dengan
+ * yang dibaca Audiensi Kepala Pemburu Istana. */
+function forestBookHTML(k) {
+  if (!k) return '';
+  var woods = provsOf(k.id).filter(function (x) {
+    return x.terrain === 'forest';
+  }).sort(function (a, b) {
+    return (a.foodSecurity || 60) - (b.foodSecurity || 60);
+  });
+  var rows = woods.slice(0, 6).map(function (x) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x.name) + ' <span class="chip">keamanan pangan ' +
+      num(Math.round(x.foodSecurity || 60)) + '</span></div>' +
+      '<div class="small muted">kemakmuran ' +
+      num(Math.round(x.prosperity || 0)) + ' · keresahan ' +
+      num(Math.round(x.unrest || 0)) + ' · penduduk ' +
+      num(Math.round(x.population || 0)) + '</div></div></div>';
+  }).join('');
+  return '<div class="panel" id="forest-book"><h2>Buku Hutan &amp; Perburuan</h2>' +
+    '<p class="small muted">Provinsi berhutan negeri ' + num(woods.length) +
+    '; perburuan besar istana, larangan berburu, dan hak berburu gilda ' +
+    'diputuskan di Audiensi Kepala Pemburu. ' +
+    (woods.length
+      ? 'Hutan pangan terlemah kini ' + esc(woods[0].name) +
+        ', yang pertama dilaporkan kepala pemburu di singgasana.'
+      : 'Negeri ini belum punya provinsi berhutan.') + '</p>' +
+    (rows || '<p class="small muted">Belum ada hutan untuk diburu.</p>') +
+    '</div>';
+}
+/* Buku Madu & Peternakan Lebah: provinsi berhutan dan berpadang
+ * negeri, keamanan pangan, kemakmuran, dan keresahannya — angka
+ * yang sama dengan yang dibaca Audiensi Kepala Peternak Lebah. */
+function honeyBookHTML(k) {
+  if (!k) return '';
+  var honey = provsOf(k.id).filter(function (x) {
+    return x.terrain === 'forest' || x.terrain === 'plains';
+  }).sort(function (a, b) {
+    return (a.foodSecurity || 60) - (b.foodSecurity || 60);
+  });
+  var rows = honey.slice(0, 6).map(function (x) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x.name) + ' <span class="chip">keamanan pangan ' +
+      num(Math.round(x.foodSecurity || 60)) + '</span></div>' +
+      '<div class="small muted">kemakmuran ' +
+      num(Math.round(x.prosperity || 0)) + ' · keresahan ' +
+      num(Math.round(x.unrest || 0)) + ' · penduduk ' +
+      num(Math.round(x.population || 0)) + '</div></div></div>';
+  }).join('');
+  return '<div class="panel" id="honey-book"><h2>Buku Madu &amp; Peternakan Lebah</h2>' +
+    '<p class="small muted">Provinsi madu negeri ' + num(honey.length) +
+    '; sarang istana, pajak madu, dan lilin kuil diputuskan di ' +
+    'Audiensi Kepala Peternak Lebah. ' +
+    (honey.length
+      ? 'Provinsi madu pangan terlemah kini ' + esc(honey[0].name) +
+        ', yang pertama dilaporkan kepala peternak lebah di singgasana.'
+      : 'Negeri ini belum punya provinsi berhutan atau berpadang.') + '</p>' +
+    (rows || '<p class="small muted">Belum ada provinsi madu untuk diternak lebahnya.</p>') +
+    '</div>';
+}
+/* Buku Stok & Lumbung: provinsi gandum negeri, keamanan pangan,
+ * kemakmuran, dan keresahannya — angka yang sama dengan yang
+ * dibaca Audiensi Kepala Penggiling Agung. */
+function stockBookHTML(k) {
+  if (!k) return '';
+  var grain = provsOf(k.id).filter(function (x) {
+    return x.terrain === 'plains';
+  }).sort(function (a, b) {
+    return (a.foodSecurity || 60) - (b.foodSecurity || 60);
+  });
+  var rows = grain.slice(0, 6).map(function (x) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x.name) + ' <span class="chip">keamanan pangan ' +
+      num(Math.round(x.foodSecurity || 60)) + '</span></div>' +
+      '<div class="small muted">kemakmuran ' +
+      num(Math.round(x.prosperity || 0)) + ' · keresahan ' +
+      num(Math.round(x.unrest || 0)) + ' · penduduk ' +
+      num(Math.round(x.population || 0)) + '</div></div></div>';
+  }).join('');
+  return '<div class="panel" id="stock-book"><h2>Buku Stok &amp; Lumbung</h2>' +
+    '<p class="small muted">Provinsi gandum negeri ' + num(grain.length) +
+    '; batu giling, pajak tepung, dan roti gratis diputuskan di ' +
+    'Audiensi Kepala Penggiling Agung. ' +
+    (grain.length
+      ? 'Provinsi gandum pangan terlemah kini ' + esc(grain[0].name) +
+        ', yang pertama dilaporkan kepala penggiling agung di singgasana.'
+      : 'Negeri ini belum punya provinsi berpadang.') + '</p>' +
+    (rows || '<p class="small muted">Belum ada provinsi gandum untuk digiling tepungnya.</p>') +
+    '</div>';
+}
+/* Buku Ambisi & Jalan Hidup: ambisi penguasa kini, kemajuannya,
+ * ambisi yang sudah selesai beserta tahunnya, dan penanda putaran
+ * kedua berhadiah separuh — siklus ambisi terlihat pemain. */
+function ambitionBookHTML(k) {
+  if (!k) return '';
+  var ruler = byId(S.characters, k.rulerId);
+  if (!ruler) return '';
+  var amb = byId(constList(E && E.AMBITIONS), ruler.ambition);
+  var done = arrOf(ruler.ambitionsDone);
+  var log = arrOf(ruler.ambitionLog);
+  var rows = log.slice().reverse().map(function (h) {
+    var def = byId(constList(E && E.AMBITIONS), h.id);
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(def ? def.name : h.id) + '</div>' +
+      '<div class="small muted">selesai tahun ' + num(h.year) + '</div></div></div>';
+  }).join('');
+  var repeat = amb && done.indexOf(ruler.ambition) >= 0;
+  return '<div class="panel" id="ambition-book"><h2>Buku Ambisi &amp; Jalan Hidup</h2>' +
+    '<p class="small muted">' + esc(ruler.name) + ' kini mengejar ' +
+    esc(amb ? amb.name : 'ambisi yang belum tercatat') +
+    (hasNum(ruler.ambitionProgress)
+      ? ' (kemajuan ' + num(ruler.ambitionProgress) + '%)' : '') +
+    '; ' + num(done.length) + ' dari 6 ambisi sudah pernah selesai' +
+    (repeat
+      ? '. Ambisi ini putaran kedua: hadiah prestise dan wibawanya separuh dari pertama kali.'
+      : '.') + '</p>' +
+    (rows || '<p class="small muted">Belum ada ambisi yang selesai tercatat; ambisi pertama yang tuntas memberi prestise penuh.</p>') +
     '</div>';
 }
 function audienceBookHTML() {
@@ -57165,6 +58669,41 @@ document.addEventListener('click', function (ev) {
           'Cabut Hak Waris', function () {
             doAction({ type: 'disinherit', characterId: idVal(id) },
               function () { renderGame(); charSheet(id); });
+          });
+      }
+      break;
+    }
+    case 'independence-open': {
+      var ik = myKingdom();
+      if (ik && ik.vassalOf) {
+        var overI = byId(S.kingdoms, ik.vassalOf);
+        var nowI = S.date.year * 12 + S.date.month;
+        var swornI = Math.max(0, nowI -
+          ((ik.envoyAt && ik.envoyAt.vassalSince) || nowI));
+        var clawI = swornI < 36
+          ? ((ik.envoyAt && ik.envoyAt.vassalBonusPaid) || 0) : 0;
+        var legI = swornI >= 36 ? '+6' : (swornI >= 12 ? '−4' : '−8');
+        var repI = swornI < 12 ? ', reputasi −6' : '';
+        confirmSheet('Merdeka dari ' + (overI ? overI.name : 'tuanmu') + '?',
+          'Sumpah vasalmu sudah berjalan ' + fmt1(swornI) + ' bulan. ' +
+          (clawI > 0
+            ? 'Bonus perlindungan ' + fmt1(clawI) +
+              ' emas ditagih kembali penuh oleh tuan lamamu. '
+            : 'Tidak ada bonus perlindungan yang ditagih kembali. ') +
+          'Legitimasi ' + legI + repI + '. Peluang ' +
+          (overI ? overI.name : 'tuan lamamu') +
+          ' mengangkat senjata untuk menundukkanmu lagi ' +
+          (swornI >= 36 ? '45' : '75') + ' persen.',
+          'Ya, Nyatakan Kemerdekaan', function () {
+            doAction({ type: 'declareIndependence' }); updateMusic();
+          });
+      } else {
+        confirmSheet('Lepaskan Sumpah Pengabdian?',
+          'Kamu berdiri sebagai bangsawan merdeka tanpa tuan. ' +
+          'Tidak ada perang dari pelepasan ini; kumpulkan pengaruh ' +
+          'untuk merebut takhta atau mendirikan kerajaan.',
+          'Ya, Lepaskan Sumpah', function () {
+            doAction({ type: 'declareIndependence' }); updateMusic();
           });
       }
       break;
