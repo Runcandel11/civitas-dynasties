@@ -1638,7 +1638,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'skyStone', name: 'Batu Langit Jatuh', icon: '☄️', desc: 'Sebongkah batu langit jatuh berapi di provinsi ini dan meninggalkan kawah berasap; pandai besi mengincar besinya, pendeta membaca pertanda, rakyat berkumpul ketakutan di tepi kawah.' },
     { id: 'fishRain', name: 'Hujan Ikan di Pelabuhan', icon: '🐠', desc: 'Badai laut mengangkat kawanan ikan dan menjatuhkannya di dermaga dan atap kampung pesisir; pangan gratis bertebaran, tetapi bau busuk dan jaring rusak menunggu titah takhta.' },
     { id: 'beeSwarm', name: 'Sarang Lebah di Menara Lonceng', icon: '🐝', desc: 'Kawanan lebah bersarang di menara lonceng provinsi ini; madunya manis untuk dapur istana, tetapi lonceng yang berdentang membuat lebah mengamuk dan pasar di bawahnya sepi.' },
-    { id: 'wildHorses', name: 'Kawanan Kuda Liar Turun ke Ladang', icon: '🐴', desc: 'Kawanan kuda liar turun dari padang tinggi ke ladang provinsi ini; kuda-kudanya kuat untuk kavaleri istana, tetapi injakannya merusak tanaman dan petani menunggu titah takhta.' }
+    { id: 'wildHorses', name: 'Kawanan Kuda Liar Turun ke Ladang', icon: '🐴', desc: 'Kawanan kuda liar turun dari padang tinggi ke ladang provinsi ini; kuda-kudanya kuat untuk kavaleri istana, tetapi injakannya merusak tanaman dan petani menunggu titah takhta.' },
+    { id: 'glassFurnaceBlast', name: 'Tungku Kaca Meledak di Bengkel Kota', icon: '🔥', desc: 'Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -10465,7 +10466,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     freeLandDispute: 4, scholarWorkPublished: 3, prisonerFamily: 3,
     uninvitedGuest: 2, marketFire: 2, foreignWeaver: 3,
     sacredTreeFallen: 2, irrigationBreach: 3, whaleStranded: 2, skyStone: 2,
-    fishRain: 2, beeSwarm: 2, wildHorses: 2 };
+    fishRain: 2, beeSwarm: 2, wildHorses: 2, glassFurnaceBlast: 2 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -10479,7 +10480,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'spicePriceCrash', 'vassalCharter', 'granaryRats', 'warWidowsPetition',
     'horsePlague', 'rainBridgeBreak', 'lateDecree', 'vassalTributeLate',
     'freeLandDispute', 'prisonerFamily', 'uninvitedGuest', 'marketFire',
-    'irrigationBreach'];
+    'irrigationBreach', 'glassFurnaceBlast'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -10741,6 +10742,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'horseSell', label: 'Jual kuda liar ke pedagang negeri jauh', desc: 'Kawanan kuda liar dijual ke pedagang kuda negeri jauh: kas bertambah, petani yang ladangnya terinjak menggerutu.' },
       { id: 'horsePasture', label: 'Sisihkan padang istana untuk kawanan itu', desc: 'Padang istana disisihkan dan dipagari untuk kawanan kuda liar: kemakmuran dan keamanan pangan provinsi naik, kas membayar pagarnya.' },
       { id: 'ignore', label: 'Biarkan kuda liar menginjak ladang', desc: 'Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.' }];
+    if (kind === 'glassAudience') return [
+      { id: 'glassFundFurnace', label: 'Danai tungku kaca istana', desc: 'Tungku kaca istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.' },
+      { id: 'glassGuildCharter', label: 'Piagam gilda kaca negeri', desc: 'Gilda kaca menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, pembuat kaca rakyat menggerutu.' },
+      { id: 'glassTempleWindows', label: 'Kaca warna untuk kuil negeri', desc: 'Kaca warna dipasang di jendela kuil negeri: legitimasi, kesetiaan Pendeta, dan kesatuan iman naik, kas membayar.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala pembuat kaca pulang ke tungkunya; kaca negeri tetap urusan bengkel rakyat.' }];
+    if (kind === 'glassFurnaceBlast') return [
+      { id: 'glassDouse', label: 'Padamkan api dengan kas istana', desc: 'Regu pemadam dan air istana memadamkan api tungku: keresahan turun dan pasar selamat, kas membayar.' },
+      { id: 'glassGuildPays', label: 'Gilda kaca menanggung kerugiannya', desc: 'Gilda kaca membayar sendiri gudang yang terbakar dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.' },
+      { id: 'glassStoneFurnace', label: 'Bangun tungku batu baru yang aman', desc: 'Tungku batu baru dibangun jauh dari gudang kayu: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.' },
+      { id: 'ignore', label: 'Biarkan api tungku membesar', desc: 'Tidak ada titah; api tungku menjalar ke gudang barang dan pasar makin gelisah.' }];
     if (kind === 'fisheryAudience') return [
       { id: 'fisherySmokehouse', label: 'Bangun gudang pengasinan istana', desc: 'Gudang pengasinan dan garam istana dibangun di provinsi pesisir teramai: ikan awet masuk lumbung, keamanan pangan pesisir naik, kas membayar.' },
       { id: 'fisheryBoats', label: 'Danai armada perahu rakyat', desc: 'Perahu nelayan rakyat diperbaiki dengan dana istana: pendapatan dagang pesisir dan kesetiaan Pedagang naik, kas membayar.' },
@@ -11014,6 +11025,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextSaltAudience !== 'number') th.nextSaltAudience = now + 24;
     if (typeof th.nextBeeAudience !== 'number') th.nextBeeAudience = now + 26;
     if (typeof th.nextMillAudience !== 'number') th.nextMillAudience = now + 28;
+    if (typeof th.nextGlassAudience !== 'number') th.nextGlassAudience = now + 30;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
     if (!th.historyAt) th.historyAt = {};
     return th;
@@ -13914,6 +13926,53 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextMillAudience = now + 48;
     return true;
   }
+  /* Audiensi Kepala Pembuat Kaca & Tungku Istana: provinsi berpasar/
+   * berbengkel, stok barang, dan kemakmuran dari state nyata. */
+  function maybeGlassDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextGlassAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'glassAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var shops = provs.filter(function (x) {
+      return x.buildings && ((x.buildings.market || 0) >= 1 ||
+        (x.buildings.workshop || 0) >= 1); });
+    if (!shops.length) { th.nextGlassAudience = now + 12; return false; }
+    var best = shops.slice().sort(function (a, b) {
+      return (((b.buildings.market || 0) + (b.buildings.workshop || 0)) -
+        ((a.buildings.market || 0) + (a.buildings.workshop || 0))) ||
+        (b.population || 0) - (a.population || 0); })[0];
+    var marketTotal = provs.reduce(function (a, x) {
+      return a + ((x.buildings && x.buildings.market) || 0) +
+        ((x.buildings && x.buildings.workshop) || 0); }, 0);
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.stewardship || 0) >
+            (chief.stats.stewardship || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala pembuat kaca istana';
+    var text = 'Baginda, tungku kaca negeri saya periksa sendiri. ' +
+      'Provinsi pasar teramai ' + best.name +
+      ' kemakmurannya ' + Math.round(best.prosperity || 0) +
+      ' dari seratus, tingkat pasar dan bengkel negeri ' + marketTotal +
+      ', stok barang provinsi itu ' +
+      Math.round((best.stocks && best.stocks.goods) || 0) +
+      '. Danai tungku kaca istana, segel piagam gilda kaca, ' +
+      'atau pasang kaca warna untuk kuil negeri.';
+    var d = addDecision(state, { kind: 'glassAudience',
+      key: 'glassAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '🪟',
+      provinceId: best.id,
+      choices: decisionChoices('glassAudience'),
+      title: 'Audiensi Kepala Pembuat Kaca Istana ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala pembuat kaca dan tungku istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextGlassAudience = now + 3; return false; }
+    th.nextGlassAudience = now + 48;
+    return true;
+  }
   /* Audiensi Kepala Pengasinan & Nelayan Agung: provinsi pesisir,
    * pelabuhan, lumbung, dan keamanan pangan pesisir dari state. */
   function maybeFisheryDecision(state, k, th) {
@@ -14215,7 +14274,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['hunterAudience', maybeHunterDecision],
       ['saltAudience', maybeSaltDecision],
       ['beeAudience', maybeBeeDecision],
-      ['millAudience', maybeMillDecision]
+      ['millAudience', maybeMillDecision],
+      ['glassAudience', maybeGlassDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -14710,6 +14770,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         (p.population || 0) > 0) {
       add('wildHorses', 3);
     }
+    /* Tungku kaca hanya meledak di provinsi berpasar atau berbengkel
+     * nyata — desa tanpa bengkel tidak punya tungku kaca. */
+    if (ownerK && ownerK.alive && p.buildings &&
+        ((p.buildings.market || 0) >= 1 ||
+         (p.buildings.workshop || 0) >= 1)) {
+      add('glassFurnaceBlast', (p.buildings.workshop || 0) >= 2 ? 3 : 2);
+    }
     /* Paus hanya terdampar di pantai provinsi pesisir nyata. */
     if (ownerK && ownerK.alive && p.coastal) {
       add('whaleStranded', (p.buildings && (p.buildings.port || 0) >= 1) ? 3 : 2);
@@ -15076,6 +15143,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         } else if (e.type === 'wildHorses') {
           p.unrest = clamp(p.unrest + 0.6 * s, 0, 100);
           p.prosperity = clamp(p.prosperity - 0.3 * s, 5, 100);
+        } else if (e.type === 'glassFurnaceBlast') {
+          p.unrest = clamp(p.unrest + 0.9 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.5 * s, 5, 100);
+          if (p.stocks) p.stocks.goods =
+            Math.max(0, (p.stocks.goods || 0) * (1 - 0.04 * s));
         } else if (e.type === 'whaleStranded') {
           p.unrest = clamp(p.unrest + 1.0 * s, 0, 100);
           p.foodSecurity = clamp((p.foodSecurity || 60) - 0.8 * s, 0, 100);
@@ -19096,6 +19168,65 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           (p ? p.name : k.name) + '; ladang petani kembali tenang.';
       }
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'glassFundFurnace' || choiceId === 'glassGuildCharter' ||
+        choiceId === 'glassTempleWindows') {
+      var glCh = ch(state, d.characterId);
+      var glName = glCh ? glCh.name : 'Kepala pembuat kaca istana';
+      var glProv = p || prov(state, k.capitalId);
+      if (choiceId === 'glassFundFurnace') {
+        payOrCredit(state, k, 70);
+        if (glProv) {
+          glProv.infrastructure = clamp((glProv.infrastructure || 0) + 2, 0, 100);
+          glProv.prosperity = clamp(glProv.prosperity + 3, 5, 100);
+          if (glProv.stocks) glProv.stocks.goods =
+            round2((glProv.stocks.goods || 0) + 20);
+        }
+        msg = 'Tungku kaca istana didanai atas daftar tungku ' + glName +
+          '; kaca negeri pertama keluar sebelum musim dagang.';
+      } else if (choiceId === 'glassGuildCharter') {
+        k.gold = round1(k.gold + 60);
+        if (glProv) glProv.unrest = clamp(glProv.unrest + 2, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+        msg = 'Piagam gilda kaca negeri disegel atas usul ' + glName +
+          '; bea piagam masuk kas, pembuat kaca rakyat menggerutu.';
+      } else {
+        payOrCredit(state, k, 45);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.faithUnity = clamp((k.faithUnity || 70) + 2, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+        msg = 'Kaca warna kuil negeri dipasang atas rancangan ' + glName +
+          '; cahaya berwarna jatuh di altar takhta sendiri.';
+      }
+    } else if (choiceId === 'glassDouse' || choiceId === 'glassGuildPays' ||
+        choiceId === 'glassStoneFurnace') {
+      if (choiceId === 'glassDouse') {
+        payOrCredit(state, k, 50);
+        if (p) {
+          p.unrest = clamp(p.unrest - 2, 0, 100);
+          p.prosperity = clamp(p.prosperity + 1, 5, 100);
+        }
+        msg = 'Api tungku kaca ' + (p ? p.name : k.name) +
+          ' dipadamkan regu istana; pasar selamat sebelum gudang habis.';
+      } else if (choiceId === 'glassGuildPays') {
+        k.gold = round1(k.gold + 40);
+        if (p) p.prosperity = clamp(p.prosperity - 2, 5, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 4, 0, 100); });
+        msg = 'Gilda kaca ' + (p ? p.name : k.name) +
+          ' menanggung sendiri gudang yang terbakar; kas menerima ganti ruginya.';
+      } else {
+        payOrCredit(state, k, 110);
+        if (p) {
+          p.infrastructure = clamp((p.infrastructure || 0) + 3, 0, 100);
+          p.prosperity = clamp(p.prosperity + 3, 5, 100);
+          p.unrest = clamp(p.unrest - 2, 0, 100);
+        }
+        msg = 'Tungku batu baru berdiri di ' + (p ? p.name : k.name) +
+          ' jauh dari gudang kayu; kaca negeri menyala lebih aman.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'fisherySmokehouse' || choiceId === 'fisheryBoats' ||
         choiceId === 'fisheryNetBan') {
       var fsCh = ch(state, d.characterId);
@@ -21900,6 +22031,20 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         return no('Utusan koalisi baru saja berkeliling tahun ini; ' +
           'istana tetangga menunggu setahun sebelum diajak berperang bersama lagi.');
       }
+      /* Koalisi membuka front ofensif sungguhan, jadi tunduk plafon
+       * dan jeda yang sama dengan declareWar (audit 20:51): dulu
+       * front ke-4 bisa dibuka lewat koalisi seharga 40 emas. */
+      var myFronts = state.wars.filter(function (x) {
+        return x.active && x.attackerId === k.id; }).length;
+      if (myFronts >= 3) {
+        return no('Tiga front ofensifmu sudah terbuka; koalisi baru ' +
+          'menunggu satu perang selesai, sama seperti deklarasi perang biasa.');
+      }
+      if (!(k.casusBelli[target.id] >= state.date.year) &&
+          absMonth(state) - (k.envoyAt.declareWar || -99999) < 6) {
+        return no('Titah perang ofensif tanpa alasan sah baru saja ' +
+          'keluar; koalisi tidak bisa dipakai menembus jeda enam bulannya.');
+      }
       var threat = armyPower(state, target, null, false) >= armyPower(state, k, null, false) * 0.55 ||
         kingdomProvinces(state, target.id).length >= 6 || k.casusBelli[target.id] || target.reputation < 45;
       if (!threat) return no(target.name + ' belum dianggap ancaman bersama oleh tetangganya.');
@@ -21914,6 +22059,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           o.vassalOf !== k.id &&
           !((o.truces || {})[target.id] >= state.date.year) &&
           !activeWarBetween(state, o.id, target.id) &&
+          /* Anggota yang sudah memikul dua front ofensif tidak
+           * diseret membuka front ketiga demi koalisi orang lain. */
+          state.wars.filter(function (x) {
+            return x.active && x.attackerId === o.id; }).length < 2 &&
           /* Negeri mungil tanpa dendam sendiri tidak bunuh diri
            * melawan raksasa demi koalisi orang lain. */
           (armyPower(state, o, null, true) >= targetPow * 0.35 ||
@@ -21944,8 +22093,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         k.envoyAt['coalitionRefused:' + target.id] = absMonth(state);
         return no('Tetangga ' + target.name + ' mendengar ajakan koalisimu dan menolak: tidak ada yang merasa terancam cukup untuk berperang bersamamu. Utusan berikutnya menunggu enam bulan.');
       }
-      /* Subsidi perang: koalisi bukan perang proksi gratis. */
-      var subsidy = 40 * members.length;
+      /* Subsidi perang skala ukuran anggota (audit 20:51): negeri
+       * tujuh provinsi tidak lagi diseret berperang seharga negeri
+       * tiga provinsi — 25 + 12 per provinsi anggota. */
+      var subsidy = members.reduce(function (a, o) {
+        return a + 25 + 12 * kingdomProvinces(state, o.id).length;
+      }, 0);
       if (k.gold < subsidy) {
         return no('Koalisi butuh subsidi perang ' + subsidy + ' emas untuk ' +
           members.length + ' anggota yang bersedia; kasmu belum cukup.');
@@ -21961,7 +22114,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             bondCount(k) < 6 && bondCount(o) < 6) {
           k.alliances.push(o.id); o.alliances.push(k.id);
         }
-        ensureKingdomV2(state, o); o.casusBelli[target.id] = state.date.year + 8;
+        ensureKingdomV2(state, o);
+        /* Casus delapan tahun hanya untuk anggota yang sungguhan
+         * terancam sasaran, bukan hadiah gratis semua anggota. */
+        var oPow2 = Math.max(1, armyPower(state, o, null, true));
+        if (targetPow > oPow2 * 1.2 ||
+            kingdomProvinces(state, target.id).length >=
+              kingdomProvinces(state, o.id).length + 3)
+          o.casusBelli[target.id] = state.date.year + 8;
       });
       k.casusBelli[target.id] = state.date.year + 8;
       startWar(state, k, target, 'koalisi melawan ancaman bersama');
@@ -28190,7 +28350,46 @@ CivitasI18N.register('ms', 'engine', {
   "Tangkap dan latih untuk kavaleri istana": "Tangkap dan latih untuk kavaleri istana",
   "Tepung dari gilingan negeri dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan penggiling rakyat menggerutu.": "Tepung dari kisaran negeri dicukaikan melalui gudang istana: perbendaharaan terisi, tetapi Saudagar dan pengisar rakyat menggerutu.",
   "Tepung gilingan negeri dipajaki atas daftar gilingan ": "Tepung kisaran negeri dicukaikan atas senarai kisaran ",
-  "Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.": "Tiada titah; kuda liar terus memijak ladang dan petani makin gelisah."
+  "Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.": "Tiada titah; kuda liar terus memijak ladang dan petani makin gelisah.",
+  " dari seratus, tingkat pasar dan bengkel negeri ": " daripada seratus, peringkat pasar dan bengkel negeri ",
+  " dipadamkan regu istana; pasar selamat sebelum gudang habis.": " dipadamkan pasukan istana; pasar selamat sebelum gudang habis.",
+  " jauh dari gudang kayu; kaca negeri menyala lebih aman.": " jauh dari gudang kayu; kaca negeri menyala lebih selamat.",
+  " kemakmurannya ": " kemakmurannya ",
+  " menanggung sendiri gudang yang terbakar; kas menerima ganti ruginya.": " menanggung sendiri gudang yang terbakar; perbendaharaan menerima ganti ruginya.",
+  ", kepala pembuat kaca dan tungku istana, menghadap langsung di singgasana.": ", ketua pembuat kaca dan tungku istana, menghadap terus di singgahsana.",
+  ", stok barang provinsi itu ": ", stok barang wilayah itu ",
+  ". Danai tungku kaca istana, segel piagam gilda kaca, atau pasang kaca warna untuk kuil negeri.": ". Danai tungku kaca istana, meterai piagam persatuan kaca, atau pasang kaca berwarna untuk kuil negeri.",
+  "; bea piagam masuk kas, pembuat kaca rakyat menggerutu.": "; duti piagam masuk perbendaharaan, pembuat kaca rakyat menggerutu.",
+  "; cahaya berwarna jatuh di altar takhta sendiri.": "; cahaya berwarna jatuh di altar takhta sendiri.",
+  "; kaca negeri pertama keluar sebelum musim dagang.": "; kaca negeri pertama keluar sebelum musim dagang.",
+  "Api tungku kaca ": "Api tungku kaca ",
+  "Audiensi Kepala Pembuat Kaca Istana ": "Audiens Ketua Pembuat Kaca Istana ",
+  "Baginda, tungku kaca negeri saya periksa sendiri. Provinsi pasar teramai ": "Tuanku, tungku kaca negeri saya periksa sendiri. Wilayah pasar paling ramai ",
+  "Bangun tungku batu baru yang aman": "Bina tungku batu baharu yang selamat",
+  "Biarkan api tungku membesar": "Biarkan api tungku membesar",
+  "Danai tungku kaca istana": "Danai tungku kaca istana",
+  "Gilda kaca ": "Persatuan kaca ",
+  "Gilda kaca membayar sendiri gudang yang terbakar dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.": "Persatuan kaca membayar sendiri gudang yang terbakar dan menyetor ganti rugi ke istana: perbendaharaan bertambah, kesetiaan Saudagar turun.",
+  "Gilda kaca menanggung kerugiannya": "Persatuan kaca menanggung kerugiannya",
+  "Gilda kaca menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, pembuat kaca rakyat menggerutu.": "Persatuan kaca menerima piagam istana dan membayar duti piagam: perbendaharaan dan kesetiaan Saudagar naik, pembuat kaca rakyat menggerutu.",
+  "Kaca warna dipasang di jendela kuil negeri: legitimasi, kesetiaan Pendeta, dan kesatuan iman naik, kas membayar.": "Kaca berwarna dipasang di tingkap kuil negeri: keabsahan, kesetiaan Pendeta, dan kesatuan iman naik, perbendaharaan membayar.",
+  "Kaca warna kuil negeri dipasang atas rancangan ": "Kaca berwarna kuil negeri dipasang atas rancangan ",
+  "Kaca warna untuk kuil negeri": "Kaca berwarna untuk kuil negeri",
+  "Kepala pembuat kaca istana": "Ketua pembuat kaca istana",
+  "Kepala pembuat kaca pulang ke tungkunya; kaca negeri tetap urusan bengkel rakyat.": "Ketua pembuat kaca pulang ke tungkunya; kaca negeri tetap urusan bengkel rakyat.",
+  "Padamkan api dengan kas istana": "Padamkan api dengan perbendaharaan istana",
+  "Piagam gilda kaca negeri": "Piagam persatuan kaca negeri",
+  "Piagam gilda kaca negeri disegel atas usul ": "Piagam persatuan kaca negeri dimeterai atas usul ",
+  "Regu pemadam dan air istana memadamkan api tungku: keresahan turun dan pasar selamat, kas membayar.": "Pasukan pemadam dan air istana memadamkan api tungku: keresahan turun dan pasar selamat, perbendaharaan membayar.",
+  "Tidak ada titah; api tungku menjalar ke gudang barang dan pasar makin gelisah.": "Tiada titah; api tungku menjalar ke gudang barang dan pasar makin gelisah.",
+  "Tiga front ofensifmu sudah terbuka; koalisi baru menunggu satu perang selesai, sama seperti deklarasi perang biasa.": "Tiga medan ofensif anda sudah terbuka; pakatan baharu menunggu satu perang selesai, sama seperti pengisytiharan perang biasa.",
+  "Titah perang ofensif tanpa alasan sah baru saja keluar; koalisi tidak bisa dipakai menembus jeda enam bulannya.": "Titah perang ofensif tanpa alasan sah baru sahaja keluar; pakatan tidak boleh digunakan menembusi jeda enam bulannya.",
+  "Tungku batu baru berdiri di ": "Tungku batu baharu berdiri di ",
+  "Tungku batu baru dibangun jauh dari gudang kayu: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "Tungku batu baharu dibina jauh dari gudang kayu: infrastruktur dan kemakmuran wilayah naik, perbendaharaan membayar mahal.",
+  "Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.": "Tungku kaca bengkel bandar meletup dan apinya menjalar ke gudang barang; pembuat kaca, persatuan, dan rakyat pasar menunggu titah takhta sebelum api membesar.",
+  "Tungku kaca istana didanai atas daftar tungku ": "Tungku kaca istana didanai atas senarai tungku ",
+  "Tungku kaca istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.": "Tungku kaca istana didanai di wilayah pasar paling ramai: infrastruktur, kemakmuran, dan stok barang naik, perbendaharaan membayar.",
+  "Tungku Kaca Meledak di Bengkel Kota": "Tungku Kaca Meletup di Bengkel Bandar"
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -31085,7 +31284,19 @@ CivitasI18N.register('ms', 'ui', {
   "provinsi berpadang hidup": "wilayah berpadang hidup",
   "Provinsi gandum negeri ": "Wilayah gandum negeri ",
   "Provinsi gandum pangan terlemah kini ": "Wilayah gandum makanan terlemah kini ",
-  "Sekutu penyerang yang mungkin ikut": "Sekutu penyerang yang mungkin menyertai"
+  "Sekutu penyerang yang mungkin ikut": "Sekutu penyerang yang mungkin menyertai",
+  " · stok barang ": " · stok barang ",
+  ", yang pertama dilaporkan kepala pembuat kaca di singgasana.": ", yang pertama dilaporkan ketua pembuat kaca di singgahsana.",
+  "; tungku istana, piagam gilda, dan kaca warna kuil diputuskan di Audiensi Kepala Pembuat Kaca. ": "; tungku istana, piagam persatuan, dan kaca berwarna kuil diputuskan dalam Audiens Ketua Pembuat Kaca. ",
+  "Belum ada provinsi kaca untuk menyalakan tungkunya.": "Belum ada wilayah kaca untuk menyalakan tungkunya.",
+  "Buku Kaca & Tungku": "Buku Kaca & Tungku",
+  "Kain dan rempah mengikuti kurva pangan; komoditas lain bergerak lebih landai, dan kampanye musim dingin melemah di salju.": "Kain dan rempah mengikuti lengkung makanan; komoditi lain bergerak lebih landai, dan kempen musim sejuk melemah di salji.",
+  "Kepala Pembuat Kaca": "Ketua Pembuat Kaca",
+  "Negeri ini belum punya provinsi berpasar atau berbengkel.": "Negeri ini belum punya wilayah berpasar atau berbengkel.",
+  "pasar+bengkel ": "pasar+bengkel ",
+  "provinsi berpasar atau berbengkel hidup": "wilayah berpasar atau berbengkel hidup",
+  "Provinsi kaca negeri ": "Wilayah kaca negeri ",
+  "Provinsi pasar teramai kini ": "Wilayah pasar paling ramai kini "
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -34992,7 +35203,46 @@ CivitasI18N.register('en', 'engine', {
   "Tangkap dan latih untuk kavaleri istana": "Capture and train them for the palace cavalry",
   "Tepung dari gilingan negeri dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan penggiling rakyat menggerutu.": "Flour from the realm's mills is taxed through the palace stores: the treasury fills, but Merchants and common millers grumble.",
   "Tepung gilingan negeri dipajaki atas daftar gilingan ": "The realm's mill flour was taxed on the mill list of ",
-  "Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.": "No decree; the wild horses keep trampling the fields and the farmers grow ever more restless."
+  "Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.": "No decree; the wild horses keep trampling the fields and the farmers grow ever more restless.",
+  " dari seratus, tingkat pasar dan bengkel negeri ": " of a hundred, the realm's market and workshop levels total ",
+  " dipadamkan regu istana; pasar selamat sebelum gudang habis.": " was doused by the palace crews; the market was saved before the warehouses were lost.",
+  " jauh dari gudang kayu; kaca negeri menyala lebih aman.": " far from the wooden warehouses; the realm's glass now burns more safely.",
+  " kemakmurannya ": " has prosperity ",
+  " menanggung sendiri gudang yang terbakar; kas menerima ganti ruginya.": " bore its own burnt warehouse; the treasury received its compensation.",
+  ", kepala pembuat kaca dan tungku istana, menghadap langsung di singgasana.": ", chief glassmaker and keeper of the palace furnaces, appears in person at the throne.",
+  ", stok barang provinsi itu ": ", that province's goods stock is ",
+  ". Danai tungku kaca istana, segel piagam gilda kaca, atau pasang kaca warna untuk kuil negeri.": ". Fund the palace glass furnace, seal the glass guild's charter, or fit stained glass for the realm's temples.",
+  "; bea piagam masuk kas, pembuat kaca rakyat menggerutu.": "; the charter fee enters the treasury, and common glassmakers grumble.",
+  "; cahaya berwarna jatuh di altar takhta sendiri.": "; coloured light now falls on the throne's own altar.",
+  "; kaca negeri pertama keluar sebelum musim dagang.": "; the realm's first glass comes out before the trading season.",
+  "Api tungku kaca ": "The glass furnace fire of ",
+  "Audiensi Kepala Pembuat Kaca Istana ": "Audience with the Chief Glassmaker of the Palace, ",
+  "Baginda, tungku kaca negeri saya periksa sendiri. Provinsi pasar teramai ": "Your Majesty, I inspect the realm's glass furnaces myself. The busiest market province, ",
+  "Bangun tungku batu baru yang aman": "Build a new, safe stone furnace",
+  "Biarkan api tungku membesar": "Leave the furnace fire to grow",
+  "Danai tungku kaca istana": "Fund the palace glass furnace",
+  "Gilda kaca ": "The glass guild of ",
+  "Gilda kaca membayar sendiri gudang yang terbakar dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.": "The glass guild pays for its own burnt warehouse and deposits compensation with the palace: the treasury grows, Merchant loyalty falls.",
+  "Gilda kaca menanggung kerugiannya": "The glass guild bears its own loss",
+  "Gilda kaca menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, pembuat kaca rakyat menggerutu.": "The glass guild receives a palace charter and pays the charter fee: the treasury and Merchant loyalty rise, and common glassmakers grumble.",
+  "Kaca warna dipasang di jendela kuil negeri: legitimasi, kesetiaan Pendeta, dan kesatuan iman naik, kas membayar.": "Stained glass is fitted in the realm's temple windows: legitimacy, Priest loyalty, and faith unity rise; the treasury pays.",
+  "Kaca warna kuil negeri dipasang atas rancangan ": "The realm's temple stained glass was fitted to the design of ",
+  "Kaca warna untuk kuil negeri": "Stained glass for the realm's temples",
+  "Kepala pembuat kaca istana": "Chief glassmaker of the palace",
+  "Kepala pembuat kaca pulang ke tungkunya; kaca negeri tetap urusan bengkel rakyat.": "The chief glassmaker returns to his furnace; the realm's glass remains the common workshops' affair.",
+  "Padamkan api dengan kas istana": "Douse the fire with palace funds",
+  "Piagam gilda kaca negeri": "Charter for the realm's glass guild",
+  "Piagam gilda kaca negeri disegel atas usul ": "The realm's glass guild charter was sealed on the proposal of ",
+  "Regu pemadam dan air istana memadamkan api tungku: keresahan turun dan pasar selamat, kas membayar.": "Palace fire crews and water douse the furnace fire: unrest falls and the market is saved; the treasury pays.",
+  "Tidak ada titah; api tungku menjalar ke gudang barang dan pasar makin gelisah.": "No decree; the furnace fire spreads to the goods warehouses and the market grows ever more restless.",
+  "Tiga front ofensifmu sudah terbuka; koalisi baru menunggu satu perang selesai, sama seperti deklarasi perang biasa.": "Your three offensive fronts are already open; a new coalition waits for one war to end, just like an ordinary declaration of war.",
+  "Titah perang ofensif tanpa alasan sah baru saja keluar; koalisi tidak bisa dipakai menembus jeda enam bulannya.": "An offensive-war decree without just cause was just issued; a coalition cannot be used to slip past its six-month cooldown.",
+  "Tungku batu baru berdiri di ": "A new stone furnace stands in ",
+  "Tungku batu baru dibangun jauh dari gudang kayu: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "A new stone furnace is built far from the wooden warehouses: the province's infrastructure and prosperity rise; the treasury pays dearly.",
+  "Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.": "A city workshop's glass furnace has exploded and its fire is spreading to the goods warehouses; glassmakers, the guild, and market folk await the throne's decree before the fire grows.",
+  "Tungku kaca istana didanai atas daftar tungku ": "The palace glass furnace was funded on the furnace list of ",
+  "Tungku kaca istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.": "The palace glass furnace is funded in the busiest market province: infrastructure, prosperity, and goods stock rise; the treasury pays.",
+  "Tungku Kaca Meledak di Bengkel Kota": "Glass Furnace Explodes in a City Workshop"
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -37951,7 +38201,19 @@ CivitasI18N.register('en', 'ui', {
   "provinsi berpadang hidup": "a living plains province",
   "Provinsi gandum negeri ": "Grain provinces of the realm: ",
   "Provinsi gandum pangan terlemah kini ": "The grain province weakest in food is now ",
-  "Sekutu penyerang yang mungkin ikut": "Attacking allies who may join"
+  "Sekutu penyerang yang mungkin ikut": "Attacking allies who may join",
+  " · stok barang ": " · goods stock ",
+  ", yang pertama dilaporkan kepala pembuat kaca di singgasana.": ", the first reported by the chief glassmaker at the throne.",
+  "; tungku istana, piagam gilda, dan kaca warna kuil diputuskan di Audiensi Kepala Pembuat Kaca. ": "; the palace furnace, the guild charter, and temple stained glass are decided at the Audience with the Chief Glassmaker. ",
+  "Belum ada provinsi kaca untuk menyalakan tungkunya.": "No glass province yet to light its furnace.",
+  "Buku Kaca & Tungku": "Book of Glass & Furnaces",
+  "Kain dan rempah mengikuti kurva pangan; komoditas lain bergerak lebih landai, dan kampanye musim dingin melemah di salju.": "Cloth and spices follow the food curve; other commodities move more gently, and winter campaigns weaken in the snow.",
+  "Kepala Pembuat Kaca": "Chief Glassmaker",
+  "Negeri ini belum punya provinsi berpasar atau berbengkel.": "This realm has no market or workshop province yet.",
+  "pasar+bengkel ": "market+workshop ",
+  "provinsi berpasar atau berbengkel hidup": "a living market or workshop province",
+  "Provinsi kaca negeri ": "Glass provinces of the realm: ",
+  "Provinsi pasar teramai kini ": "The busiest market province is now "
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -41916,7 +42178,46 @@ CivitasI18N.register('zh', 'engine', {
   "Tangkap dan latih untuk kavaleri istana": "捕获并训练为宫廷骑兵",
   "Tepung dari gilingan negeri dipajaki lewat gudang istana: kas terisi, tetapi Pedagang dan penggiling rakyat menggerutu.": "王国磨坊面粉通过宫廷仓库征税：国库充盈，但商人与民间磨坊主怨声载道。",
   "Tepung gilingan negeri dipajaki atas daftar gilingan ": "王国磨坊面粉按磨坊清单征税，清单来自",
-  "Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.": "没有旨意；野马继续践踏田地，农民愈发不安。"
+  "Tidak ada titah; kuda liar terus menginjak ladang dan petani makin gelisah.": "没有旨意；野马继续践踏田地，农民愈发不安。",
+  " dari seratus, tingkat pasar dan bengkel negeri ": "（满分一百），王国市场与工坊等级共",
+  " dipadamkan regu istana; pasar selamat sebelum gudang habis.": "被宫廷队伍扑灭；市场在仓库烧尽前得救。",
+  " jauh dari gudang kayu; kaca negeri menyala lebih aman.": "，远离木仓库；王国玻璃烧制更安全。",
+  " kemakmurannya ": "繁荣度",
+  " menanggung sendiri gudang yang terbakar; kas menerima ganti ruginya.": "自行承担烧毁的仓库；国库收到其赔偿。",
+  ", kepala pembuat kaca dan tungku istana, menghadap langsung di singgasana.": "，玻璃匠总管兼宫廷熔炉主管，亲自来到御座前觐见。",
+  ", stok barang provinsi itu ": "，该省货物库存",
+  ". Danai tungku kaca istana, segel piagam gilda kaca, atau pasang kaca warna untuk kuil negeri.": "。请资助宫廷玻璃熔炉、加盖玻璃行会特许状，或为王国神庙装彩色玻璃。",
+  "; bea piagam masuk kas, pembuat kaca rakyat menggerutu.": "；特许费入国库，民间玻璃匠怨声载道。",
+  "; cahaya berwarna jatuh di altar takhta sendiri.": "；彩光洒落在王座自家的祭坛上。",
+  "; kaca negeri pertama keluar sebelum musim dagang.": "；王国第一批玻璃在贸易季前出炉。",
+  "Api tungku kaca ": "玻璃熔炉之火，地点在",
+  "Audiensi Kepala Pembuat Kaca Istana ": "宫廷玻璃匠总管觐见：",
+  "Baginda, tungku kaca negeri saya periksa sendiri. Provinsi pasar teramai ": "陛下，王国的玻璃熔炉由我亲自检查。最繁忙的市场省份",
+  "Bangun tungku batu baru yang aman": "建造新的安全石熔炉",
+  "Biarkan api tungku membesar": "任熔炉之火蔓延",
+  "Danai tungku kaca istana": "资助宫廷玻璃熔炉",
+  "Gilda kaca ": "玻璃行会，地点在",
+  "Gilda kaca membayar sendiri gudang yang terbakar dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.": "玻璃行会自行支付烧毁仓库并向宫廷缴赔偿：国库充盈，商人忠诚下降。",
+  "Gilda kaca menanggung kerugiannya": "玻璃行会自行承担损失",
+  "Gilda kaca menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, pembuat kaca rakyat menggerutu.": "玻璃行会获宫廷特许状并缴纳特许费：国库与商人忠诚上升，民间玻璃匠怨声载道。",
+  "Kaca warna dipasang di jendela kuil negeri: legitimasi, kesetiaan Pendeta, dan kesatuan iman naik, kas membayar.": "王国神庙窗户装上彩色玻璃：合法性、祭司忠诚与信仰统一上升，国库付款。",
+  "Kaca warna kuil negeri dipasang atas rancangan ": "王国神庙彩色玻璃按设计安装，设计者为",
+  "Kaca warna untuk kuil negeri": "为王国神庙装彩色玻璃",
+  "Kepala pembuat kaca istana": "宫廷玻璃匠总管",
+  "Kepala pembuat kaca pulang ke tungkunya; kaca negeri tetap urusan bengkel rakyat.": "玻璃匠总管回到他的熔炉；王国的玻璃仍是民间工坊的事。",
+  "Padamkan api dengan kas istana": "用宫廷资金灭火",
+  "Piagam gilda kaca negeri": "王国玻璃行会特许状",
+  "Piagam gilda kaca negeri disegel atas usul ": "王国玻璃行会特许状按提议加盖，提议者为",
+  "Regu pemadam dan air istana memadamkan api tungku: keresahan turun dan pasar selamat, kas membayar.": "宫廷灭火队与水扑灭熔炉之火：动荡下降，市场得救，国库付款。",
+  "Tidak ada titah; api tungku menjalar ke gudang barang dan pasar makin gelisah.": "没有旨意；熔炉之火蔓延至货物仓库，市场愈发不安。",
+  "Tiga front ofensifmu sudah terbuka; koalisi baru menunggu satu perang selesai, sama seperti deklarasi perang biasa.": "你的三条进攻战线已经打开；新联盟须等一场战争结束，与普通宣战相同。",
+  "Titah perang ofensif tanpa alasan sah baru saja keluar; koalisi tidak bisa dipakai menembus jeda enam bulannya.": "无正当理由的进攻战争令刚下达；不能用联盟绕过其六个月冷却。",
+  "Tungku batu baru berdiri di ": "新石熔炉矗立于",
+  "Tungku batu baru dibangun jauh dari gudang kayu: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "新石熔炉建在远离木仓库处：该省基础设施与繁荣上升，国库付出高价。",
+  "Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.": "城市工坊的玻璃熔炉爆炸，火势蔓延至货物仓库；玻璃匠、行会与市场百姓等待王座旨意，以免火势扩大。",
+  "Tungku kaca istana didanai atas daftar tungku ": "宫廷玻璃熔炉按熔炉清单获资助，清单来自",
+  "Tungku kaca istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.": "宫廷玻璃熔炉在最繁忙市场省份获资助：基础设施、繁荣与货物库存上升，国库付款。",
+  "Tungku Kaca Meledak di Bengkel Kota": "城市工坊玻璃熔炉爆炸"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -44847,7 +45148,19 @@ CivitasI18N.register('zh', 'ui', {
   "provinsi berpadang hidup": "有活着的平原省份",
   "Provinsi gandum negeri ": "王国谷物省份：",
   "Provinsi gandum pangan terlemah kini ": "如今粮食最弱的谷物省份是",
-  "Sekutu penyerang yang mungkin ikut": "可能参战的进攻盟友"
+  "Sekutu penyerang yang mungkin ikut": "可能参战的进攻盟友",
+  " · stok barang ": " · 货物库存",
+  ", yang pertama dilaporkan kepala pembuat kaca di singgasana.": "，是玻璃匠总管在御座前首先报告的省份。",
+  "; tungku istana, piagam gilda, dan kaca warna kuil diputuskan di Audiensi Kepala Pembuat Kaca. ": "；宫廷熔炉、行会特许状与神庙彩色玻璃在玻璃匠总管觐见时决定。",
+  "Belum ada provinsi kaca untuk menyalakan tungkunya.": "尚无可点燃熔炉的玻璃省份。",
+  "Buku Kaca & Tungku": "玻璃与熔炉之书",
+  "Kain dan rempah mengikuti kurva pangan; komoditas lain bergerak lebih landai, dan kampanye musim dingin melemah di salju.": "布料与香料随粮食曲线变化；其他商品变动较缓，冬季战役在雪中减弱。",
+  "Kepala Pembuat Kaca": "玻璃匠总管",
+  "Negeri ini belum punya provinsi berpasar atau berbengkel.": "本国尚无市场或工坊省份。",
+  "pasar+bengkel ": "市场+工坊",
+  "provinsi berpasar atau berbengkel hidup": "有活着的市场或工坊省份",
+  "Provinsi kaca negeri ": "王国玻璃省份：",
+  "Provinsi pasar teramai kini ": "如今最繁忙的市场省份是"
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -51954,7 +52267,8 @@ var EVENT_ICON = { drought: 'wheat', bumper: 'wheat', cropFailure: 'wheat', pest
   hunterAudience: 'sword', skyStone: 'star',
   saltAudience: 'coin', fishRain: 'ship',
   beeAudience: 'wheat', beeSwarm: 'wheat',
-  millAudience: 'wheat', wildHorses: 'sword' };
+  millAudience: 'wheat', wildHorses: 'sword',
+  glassAudience: 'coin', glassFurnaceBlast: 'tower' };
 /* Lukisan kartu kejadian dari aset tertanam yang sudah ada. Jenis yang
    tidak dikenal jatuh ke balai singgasana, bukan kotak kosong. */
 function eventArt(e) {
@@ -53462,7 +53776,10 @@ function seasonCalendarHTML(k) {
   var cells = '';
   for (var m = 1; m <= 12; m++) {
     var mod = E.seasonMod(m, 'grain');
+    /* Label musim sama persis dengan dok peta (mapSeason): November
+     * Gugur, bukan Dingin — pengalinya tetap dari mesin. */
     var tag = (m === 9 || m === 10) ? 'Panen'
+      : m === 11 ? 'Gugur'
       : (m >= 6 && m <= 8) ? 'Kering'
       : (m >= 3 && m <= 5) ? 'Hujan'
       : 'Dingin';
@@ -53478,7 +53795,8 @@ function seasonCalendarHTML(k) {
     '<p class="small">Bulan ini <b>' + esc(MONTHS[cur - 1]) + '</b> pengali pangan ×' +
     E.seasonMod(cur, 'grain').toFixed(2).replace('.', ',') +
     '; bulan depan <b>' + esc(MONTHS[next - 1]) + '</b> ×' +
-    E.seasonMod(next, 'grain').toFixed(2).replace('.', ',') + '.</p></div>';
+    E.seasonMod(next, 'grain').toFixed(2).replace('.', ',') + '.</p>' +
+    '<p class="small muted">Kain dan rempah mengikuti kurva pangan; komoditas lain bergerak lebih landai, dan kampanye musim dingin melemah di salju.</p></div>';
 }
 function economySprintHTML(k) {
   var r = econReport(k), f = objOf(k.fiscal);
@@ -56363,7 +56681,7 @@ function viewEconomy() {
     creditorPanelHTML(k) +
     '</div></div>' + seasonGranaryBookHTML(k) + seasonCalendarHTML(k) + gateBookHTML(k) +
     waterBookHTML(k) + forestBookHTML(k) + honeyBookHTML(k) +
-    stockBookHTML(k) +
+    stockBookHTML(k) + glassBookHTML(k) +
     priceBoardHTML(k) +
     economySprintHTML(k) + '</div>';
 }
@@ -57547,7 +57865,8 @@ var AUDIENCE_BOOK = [
   ['hunterAudience', 'Kepala Pemburu', 'provinsi berhutan hidup'],
   ['saltAudience', 'Kepala Gudang Garam', 'provinsi pesisir hidup'],
   ['beeAudience', 'Kepala Peternak Lebah', 'provinsi berhutan atau berpadang hidup'],
-  ['millAudience', 'Kepala Penggiling Agung', 'provinsi berpadang hidup']
+  ['millAudience', 'Kepala Penggiling Agung', 'provinsi berpadang hidup'],
+  ['glassAudience', 'Kepala Pembuat Kaca', 'provinsi berpasar atau berbengkel hidup']
 ];
 /* Buku Sumpah Perlindungan: riwayat sumpah vasal pemain sendiri —
  * tuan, lama sumpah, bonus diterima, upeti yang sungguh terbayar,
@@ -58062,6 +58381,41 @@ function stockBookHTML(k) {
         ', yang pertama dilaporkan kepala penggiling agung di singgasana.'
       : 'Negeri ini belum punya provinsi berpadang.') + '</p>' +
     (rows || '<p class="small muted">Belum ada provinsi gandum untuk digiling tepungnya.</p>') +
+    '</div>';
+}
+/* Buku Kaca & Tungku: provinsi berpasar/berbengkel negeri, tingkat
+ * pasar+bengkel, kemakmuran, dan stok barang — angka yang sama
+ * dengan yang dibaca Audiensi Kepala Pembuat Kaca. */
+function glassBookHTML(k) {
+  if (!k) return '';
+  var shops = provsOf(k.id).filter(function (x) {
+    return x.buildings && ((x.buildings.market || 0) >= 1 ||
+      (x.buildings.workshop || 0) >= 1);
+  }).sort(function (a, b) {
+    return (((b.buildings.market || 0) + (b.buildings.workshop || 0)) -
+      ((a.buildings.market || 0) + (a.buildings.workshop || 0))) ||
+      (b.population || 0) - (a.population || 0);
+  });
+  var rows = shops.slice(0, 6).map(function (x) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x.name) + ' <span class="chip">pasar+bengkel ' +
+      num((x.buildings.market || 0) + (x.buildings.workshop || 0)) +
+      '</span></div>' +
+      '<div class="small muted">kemakmuran ' +
+      num(Math.round(x.prosperity || 0)) + ' · stok barang ' +
+      num(Math.round((x.stocks && x.stocks.goods) || 0)) +
+      ' · keresahan ' + num(Math.round(x.unrest || 0)) +
+      '</div></div></div>';
+  }).join('');
+  return '<div class="panel" id="glass-book"><h2>Buku Kaca &amp; Tungku</h2>' +
+    '<p class="small muted">Provinsi kaca negeri ' + num(shops.length) +
+    '; tungku istana, piagam gilda, dan kaca warna kuil diputuskan di ' +
+    'Audiensi Kepala Pembuat Kaca. ' +
+    (shops.length
+      ? 'Provinsi pasar teramai kini ' + esc(shops[0].name) +
+        ', yang pertama dilaporkan kepala pembuat kaca di singgasana.'
+      : 'Negeri ini belum punya provinsi berpasar atau berbengkel.') + '</p>' +
+    (rows || '<p class="small muted">Belum ada provinsi kaca untuk menyalakan tungkunya.</p>') +
     '</div>';
 }
 /* Buku Ambisi & Jalan Hidup: ambisi penguasa kini, kemajuannya,
