@@ -1643,7 +1643,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'leatherRot', name: 'Kulit Busuk di Gudang Penyamakan', icon: '🐂', desc: 'Tumpukan kulit mentah di gudang penyamakan membusuk dan baunya menekan pasar kota; pengrajin kulit, gilda, dan rakyat menunggu titah takhta sebelum penyakit menyebar.' },
     { id: 'mineCollapse', name: 'Tambang Runtuh di Lorong Dalam', icon: '⛏', desc: 'Lorong dalam tambang runtuh dan penambang terjebak di bawah tanah; keluarga penambang, juru tambang, dan rakyat kota tambang menunggu titah takhta sebelum udara habis.' },
     { id: 'statueCrack', name: 'Patung Penguasa Retak di Alun-alun', icon: '🗿', desc: 'Patung monumen di alun-alun ibu kota retak dari mahkota sampai kaki; pendeta membacanya sebagai pertanda, pemahat menunggu titah, dan rakyat berkumpul menatap retaknya.' },
-    { id: 'lineageDispute', name: 'Sengketa Silsilah di Istana', icon: '🌳', desc: 'Dua garis kerabat dinasti berebut pengakuan silsilah dan klaim takhta di balairung; juru klaim membawa gulungan perkamen, faksi Bangsawan memilih kubu, dan takhta harus memutuskan garis mana yang sah.' }
+    { id: 'lineageDispute', name: 'Sengketa Silsilah di Istana', icon: '🌳', desc: 'Dua garis kerabat dinasti berebut pengakuan silsilah dan klaim takhta di balairung; juru klaim membawa gulungan perkamen, faksi Bangsawan memilih kubu, dan takhta harus memutuskan garis mana yang sah.' },
+    { id: 'migrantShrine', name: 'Perantau Menuntut Rumah Ibadah', icon: '🛕', desc: 'Keluarga perantau yang imannya berbeda dari istana menuntut izin mendirikan rumah ibadah di provinsi ini; pendeta istana menolak, tetua perantau menunggu titah takhta.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -10600,7 +10601,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     uninvitedGuest: 2, marketFire: 2, foreignWeaver: 3,
     sacredTreeFallen: 2, irrigationBreach: 3, whaleStranded: 2, skyStone: 2,
     fishRain: 2, beeSwarm: 2, wildHorses: 2, glassFurnaceBlast: 2,
-    leatherRot: 2, mineCollapse: 3, statueCrack: 3, lineageDispute: 3 };
+    leatherRot: 2, mineCollapse: 3, statueCrack: 3, lineageDispute: 3,
+    migrantShrine: 4 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -10615,7 +10617,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'horsePlague', 'rainBridgeBreak', 'lateDecree', 'vassalTributeLate',
     'freeLandDispute', 'prisonerFamily', 'uninvitedGuest', 'marketFire',
     'irrigationBreach', 'glassFurnaceBlast', 'leatherRot', 'mineCollapse',
-    'statueCrack', 'lineageDispute'];
+    'statueCrack', 'lineageDispute', 'migrantShrine'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -10926,6 +10928,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'lineageBribeScribe', label: 'Sogok juru klaim menulis garis takhta', desc: 'Juru klaim dibayar menulis garis takhta sebagai yang sah: sengketa mereda cepat, tetapi legitimasi dan kesetiaan Bangsawan membayar dan penguasa tertekan.' },
       { id: 'lineageRecognizeBoth', label: 'Akui kedua garis kerabat', desc: 'Kedua garis diakui sah dalam gulungan dinasti: prestise dan kesetiaan Bangsawan naik, legitimasi sedikit turun karena garis takhta jadi kabur.' },
       { id: 'ignore', label: 'Biarkan dua garis berebut sendiri', desc: 'Tidak ada titah; dua garis kerabat terus berebut pengakuan dan balairung makin gelisah.' }];
+    if (kind === 'caravanAudience') return [
+      { id: 'caravanEscort', label: 'Kawal karavan dengan pengawal istana', desc: 'Pengawal berkuda mengawal rute tersibuk negeri musim ini: kemakmuran provinsi gerbang dan kesetiaan Pedagang naik, kas membayar pengawalan.' },
+      { id: 'caravanToll', label: 'Naikkan bea gerbang karavan', desc: 'Setiap karavan yang masuk gerbang membayar bea tambahan: emas masuk kas sekarang, Pedagang dan rakyat gerbang menggerutu.' },
+      { id: 'caravanMap', label: 'Petakan rute dan sumur karavan', desc: 'Nakhoda karavan memetakan jalan, sumur, dan penginapan rute negeri: ilmu dan prestise naik, kas membayar juru peta.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Nakhoda karavan agung kembali ke gerbang kota; karavan negeri berjalan seperti biasa.' }];
+    if (kind === 'migrantShrine') return [
+      { id: 'shrinePermit', label: 'Izinkan rumah ibadah perantau', desc: 'Perantau boleh mendirikan rumah ibadahnya dengan izin tertulis takhta: keresahan provinsi turun dan legitimasi naik, tetapi faksi Pendeta tersinggung.' },
+      { id: 'shrineTax', label: 'Izinkan dengan bea pendirian', desc: 'Izin diberikan sesudah tetua perantau membayar bea pendirian ke kas: emas masuk dan keresahan mereda, Pendeta tetap menggerutu.' },
+      { id: 'shrineRefuse', label: 'Tolak, satu iman di negeri ini', desc: 'Takhta menolak rumah ibadah asing: kesetiaan Pendeta naik, tetapi provinsi perantau memanas dan nama negeri tercoreng di istana tetangga.' },
+      { id: 'ignore', label: 'Biarkan tuntutan itu menggantung', desc: 'Tidak ada titah; tetua perantau dan pendeta istana terus saling menekan di provinsi ini.' }];
     if (kind === 'fisheryAudience') return [
       { id: 'fisherySmokehouse', label: 'Bangun gudang pengasinan istana', desc: 'Gudang pengasinan dan garam istana dibangun di provinsi pesisir teramai: ikan awet masuk lumbung, keamanan pangan pesisir naik, kas membayar.' },
       { id: 'fisheryBoats', label: 'Danai armada perahu rakyat', desc: 'Perahu nelayan rakyat diperbaiki dengan dana istana: pendapatan dagang pesisir dan kesetiaan Pedagang naik, kas membayar.' },
@@ -11204,6 +11216,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextMiningAudience !== 'number') th.nextMiningAudience = now + 34;
     if (typeof th.nextSculptorAudience !== 'number') th.nextSculptorAudience = now + 36;
     if (typeof th.nextClaimScribeAudience !== 'number') th.nextClaimScribeAudience = now + 38;
+    if (typeof th.nextCaravanAudience !== 'number') th.nextCaravanAudience = now + 40;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
     if (!th.historyAt || typeof th.historyAt !== 'object') th.historyAt = {};
     return th;
@@ -14329,6 +14342,56 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextClaimScribeAudience = now + 48;
     return true;
   }
+  /* Audiensi Nakhoda Karavan Agung: rute dagang nyata yang
+   * menyentuh negeri — jumlah rute, volume, rute tersibuk, rute
+   * asing, dan kas semuanya dari state. */
+  function maybeCaravanDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextCaravanAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'caravanAudience'; })) return false;
+    var routes = (state.tradeRoutes || []).filter(function (r) {
+      return r.active !== false &&
+        (r.fromKingdomId === k.id || r.toKingdomId === k.id); });
+    if (!routes.length) { th.nextCaravanAudience = now + 12; return false; }
+    var volume = routes.reduce(function (a, r) {
+      return a + (r.volume || 0); }, 0);
+    var foreign = routes.filter(function (r) {
+      return r.fromKingdomId !== r.toKingdomId; }).length;
+    var busiest = routes.slice().sort(function (a, b) {
+      return (b.volume || 0) - (a.volume || 0); })[0];
+    var fromP = prov(state, busiest.fromProvinceId);
+    var toP = prov(state, busiest.toProvinceId);
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.diplomacy || 0) >
+            (chief.stats.diplomacy || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Nakhoda karavan agung istana';
+    var text = 'Baginda, tali kekang dan muatan karavan negeri saya hitung sendiri. ' +
+      'Rute dagang yang menyentuh negeri ada ' + routes.length +
+      ' rute dengan volume gabungan ' + Math.round(volume) +
+      ', ' + foreign +
+      ' di antaranya menyeberang ke negeri lain. Rute tersibuk dari ' +
+      (fromP ? fromP.name : k.name) + ' ke ' +
+      (toP ? toP.name : k.name) +
+      ', dan kas istana ' + Math.round(k.gold || 0) +
+      ' emas. Kawal karavan negeri, naikkan bea gerbangnya, ' +
+      'atau petakan rute dan sumurnya.';
+    var d = addDecision(state, { kind: 'caravanAudience',
+      key: 'caravanAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '🐫',
+      provinceId: fromP ? fromP.id : k.capitalId,
+      choices: decisionChoices('caravanAudience'),
+      title: 'Audiensi Nakhoda Karavan Agung ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', nakhoda karavan agung istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextCaravanAudience = now + 3; return false; }
+    th.nextCaravanAudience = now + 48;
+    return true;
+  }
   /* Audiensi Kepala Pengasinan & Nelayan Agung: provinsi pesisir,
    * pelabuhan, lumbung, dan keamanan pangan pesisir dari state. */
   function maybeFisheryDecision(state, k, th) {
@@ -14635,7 +14698,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['leatherAudience', maybeLeatherDecision],
       ['miningAudience', maybeMiningDecision],
       ['sculptorAudience', maybeSculptorDecision],
-      ['claimScribeAudience', maybeClaimScribeDecision]
+      ['claimScribeAudience', maybeClaimScribeDecision],
+      ['caravanAudience', maybeCaravanDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -14653,9 +14717,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (!state) return null;
     if (state.version !== 2) migrateState(state);
     var def = byId(EVENT_TYPES, type), p = prov(state, provinceId);
-    /* Plafon event aktif di atas jumlah tipe (91) supaya tipe terakhir
+    /* Plafon event aktif di atas jumlah tipe (92) supaya tipe terakhir
      * tidak mati diam-diam saat dunia ramai. */
-    if (!def || !p || state.events.length >= 96) return null;
+    if (!def || !p || state.events.length >= 98) return null;
     var k = kg(state, p.ownerId);
     /* Pewaris Sakit hanya lahir bila ada pewaris/anak penguasa yang
      * hidup; pewarisnya diikat ke event (field opsional heirId/
@@ -15168,6 +15232,15 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         add('lineageDispute', linStats.deadClaims >= 2 ? 3 : 2);
       }
     }
+    /* Perantau hanya menuntut rumah ibadah di provinsi yang
+     * minoritas imannya sungguhan besar atau dominannya berbeda
+     * dari iman istana pemiliknya. */
+    if (ownerK && ownerK.alive && (p.population || 0) > 0) {
+      ensureProvinceIdentity(state, p);
+      var courtShare = (p.faithShares && p.faithShares[ownerK.faith]) || 0;
+      if (p.faith !== ownerK.faith) add('migrantShrine', 3);
+      else if (100 - courtShare >= 30) add('migrantShrine', 2);
+    }
     /* Tambang hanya runtuh di provinsi bertambang nyata. */
     if (ownerK && ownerK.alive && p.buildings &&
         (p.buildings.mine || 0) >= 1) {
@@ -15565,6 +15638,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
             k.legitimacy = clamp(k.legitimacy - 0.2 * s, 1, 100);
             k.factions.forEach(function (f) {
               if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 0.8 * s, 0, 100); });
+          }
+        } else if (e.type === 'migrantShrine') {
+          p.unrest = clamp(p.unrest + 0.9 * s, 0, 100);
+          if (k && k.alive) {
+            k.legitimacy = clamp(k.legitimacy - 0.25 * s, 1, 100);
+            k.factions.forEach(function (f) {
+              if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 0.8 * s, 0, 100); });
           }
         } else if (e.type === 'whaleStranded') {
           p.unrest = clamp(p.unrest + 1.0 * s, 0, 100);
@@ -16379,6 +16459,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       var desired2 = (weights[key] || 0) / total * 100;
       out[key] = (current[key] || 0) + (desired2 - (current[key] || 0)) * rate;
     }
+    /* Lantai minoritas (audit 01:51 #1): pangsa yang sudah mapan
+     * (>=15%) tidak dihapus asimilasi istana — minoritas iman dan
+     * budaya bertahan sebagai gesekan nyata, bukan pajangan sesaat. */
+    for (key in current) {
+      if ((current[key] || 0) >= 15 && (out[key] || 0) < 15) out[key] = 15;
+    }
     return normalizeShares(out);
   }
   /* Iman menyebar dari tetangga (pasar/pelabuhan mempercepat) dan ditekan
@@ -16419,15 +16505,55 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         cw[k.culture] = (cw[k.culture] || 0) + 0.30 + (b.academy || 0) * 0.35 +
           (b.roads || 0) * 0.18 + (p.capital ? 0.20 : 0);
       }
+      /* Laju asimilasi separuh dari semula (audit 01:51 #1):
+       * provinsi taklukan beriman/budaya lain menyatu dalam
+       * hitungan generasi, bukan hitungan tahun. */
       p.faithShares = blendShares(faith0[p.id], fw,
-        clamp(6 * (0.007 + (b.academy || 0) * 0.0035 + (k ? 0.002 : 0)), 0, 0.164));
+        clamp(3 * (0.007 + (b.academy || 0) * 0.0035 + (k ? 0.002 : 0)), 0, 0.082));
       p.cultureShares = blendShares(culture0[p.id], cw,
-        clamp(6 * (0.0045 + (b.academy || 0) * 0.0018 + (b.roads || 0) * 0.0012), 0, 0.094));
+        clamp(3 * (0.0045 + (b.academy || 0) * 0.0018 + (b.roads || 0) * 0.0012), 0, 0.047));
       syncProvinceIdentity(state, p);
     });
     state.kingdoms.forEach(function (k) {
       updateKingdomUnity(state, k);
-      if (k.alive && kingdomProvinces(state, k.id).length) {
+      /* Istana mengikuti mayoritas (audit 01:51 #1): bila >60%
+       * provinsi negeri beriman/budaya dominan lain selama lima
+       * tahun berturut-turut (10 tick semesteran), label istana
+       * beralih mengikuti mayoritas dengan biaya legitimasi dan
+       * kabar sejarah — identitas negeri tidak lagi beku abadi. */
+      var kProvs = k.alive ? kingdomProvinces(state, k.id) : [];
+      if (k.alive) {
+        if (kProvs.length >= 3) {
+          [['faith', 'faithPressure', 'iman'],
+           ['culture', 'culturePressure', 'budaya']].forEach(function (row) {
+            var counts = {};
+            kProvs.forEach(function (p) {
+              var dom = p[row[0]];
+              if (dom) counts[dom] = (counts[dom] || 0) + 1;
+            });
+            var best = null, bestN = 0;
+            Object.keys(counts).forEach(function (name) {
+              if (counts[name] > bestN) { best = name; bestN = counts[name]; }
+            });
+            if (best && best !== k[row[0]] && bestN / kProvs.length > 0.6) {
+              k[row[1]] = (typeof k[row[1]] === 'number' ? k[row[1]] : 0) + 1;
+              if (k[row[1]] >= 10) {
+                var oldLabel = k[row[0]];
+                k[row[0]] = best;
+                k[row[1]] = 0;
+                k.legitimacy = clamp(k.legitimacy - 4, 1, 100);
+                addHistory(state, 'politik', k.name +
+                  ' beralih ' + row[2] + ' istana dari ' + oldLabel +
+                  ' ke ' + best +
+                  ' mengikuti mayoritas provinsinya; legitimasi membayar peralihan itu.',
+                  k.id, k.dynastyId);
+                updateKingdomUnity(state, k);
+              }
+            } else k[row[1]] = 0;
+          });
+        }
+      }
+      if (k.alive && kProvs.length) {
         /* Kesatuan budaya kini ikut dibaca (dulu pajangan): negeri yang
          * budayanya menyatu lebih mudah diterima, yang terbelah membayar
          * pelan — separuh bobot iman. */
@@ -19937,6 +20063,64 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         if (p) p.unrest = clamp(p.unrest - 2, 0, 100);
         msg = 'Kedua garis kerabat diakui sah dalam gulungan dinasti di ' +
           (p ? p.name : k.name) + '; balairung lega, garis takhta kabur.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'caravanEscort' || choiceId === 'caravanToll' ||
+        choiceId === 'caravanMap') {
+      var cvCh = ch(state, d.characterId);
+      var cvName = cvCh ? cvCh.name : 'Nakhoda karavan agung istana';
+      var cvProv = p || prov(state, k.capitalId);
+      if (choiceId === 'caravanEscort') {
+        payOrCredit(state, k, 60);
+        if (cvProv) {
+          cvProv.prosperity = clamp(cvProv.prosperity + 4, 5, 100);
+          cvProv.unrest = clamp(cvProv.unrest - 2, 0, 100);
+        }
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        msg = 'Pengawal istana mengawal karavan negeri atas daftar rute ' + cvName +
+          '; gerbang kota ramai dan muatan tiba utuh.';
+      } else if (choiceId === 'caravanToll') {
+        k.gold = round1(k.gold + 70);
+        if (cvProv) cvProv.unrest = clamp(cvProv.unrest + 2, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 4, 0, 100); });
+        msg = 'Bea gerbang karavan dinaikkan atas usul ' + cvName +
+          '; kas terisi, saudagar menghitung ulang rute mereka.';
+      } else {
+        payOrCredit(state, k, 45);
+        if (k.tech) k.tech.points = round1((k.tech.points || 0) + 6);
+        k.prestige = (k.prestige || 0) + 4;
+        msg = 'Rute dan sumur karavan negeri dipetakan oleh ' + cvName +
+          '; nakhoda asing mulai meminta salinan petanya.';
+      }
+    } else if (choiceId === 'shrinePermit' || choiceId === 'shrineTax' ||
+        choiceId === 'shrineRefuse') {
+      if (choiceId === 'shrinePermit') {
+        payOrCredit(state, k, 50);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        if (p) p.unrest = clamp(p.unrest - 4, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 3, 0, 100); });
+        msg = 'Rumah ibadah perantau diizinkan berdiri di ' +
+          (p ? p.name : k.name) +
+          ' dengan segel takhta; tetua perantau bersumpah setia.';
+      } else if (choiceId === 'shrineTax') {
+        k.gold = round1(k.gold + 60);
+        if (p) p.unrest = clamp(p.unrest - 2, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty - 2, 0, 100); });
+        msg = 'Izin rumah ibadah perantau di ' + (p ? p.name : k.name) +
+          ' dibayar bea pendirian ke kas istana; kedua pihak menggerutu pelan.';
+      } else {
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        k.reputation = clamp((k.reputation || 62) - 2, 0, 100);
+        if (p) p.unrest = clamp(p.unrest + 5, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pendeta') f.loyalty = clamp(f.loyalty + 5, 0, 100); });
+        msg = 'Tuntutan rumah ibadah perantau ditolak di ' +
+          (p ? p.name : k.name) +
+          '; pendeta istana bersorak, kampung perantau memanas.';
       }
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'fisherySmokehouse' || choiceId === 'fisheryBoats' ||
@@ -29276,6 +29460,48 @@ CivitasI18N.register('ms', 'engine', {
  "Tidak ada titah; dua garis kerabat terus berebut pengakuan dan balairung makin gelisah.": "Tiada titah; dua garis kerabat terus berebut pengiktirafan dan balairung makin gelisah."
 });
 
+CivitasI18N.register('ms', 'engine', {
+ " beralih ": " beralih ",
+ " dengan segel takhta; tetua perantau bersumpah setia.": " dengan meterai takhta; ketua perantau bersumpah setia.",
+ " di antaranya menyeberang ke negeri lain. Rute tersibuk dari ": " di antaranya menyeberangi ke negeri lain. Laluan tersibuk dari ",
+ " dibayar bea pendirian ke kas istana; kedua pihak menggerutu pelan.": " dibayar cukai pendirian ke khazanah istana; kedua-dua pihak merungut perlahan.",
+ " emas. Kawal karavan negeri, naikkan bea gerbangnya, atau petakan rute dan sumurnya.": " emas. Kawal kafilah negeri, naikkan cukai gerbangnya, atau petakan laluan dan periginya.",
+ " istana dari ": " istana dari ",
+ " mengikuti mayoritas provinsinya; legitimasi membayar peralihan itu.": " mengikuti majoriti wilayahnya; legitimasi membayar peralihan itu.",
+ ", dan kas istana ": ", dan khazanah istana ",
+ ", nakhoda karavan agung istana, menghadap langsung di singgasana.": ", nakhoda kafilah agung istana, menghadap terus di singgahsana.",
+ "; gerbang kota ramai dan muatan tiba utuh.": "; gerbang kota sibuk dan muatan tiba utuh.",
+ "; kas terisi, saudagar menghitung ulang rute mereka.": "; khazanah terisi, saudagar mengira semula laluan mereka.",
+ "; nakhoda asing mulai meminta salinan petanya.": "; nakhoda asing mula meminta salinan petanya.",
+ "; pendeta istana bersorak, kampung perantau memanas.": "; paderi istana bersorak, kampung perantau memanas.",
+ "Audiensi Nakhoda Karavan Agung ": "Audiens Nakhoda Kafilah Agung ",
+ "Baginda, tali kekang dan muatan karavan negeri saya hitung sendiri. Rute dagang yang menyentuh negeri ada ": "Tuanku, tali kekang dan muatan kafilah negeri saya kira sendiri. Laluan dagang yang menyentuh negeri ada ",
+ "Bea gerbang karavan dinaikkan atas usul ": "Cukai gerbang kafilah dinaikkan atas usul ",
+ "Biarkan tuntutan itu menggantung": "Biarkan tuntutan itu tergantung",
+ "Izin diberikan sesudah tetua perantau membayar bea pendirian ke kas: emas masuk dan keresahan mereda, Pendeta tetap menggerutu.": "Izin diberikan selepas ketua perantau membayar cukai pendirian ke khazanah: emas masuk dan keresahan reda, Paderi tetap merungut.",
+ "Izin rumah ibadah perantau di ": "Izin rumah ibadat perantau di ",
+ "Izinkan dengan bea pendirian": "Benarkan dengan cukai pendirian",
+ "Izinkan rumah ibadah perantau": "Benarkan rumah ibadat perantau",
+ "Kawal karavan dengan pengawal istana": "Kawal kafilah dengan pengawal istana",
+ "Keluarga perantau yang imannya berbeda dari istana menuntut izin mendirikan rumah ibadah di provinsi ini; pendeta istana menolak, tetua perantau menunggu titah takhta.": "Keluarga perantau yang imannya berbeza dari istana menuntut izin mendirikan rumah ibadat di wilayah ini; paderi istana menolak, ketua perantau menunggu titah takhta.",
+ "Naikkan bea gerbang karavan": "Naikkan cukai gerbang kafilah",
+ "Nakhoda karavan agung istana": "Nakhoda kafilah agung istana",
+ "Nakhoda karavan agung kembali ke gerbang kota; karavan negeri berjalan seperti biasa.": "Nakhoda kafilah agung kembali ke gerbang kota; kafilah negeri berjalan seperti biasa.",
+ "Nakhoda karavan memetakan jalan, sumur, dan penginapan rute negeri: ilmu dan prestise naik, kas membayar juru peta.": "Nakhoda kafilah memetakan jalan, perigi, dan penginapan laluan negeri: ilmu dan prestij naik, khazanah membayar juru peta.",
+ "Pengawal berkuda mengawal rute tersibuk negeri musim ini: kemakmuran provinsi gerbang dan kesetiaan Pedagang naik, kas membayar pengawalan.": "Pengawal berkuda mengawal laluan tersibuk negeri musim ini: kemakmuran wilayah gerbang dan kesetiaan Saudagar naik, khazanah membayar pengawalan.",
+ "Pengawal istana mengawal karavan negeri atas daftar rute ": "Pengawal istana mengawal kafilah negeri atas senarai laluan ",
+ "Perantau boleh mendirikan rumah ibadahnya dengan izin tertulis takhta: keresahan provinsi turun dan legitimasi naik, tetapi faksi Pendeta tersinggung.": "Perantau boleh mendirikan rumah ibadatnya dengan izin bertulis takhta: keresahan wilayah turun dan legitimasi naik, tetapi puak Paderi tersinggung.",
+ "Perantau Menuntut Rumah Ibadah": "Perantau Menuntut Rumah Ibadat",
+ "Petakan rute dan sumur karavan": "Petakan laluan dan perigi kafilah",
+ "Rumah ibadah perantau diizinkan berdiri di ": "Rumah ibadat perantau dibenarkan berdiri di ",
+ "Rute dan sumur karavan negeri dipetakan oleh ": "Laluan dan perigi kafilah negeri dipetakan oleh ",
+ "Setiap karavan yang masuk gerbang membayar bea tambahan: emas masuk kas sekarang, Pedagang dan rakyat gerbang menggerutu.": "Setiap kafilah yang masuk gerbang membayar cukai tambahan: emas masuk khazanah sekarang, Saudagar dan rakyat gerbang merungut.",
+ "Takhta menolak rumah ibadah asing: kesetiaan Pendeta naik, tetapi provinsi perantau memanas dan nama negeri tercoreng di istana tetangga.": "Takhta menolak rumah ibadat asing: kesetiaan Paderi naik, tetapi wilayah perantau memanas dan nama negeri tercemar di istana jiran.",
+ "Tidak ada titah; tetua perantau dan pendeta istana terus saling menekan di provinsi ini.": "Tiada titah; ketua perantau dan paderi istana terus saling menekan di wilayah ini.",
+ "Tolak, satu iman di negeri ini": "Tolak, satu iman di negeri ini",
+ "Tuntutan rumah ibadah perantau ditolak di ": "Tuntutan rumah ibadat perantau ditolak di "
+});
+
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui".
    Melayu Malaysia baku kerajaan: cukai, kos, akaun, kata laluan, tetapan,
@@ -29602,7 +29828,6 @@ CivitasI18N.register('ms', 'ui', {
   "Admin hanya untuk email admin yang direservasi.": "Pentadbir hanya untuk e-mel pentadbir yang ditempah.",
   "Admin sudah diaktifkan.": "Pentadbir sudah diaktifkan.",
   "Administrasi istana": "Pentadbiran istana",
-  "Adopsi Pewaris": "Pengambilan Pewaris Angkat",
   "Agenda hari ini: ": "Agenda hari ini: ",
   "agresi ": "pencerobohan ",
   "Agu": "Ogo",
@@ -32261,6 +32486,42 @@ CivitasI18N.register('ms', 'ui', {
  "Sedang berperang; penundukan diputuskan di meja damai": "Sedang berperang; penundukan diputuskan di meja damai",
  "Tidak ada negeri pada saringan ini.": "Tiada negeri pada tapisan ini.",
  "Vasalkan · hadiah ": "Jadikan naungan · hadiah "
+});
+
+CivitasI18N.register('ms', 'ui', {
+ " bervolume ": " bervolum ",
+ " dengan selisih harga ": " dengan perbezaan harga ",
+ " di antaranya menyeberang ke negeri lain. ": " di antaranya menyeberangi ke negeri lain. ",
+ " emas, dibayar dari ": " emas, dibayar dari ",
+ " orang hidup) dan tidak pernah diblokir. ": " orang hidup) dan tidak pernah disekat. ",
+ " rute dengan volume gabungan ": " laluan dengan volum gabungan ",
+ ", dan adopsi berikutnya berjeda 12 bulan. ": ", dan pengambilan angkat berikutnya berjeda 12 bulan. ",
+ "Adopsi gratis karena dinasti nyaris punah (": "Pengambilan angkat percuma kerana dinasti hampir pupus (",
+ "Adopsi Pewaris Ini?": "Ambil Pewaris Angkat Ini?",
+ "Adopsi Pewaris · ": "Pengambilan Pewaris Angkat · ",
+ "Adopsi resmi berharga ": "Pengambilan angkat rasmi berharga ",
+ "Anak angkat itu menjadi pewaris sah dinasti seketika.": "Anak angkat itu menjadi pewaris sah dinasti serta-merta.",
+ "Belum ada rute yang tercatat menyentuh negeri ini. ": "Belum ada laluan yang tercatat menyentuh negeri ini. ",
+ "berkabung ": "berkabung ",
+ "Buku Rute & Karavan": "Buku Laluan & Kafilah",
+ "emas kurang": "emas tidak cukup",
+ "gratis, dinasti nyaris punah": "percuma, dinasti hampir pupus",
+ "Istana akan menikahkanmu seketika dengan bangsawan lokal acak — bukan calon pinangan pilihanmu di Calon Pernikahan. ": "Istana akan mengahwinkanmu serta-merta dengan bangsawan tempatan rawak — bukan calon pinangan pilihanmu di Calon Perkahwinan. ",
+ "Istana Carikan Pasangan?": "Istana Carikan Pasangan?",
+ "jeda ": "jeda ",
+ "Kerabat patungan membiayai upacaranya karena dinasti nyaris punah. ": "Kerabat berkongsi membiayai upacaranya kerana dinasti hampir pupus. ",
+ "masih terlalu muda": "masih terlalu muda",
+ "Nakhoda Karavan Agung": "Nakhoda Kafilah Agung",
+ "patungan kerabat": "kongsi kerabat",
+ "Pengawalan, bea gerbang, dan peta rute diputuskan di Audiensi Nakhoda Karavan Agung.": "Pengawalan, cukai gerbang, dan peta laluan diputuskan di Audiens Nakhoda Kafilah Agung.",
+ "rute dagang menyentuh negeri": "laluan dagang menyentuh negeri",
+ "Rute dagang yang menyentuh negeri ada ": "Laluan dagang yang menyentuh negeri ada ",
+ "Rute terlemah dari ": "Laluan terlemah dari ",
+ "Rute tersibuk dari ": "Laluan tersibuk dari ",
+ "Sesudah pasangan wafat ada masa berkabung 12 bulan sebelum istana mencarikan pasangan lagi.": "Selepas pasangan wafat ada tempoh berkabung 12 bulan sebelum istana mencarikan pasangan lagi.",
+ "Upacara berharga ": "Upacara berharga ",
+ "Ya, Adopsi Pewaris": "Ya, Ambil Pewaris Angkat",
+ "Ya, Carikan Pasangan": "Ya, Carikan Pasangan"
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -36397,6 +36658,48 @@ CivitasI18N.register('en', 'engine', {
  "Tidak ada titah; dua garis kerabat terus berebut pengakuan dan balairung makin gelisah.": "No decree; the two lines of kin keep contesting recognition and the hall grows more restless."
 });
 
+CivitasI18N.register('en', 'engine', {
+ " beralih ": " shifted its ",
+ " dengan segel takhta; tetua perantau bersumpah setia.": " under the throne's seal; the migrant elders swore loyalty.",
+ " di antaranya menyeberang ke negeri lain. Rute tersibuk dari ": " of them crossing into other realms. The busiest route runs from ",
+ " dibayar bea pendirian ke kas istana; kedua pihak menggerutu pelan.": " paid a founding toll into the palace treasury; both sides grumbled quietly.",
+ " emas. Kawal karavan negeri, naikkan bea gerbangnya, atau petakan rute dan sumurnya.": " gold. Escort the realm's caravans, raise their gate toll, or map their routes and wells.",
+ " istana dari ": " from ",
+ " mengikuti mayoritas provinsinya; legitimasi membayar peralihan itu.": " following the majority of its provinces; legitimacy paid for the change.",
+ ", dan kas istana ": ", and the palace treasury holds ",
+ ", nakhoda karavan agung istana, menghadap langsung di singgasana.": ", grand caravan master of the palace, stands in person before the throne.",
+ "; gerbang kota ramai dan muatan tiba utuh.": "; the city gate bustled and the cargo arrived whole.",
+ "; kas terisi, saudagar menghitung ulang rute mereka.": "; the treasury filled while merchants recalculated their routes.",
+ "; nakhoda asing mulai meminta salinan petanya.": "; foreign caravan masters began asking for copies of the map.",
+ "; pendeta istana bersorak, kampung perantau memanas.": "; palace priests cheered while the migrant quarter heated up.",
+ "Audiensi Nakhoda Karavan Agung ": "Audience with Grand Caravan Master ",
+ "Baginda, tali kekang dan muatan karavan negeri saya hitung sendiri. Rute dagang yang menyentuh negeri ada ": "Majesty, I have counted the realm's caravan reins and cargo myself. Trade routes touching the realm number ",
+ "Bea gerbang karavan dinaikkan atas usul ": "The caravan gate toll was raised at the proposal of ",
+ "Biarkan tuntutan itu menggantung": "Let the demand hang",
+ "Izin diberikan sesudah tetua perantau membayar bea pendirian ke kas: emas masuk dan keresahan mereda, Pendeta tetap menggerutu.": "Permission is granted after the migrant elders pay a founding toll to the treasury: gold comes in and unrest eases, though the Priests still grumble.",
+ "Izin rumah ibadah perantau di ": "Permission for the migrants' house of worship in ",
+ "Izinkan dengan bea pendirian": "Permit it with a founding toll",
+ "Izinkan rumah ibadah perantau": "Permit the migrants' house of worship",
+ "Kawal karavan dengan pengawal istana": "Escort the caravans with palace guards",
+ "Keluarga perantau yang imannya berbeda dari istana menuntut izin mendirikan rumah ibadah di provinsi ini; pendeta istana menolak, tetua perantau menunggu titah takhta.": "Migrant families whose faith differs from the court's demand permission to build a house of worship in this province; palace priests refuse, and the migrant elders await the throne's decree.",
+ "Naikkan bea gerbang karavan": "Raise the caravan gate toll",
+ "Nakhoda karavan agung istana": "Grand caravan master of the palace",
+ "Nakhoda karavan agung kembali ke gerbang kota; karavan negeri berjalan seperti biasa.": "The grand caravan master returns to the city gate; the realm's caravans run as usual.",
+ "Nakhoda karavan memetakan jalan, sumur, dan penginapan rute negeri: ilmu dan prestise naik, kas membayar juru peta.": "The caravan master maps the realm's roads, wells, and inns: knowledge and prestige rise, the treasury pays the mapmakers.",
+ "Pengawal berkuda mengawal rute tersibuk negeri musim ini: kemakmuran provinsi gerbang dan kesetiaan Pedagang naik, kas membayar pengawalan.": "Mounted guards escort the realm's busiest route this season: the gate province's prosperity and Merchant loyalty rise, the treasury pays for the escort.",
+ "Pengawal istana mengawal karavan negeri atas daftar rute ": "Palace guards escorted the realm's caravans by the route list of ",
+ "Perantau boleh mendirikan rumah ibadahnya dengan izin tertulis takhta: keresahan provinsi turun dan legitimasi naik, tetapi faksi Pendeta tersinggung.": "The migrants may build their house of worship under the throne's written permit: provincial unrest falls and legitimacy rises, but the Priest faction is offended.",
+ "Perantau Menuntut Rumah Ibadah": "Migrants Demand a House of Worship",
+ "Petakan rute dan sumur karavan": "Map the caravan routes and wells",
+ "Rumah ibadah perantau diizinkan berdiri di ": "The migrants' house of worship was permitted to stand in ",
+ "Rute dan sumur karavan negeri dipetakan oleh ": "The realm's caravan routes and wells were mapped by ",
+ "Setiap karavan yang masuk gerbang membayar bea tambahan: emas masuk kas sekarang, Pedagang dan rakyat gerbang menggerutu.": "Every caravan entering the gate pays an extra toll: gold enters the treasury now, Merchants and gate folk grumble.",
+ "Takhta menolak rumah ibadah asing: kesetiaan Pendeta naik, tetapi provinsi perantau memanas dan nama negeri tercoreng di istana tetangga.": "The throne refuses a foreign house of worship: Priest loyalty rises, but the migrant province heats up and the realm's name is stained at neighbouring courts.",
+ "Tidak ada titah; tetua perantau dan pendeta istana terus saling menekan di provinsi ini.": "No decree; migrant elders and palace priests keep pressuring each other in this province.",
+ "Tolak, satu iman di negeri ini": "Refuse — one faith in this realm",
+ "Tuntutan rumah ibadah perantau ditolak di ": "The migrants' demand for a house of worship was refused in "
+});
+
 /* CIVITAS: DYNASTIES — kamus English / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui"
    (jangan karang kunci, jangan ubah kunci; "where"/"dyn" di sana konteksnya).
@@ -37099,7 +37402,6 @@ CivitasI18N.register('en', 'ui', {
   "Belum ada pewaris yang jelas. ": "No clear heir yet. ",
   "Dinasti tidak boleh padam karena sepi: cari pasangan atau adopsi pewaris sah kapan pun.": "A dynasty must not fade for want of kin: seek a spouse or adopt a lawful heir at any time.",
   "Cari Pasangan": "Seek a Spouse",
-  "Adopsi Pewaris": "Adopt an Heir",
   "Pohon Keluarga": "Family Tree",
   " tahun": " years",
   "wafat ": "died ",
@@ -39480,6 +39782,42 @@ CivitasI18N.register('en', 'ui', {
  "Sedang berperang; penundukan diputuskan di meja damai": "At war; subjugation is decided at the peace table",
  "Tidak ada negeri pada saringan ini.": "No realms under this filter.",
  "Vasalkan · hadiah ": "Vassalize · gift of "
+});
+
+CivitasI18N.register('en', 'ui', {
+ " bervolume ": " with volume ",
+ " dengan selisih harga ": " with a price margin of ",
+ " di antaranya menyeberang ke negeri lain. ": " of them crossing into other realms. ",
+ " emas, dibayar dari ": " gold, paid from ",
+ " orang hidup) dan tidak pernah diblokir. ": " people alive) and is never blocked. ",
+ " rute dengan volume gabungan ": " routes with a combined volume of ",
+ ", dan adopsi berikutnya berjeda 12 bulan. ": ", and the next adoption waits 12 months. ",
+ "Adopsi gratis karena dinasti nyaris punah (": "Adoption is free because the dynasty is nearly extinct (",
+ "Adopsi Pewaris Ini?": "Adopt This Heir?",
+ "Adopsi Pewaris · ": "Adopt an Heir · ",
+ "Adopsi resmi berharga ": "Official adoption costs ",
+ "Anak angkat itu menjadi pewaris sah dinasti seketika.": "The adopted child becomes the dynasty's lawful heir at once.",
+ "Belum ada rute yang tercatat menyentuh negeri ini. ": "No route is yet recorded touching this realm. ",
+ "berkabung ": "mourning ",
+ "Buku Rute & Karavan": "Book of Routes & Caravans",
+ "emas kurang": "not enough gold",
+ "gratis, dinasti nyaris punah": "free, dynasty nearly extinct",
+ "Istana akan menikahkanmu seketika dengan bangsawan lokal acak — bukan calon pinangan pilihanmu di Calon Pernikahan. ": "The palace will marry you at once to a random local noble — not a suitor of your choosing among the Marriage Candidates. ",
+ "Istana Carikan Pasangan?": "Have the Palace Find a Spouse?",
+ "jeda ": "wait ",
+ "Kerabat patungan membiayai upacaranya karena dinasti nyaris punah. ": "Relatives share the ceremony's cost because the dynasty is nearly extinct. ",
+ "masih terlalu muda": "still too young",
+ "Nakhoda Karavan Agung": "Grand Caravan Master",
+ "patungan kerabat": "relatives share the cost",
+ "Pengawalan, bea gerbang, dan peta rute diputuskan di Audiensi Nakhoda Karavan Agung.": "Escorts, gate tolls, and route maps are decided at the Audience with the Grand Caravan Master.",
+ "rute dagang menyentuh negeri": "trade routes touch the realm",
+ "Rute dagang yang menyentuh negeri ada ": "Trade routes touching the realm number ",
+ "Rute terlemah dari ": "The weakest route runs from ",
+ "Rute tersibuk dari ": "The busiest route runs from ",
+ "Sesudah pasangan wafat ada masa berkabung 12 bulan sebelum istana mencarikan pasangan lagi.": "After a spouse dies there is a 12-month mourning period before the palace finds another spouse.",
+ "Upacara berharga ": "The ceremony costs ",
+ "Ya, Adopsi Pewaris": "Yes, Adopt the Heir",
+ "Ya, Carikan Pasangan": "Yes, Find a Spouse"
 });
 
 /* CIVITAS: DYNASTIES — kamus English / map (Corinth Interactive)
@@ -43628,6 +43966,48 @@ CivitasI18N.register('zh', 'engine', {
  "Tidak ada titah; dua garis kerabat terus berebut pengakuan dan balairung makin gelisah.": "没有旨意；两支亲族血脉继续争夺承认，大厅愈发不安。"
 });
 
+CivitasI18N.register('zh', 'engine', {
+ " beralih ": "改换",
+ " dengan segel takhta; tetua perantau bersumpah setia.": "，盖有王座印玺；移民长老宣誓效忠。",
+ " di antaranya menyeberang ke negeri lain. Rute tersibuk dari ": "条通往他国。最繁忙的路线从",
+ " dibayar bea pendirian ke kas istana; kedua pihak menggerutu pelan.": "，向宫廷国库缴纳了建庙费；双方都低声抱怨。",
+ " emas. Kawal karavan negeri, naikkan bea gerbangnya, atau petakan rute dan sumurnya.": "金币。请护送王国商队、提高城门税，或绘制其路线与水井图。",
+ " istana dari ": "从",
+ " mengikuti mayoritas provinsinya; legitimasi membayar peralihan itu.": "，顺应其省份的多数；合法性为此转变付出了代价。",
+ ", dan kas istana ": "，宫廷国库有",
+ ", nakhoda karavan agung istana, menghadap langsung di singgasana.": "，宫廷商队总管，亲自来到王座前觐见。",
+ "; gerbang kota ramai dan muatan tiba utuh.": "；城门热闹，货物完好抵达。",
+ "; kas terisi, saudagar menghitung ulang rute mereka.": "；国库充盈，商人们重新计算路线。",
+ "; nakhoda asing mulai meminta salinan petanya.": "；外国商队首领开始索要地图副本。",
+ "; pendeta istana bersorak, kampung perantau memanas.": "；宫廷祭司欢呼，移民聚居区却愈发躁动。",
+ "Audiensi Nakhoda Karavan Agung ": "商队总管觐见：",
+ "Baginda, tali kekang dan muatan karavan negeri saya hitung sendiri. Rute dagang yang menyentuh negeri ada ": "陛下，王国商队的缰绳与货物我已亲自清点。途经王国的贸易路线共有",
+ "Bea gerbang karavan dinaikkan atas usul ": "商队城门税已按提议提高，提议者是",
+ "Biarkan tuntutan itu menggantung": "让诉求悬而未决",
+ "Izin diberikan sesudah tetua perantau membayar bea pendirian ke kas: emas masuk dan keresahan mereda, Pendeta tetap menggerutu.": "移民长老向国库缴纳建庙费后获准：金币入账、民怨平息，但祭司仍在抱怨。",
+ "Izin rumah ibadah perantau di ": "移民礼拜场所的许可，地点在",
+ "Izinkan dengan bea pendirian": "收费许可",
+ "Izinkan rumah ibadah perantau": "允许移民建礼拜场所",
+ "Kawal karavan dengan pengawal istana": "派宫廷卫队护送商队",
+ "Keluarga perantau yang imannya berbeda dari istana menuntut izin mendirikan rumah ibadah di provinsi ini; pendeta istana menolak, tetua perantau menunggu titah takhta.": "信仰与宫廷不同的移民家庭要求在此省修建礼拜场所；宫廷祭司反对，移民长老等待王座的旨意。",
+ "Naikkan bea gerbang karavan": "提高商队城门税",
+ "Nakhoda karavan agung istana": "宫廷商队总管",
+ "Nakhoda karavan agung kembali ke gerbang kota; karavan negeri berjalan seperti biasa.": "商队总管返回城门；王国商队照常运行。",
+ "Nakhoda karavan memetakan jalan, sumur, dan penginapan rute negeri: ilmu dan prestise naik, kas membayar juru peta.": "商队首领绘制王国的道路、水井与客栈图：学识与威望上升，国库支付绘图者。",
+ "Pengawal berkuda mengawal rute tersibuk negeri musim ini: kemakmuran provinsi gerbang dan kesetiaan Pedagang naik, kas membayar pengawalan.": "骑兵卫队本季护送王国最繁忙的路线：城门省份繁荣与商人忠诚上升，国库支付护送费用。",
+ "Pengawal istana mengawal karavan negeri atas daftar rute ": "宫廷卫队按路线清单护送王国商队，清单出自",
+ "Perantau boleh mendirikan rumah ibadahnya dengan izin tertulis takhta: keresahan provinsi turun dan legitimasi naik, tetapi faksi Pendeta tersinggung.": "移民可凭王座书面许可修建礼拜场所：省份民怨下降、合法性上升，但祭司派系感到冒犯。",
+ "Perantau Menuntut Rumah Ibadah": "移民要求建礼拜场所",
+ "Petakan rute dan sumur karavan": "绘制商队路线与水井图",
+ "Rumah ibadah perantau diizinkan berdiri di ": "移民礼拜场所获准建于",
+ "Rute dan sumur karavan negeri dipetakan oleh ": "王国商队路线与水井已绘成图，绘图者是",
+ "Setiap karavan yang masuk gerbang membayar bea tambahan: emas masuk kas sekarang, Pedagang dan rakyat gerbang menggerutu.": "每支进城商队缴纳额外税费：金币即刻入国库，商人与城门百姓抱怨。",
+ "Takhta menolak rumah ibadah asing: kesetiaan Pendeta naik, tetapi provinsi perantau memanas dan nama negeri tercoreng di istana tetangga.": "王座拒绝外国礼拜场所：祭司忠诚上升，但移民省份躁动，王国名声在邻国宫廷受损。",
+ "Tidak ada titah; tetua perantau dan pendeta istana terus saling menekan di provinsi ini.": "没有旨意；移民长老与宫廷祭司在此省持续相互施压。",
+ "Tolak, satu iman di negeri ini": "拒绝——本国只有一个信仰",
+ "Tuntutan rumah ibadah perantau ditolak di ": "移民建礼拜场所的诉求被拒绝，地点在"
+});
+
 /* CIVITAS: DYNASTIES — kamus 中文 / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui"
    (jangan karang kunci, jangan ubah kunci; "where"/"dyn" di sana konteksnya).
@@ -43961,7 +44341,6 @@ CivitasI18N.register('zh', 'ui', {
   "Admin hanya untuk email admin yang direservasi.": "管理员仅限预留的管理员邮箱。",
   "Admin sudah diaktifkan.": "管理员已激活。",
   "Administrasi istana": "王宫行政",
-  "Adopsi Pewaris": "收养继承人",
   "Agenda hari ini: ": "今日议程：",
   "agresi ": "侵略 ",
   "Agu": "8月",
@@ -46667,6 +47046,42 @@ CivitasI18N.register('zh', 'ui', {
  "Sedang berperang; penundukan diputuskan di meja damai": "交战中；臣服在和平谈判桌决定",
  "Tidak ada negeri pada saringan ini.": "此筛选下没有王国。",
  "Vasalkan · hadiah ": "使其臣服 · 礼物"
+});
+
+CivitasI18N.register('zh', 'ui', {
+ " bervolume ": "，货量",
+ " dengan selisih harga ": "，价差",
+ " di antaranya menyeberang ke negeri lain. ": "条通往他国。",
+ " emas, dibayar dari ": "金币，由",
+ " orang hidup) dan tidak pernah diblokir. ": "人健在），且永不受阻。",
+ " rute dengan volume gabungan ": "条路线，总货量",
+ ", dan adopsi berikutnya berjeda 12 bulan. ": "，下一次收养需间隔12个月。",
+ "Adopsi gratis karena dinasti nyaris punah (": "因王朝几近绝嗣，收养免费（",
+ "Adopsi Pewaris Ini?": "收养这位继承人？",
+ "Adopsi Pewaris · ": "收养继承人 · ",
+ "Adopsi resmi berharga ": "正式收养需",
+ "Anak angkat itu menjadi pewaris sah dinasti seketika.": "养子将立即成为王朝的合法继承人。",
+ "Belum ada rute yang tercatat menyentuh negeri ini. ": "尚无途经本国的路线记录。",
+ "berkabung ": "守丧",
+ "Buku Rute & Karavan": "路线与商队之书",
+ "emas kurang": "金币不足",
+ "gratis, dinasti nyaris punah": "免费，王朝几近绝嗣",
+ "Istana akan menikahkanmu seketika dengan bangsawan lokal acak — bukan calon pinangan pilihanmu di Calon Pernikahan. ": "宫廷将立即让你与一位随机本地贵族成婚——不是你在婚姻候选人中挑选的对象。",
+ "Istana Carikan Pasangan?": "让宫廷寻找配偶？",
+ "jeda ": "间隔",
+ "Kerabat patungan membiayai upacaranya karena dinasti nyaris punah. ": "因王朝几近绝嗣，亲族分担仪式费用。",
+ "masih terlalu muda": "年龄太小",
+ "Nakhoda Karavan Agung": "商队总管",
+ "patungan kerabat": "亲族分担",
+ "Pengawalan, bea gerbang, dan peta rute diputuskan di Audiensi Nakhoda Karavan Agung.": "护送、城门税与路线图在商队总管觐见时决定。",
+ "rute dagang menyentuh negeri": "贸易路线途经本国",
+ "Rute dagang yang menyentuh negeri ada ": "途经本国的贸易路线共有",
+ "Rute terlemah dari ": "最弱的路线从",
+ "Rute tersibuk dari ": "最繁忙的路线从",
+ "Sesudah pasangan wafat ada masa berkabung 12 bulan sebelum istana mencarikan pasangan lagi.": "配偶去世后需守丧12个月，宫廷才会再寻配偶。",
+ "Upacara berharga ": "仪式需",
+ "Ya, Adopsi Pewaris": "是，收养继承人",
+ "Ya, Carikan Pasangan": "是，寻找配偶"
 });
 
 /* CIVITAS: DYNASTIES — kamus 中文 / map (Corinth Interactive)
@@ -53219,13 +53634,73 @@ function wayOutHTML() {
       '<p>' + (k && !heir ? 'Belum ada pewaris yang jelas. ' : '') +
       'Dinasti tidak boleh padam karena sepi: cari pasangan atau adopsi pewaris sah kapan pun.</p>' +
       '<div class="btn-row">' +
-      (c && !c.spouseId ? '<button class="btn primary" data-act="engine" data-type="seekSpouse">Cari Pasangan</button>' : '') +
-      '<button class="btn light" data-act="engine" data-type="adoptHeir">Adopsi Pewaris</button>' +
+      (c && !c.spouseId ? seekSpouseBtnHTML('primary') : '') +
+      adoptHeirBtnHTML('light') +
       '<button class="btn light" data-act="tab" data-v="dynasty">Pohon Keluarga</button></div></div>';
   }
   return out;
 }
 
+/* Cari Pasangan & Adopsi Pewaris berangka persis mesin (audit UI
+ * 01:51 #1): dulu empat tempat tombolnya bisu harga padahal mesin
+ * menagih sungguhan dan hasilnya permanen. Satu pembuat tombol
+ * bersama: label menyebut biaya, tombol nonaktif menyebut alasan
+ * (berkabung/jeda/emas kurang/terlalu muda), pengecualian anti-buntu
+ * dinasti kecil dinyatakan di label. */
+function livingDynastyCount() {
+  return (S.characters || []).filter(function (x) {
+    return x.alive && String(x.dynastyId) === String(S.player.dynastyId);
+  }).length;
+}
+function seekSpouseCost() {
+  var k = myKingdom();
+  return 60 + (k ? provsOf(k.id).length * 5 : 0);
+}
+function seekSpouseBlock() {
+  var c = me(), k = myKingdom(), cost = seekSpouseCost();
+  var living = livingDynastyCount();
+  var now = S.date.year * 12 + S.date.month;
+  if (c && age(c) < 16) return 'masih terlalu muda';
+  if (living > 2 && c && typeof c.spouseDiedAt === 'number' &&
+      now - c.spouseDiedAt < 12)
+    return 'berkabung ' + (12 - (now - c.spouseDiedAt)) + ' bulan lagi';
+  if (living > 2 && !(k && k.gold >= cost) &&
+      (S.player.personalGold || 0) < cost) return 'emas kurang';
+  return '';
+}
+function seekSpouseBtnHTML(cls, label) {
+  var cost = seekSpouseCost(), block = seekSpouseBlock();
+  var living = livingDynastyCount();
+  var text = (label || 'Cari Pasangan') + ' · ' +
+    (living <= 2 ? 'patungan kerabat' : num(cost) + ' emas') +
+    (block ? ' (' + block + ')' : '');
+  return '<button class="btn ' + cls + '" data-act="engine" ' +
+    'data-type="seekSpouse"' + (block ? ' disabled' : '') + '>' +
+    text + '</button>';
+}
+function adoptHeirCost() {
+  var mine = livingDynastyCount();
+  return mine <= 3 ? 0 : 50 + (mine - 3) * 15;
+}
+function adoptHeirBlock() {
+  var mine = livingDynastyCount(), cost = adoptHeirCost(), k = myKingdom();
+  var now = S.date.year * 12 + S.date.month;
+  var at = S.player.actionAt && S.player.actionAt.adoptHeir;
+  if (mine > 3 && typeof at === 'number' && now - at < 12)
+    return 'jeda ' + (12 - (now - at)) + ' bulan lagi';
+  if (cost && (S.player.personalGold || 0) < cost && !(k && k.gold >= cost))
+    return 'emas kurang';
+  return '';
+}
+function adoptHeirBtnHTML(cls) {
+  var cost = adoptHeirCost(), block = adoptHeirBlock();
+  var text = 'Adopsi Pewaris · ' +
+    (cost ? num(cost) + ' emas' : 'gratis, dinasti nyaris punah') +
+    (block ? ' (' + block + ')' : '');
+  return '<button class="btn ' + cls + '" data-act="engine" ' +
+    'data-type="adoptHeir"' + (block ? ' disabled' : '') + '>' +
+    text + '</button>';
+}
 function personLine(c, note) {
   if (!c) return '<p class="muted">—</p>';
   return '<div class="row-item clickable" tabindex="0" role="button" data-act="char" data-id="' + esc(c.id) + '">' + portrait(c) +
@@ -56398,8 +56873,9 @@ function marriageHTML(limit) {
             'Lihat Semua ' + all.length + ' Calon di Dinasti</button></div>' : '')
       : '<div class="empty">Belum ada calon yang tersedia di catatan dunia. ' +
         'Jalankan waktu, atau biarkan istana mencarikan pasangan.</div>' +
-        '<div class="btn-row"><button class="btn primary" data-act="engine" ' +
-        'data-type="seekSpouse">Istana Carikan Pasangan</button></div>') +
+        '<div class="btn-row">' +
+        seekSpouseBtnHTML('primary', 'Istana Carikan Pasangan') +
+        '</div>') +
     '</div>';
 }
 function blockadesHTML() {
@@ -57060,8 +57536,8 @@ function viewKingdom() {
   '</div><div class="stack">' +
     '<div class="panel"><h2>Penguasa &amp; Pewaris</h2>' + personLine(byId(S.characters, k.rulerId), 'penguasa') +
     (heir ? personLine(heir, 'pewaris') : '<div class="note warn">Belum ada pewaris jelas.</div>') +
-    '<div class="btn-row"><button class="btn light" data-act="engine" data-type="adoptHeir">Adopsi Pewaris</button>' +
-    (me() && !me().spouseId ? '<button class="btn light" data-act="engine" data-type="seekSpouse">Cari Pasangan</button>' : '') +
+    '<div class="btn-row">' + adoptHeirBtnHTML('light') +
+    (me() && !me().spouseId ? seekSpouseBtnHTML('light') : '') +
     '</div></div>' +
     '<div class="panel"><h2>Faksi Istana</h2>' + factionsHTML(k) + '</div>' +
     '<div class="panel"><h2>Kabar Terbaru</h2>' + newsHTML(7, true) + '</div>' +
@@ -57881,8 +58357,8 @@ function viewDynasty() {
     ' generasi · ' + num(st.totalMembers) + ' nama · prestise ' + num(d && d.prestige) + '</div>' +
     (d && d.motto ? '<div class="chronicle"><i>“' + esc(d.motto) + '”</i></div>' : '') + '</div></div>' +
     '<div class="btn-row">' +
-    (me() && !me().spouseId ? '<button class="btn primary" data-act="engine" data-type="seekSpouse">Cari Pasangan</button>' : '') +
-    '<button class="btn light" data-act="engine" data-type="adoptHeir">Adopsi Pewaris</button></div>' +
+    (me() && !me().spouseId ? seekSpouseBtnHTML('primary') : '') +
+    adoptHeirBtnHTML('light') + '</div>' +
     '<p class="small muted">Geser silsilah ke samping dan ke bawah. Ketuk nama mana pun untuk membuka lembarnya. ' +
     'Bingkai marun adalah kamu; bingkai emas adalah penguasa yang sedang bertakhta.</p>' +
     ((marriage || education) ? '<div class="filters dynasty-jumps">' +
@@ -58160,6 +58636,7 @@ function viewEconomy() {
     '</div></div>' + seasonGranaryBookHTML(k) + seasonCalendarHTML(k) + gateBookHTML(k) +
     waterBookHTML(k) + forestBookHTML(k) + honeyBookHTML(k) +
     stockBookHTML(k) + glassBookHTML(k) + leatherBookHTML(k) + miningBookHTML(k) +
+    routeBookHTML(k) +
     priceBoardHTML(k) +
     economySprintHTML(k) + '</div>';
 }
@@ -59212,7 +59689,7 @@ function viewPolitics() {
         }).join('') + '</select>' +
         '<button class="btn light" data-act="appoint" data-p="' + esc(p.id) + '">Angkat</button></div>';
     }).join('') : '<p class="small muted">Belum ada kerabat dewasa. Adopsi pewaris atau tunggu generasi berikutnya.</p>' +
-      '<div class="btn-row"><button class="btn light" data-act="engine" data-type="adoptHeir">Adopsi Pewaris</button></div>') +
+      '<div class="btn-row">' + adoptHeirBtnHTML('light') + '</div>') +
     '</div>' + governorTenureBookHTML(k, pool) + prisonerBookHTML(k) +
     feastBookHTML(k) + fireBookHTML(k) + weaverBookHTML(k) +
     visitBookHTML(k) + ambitionBookHTML(k) + monumentBookHTML(k) +
@@ -59252,6 +59729,48 @@ function monumentBookHTML(k) {
       : '') +
     'Ukiran nama, patung semasa hidup, dan lelang bengkel diputuskan di ' +
     'Audiensi Kepala Pemahat Agung.</p></div>';
+}
+/* Buku Rute & Karavan: rute dagang nyata yang menyentuh negeri —
+ * jumlah, volume gabungan, rute asing, rute tersibuk dan terlemah,
+ * dan selisih harga rute tersibuk, supaya Audiensi Nakhoda Karavan
+ * Agung terbaca angkanya sebelum titah dipilih. */
+function routeBookHTML(k) {
+  if (!k) return '';
+  var routes = arrOf(S.tradeRoutes).filter(function (r) {
+    return r.active !== false &&
+      (String(r.fromKingdomId) === String(k.id) ||
+       String(r.toKingdomId) === String(k.id));
+  });
+  var volume = routes.reduce(function (a, r) { return a + (r.volume || 0); }, 0);
+  var foreign = routes.filter(function (r) {
+    return String(r.fromKingdomId) !== String(r.toKingdomId); }).length;
+  var sorted = routes.slice().sort(function (a, b) {
+    return (b.volume || 0) - (a.volume || 0); });
+  var busiest = sorted[0], weakest = sorted[sorted.length - 1];
+  var provName = function (id) {
+    var p = byId(S.provinces, id);
+    return p ? p.name : 'negeri jauh';
+  };
+  return '<div class="panel" id="route-book"><h2>Buku Rute &amp; Karavan</h2>' +
+    '<p class="small muted">Rute dagang yang menyentuh negeri ada ' +
+    num(routes.length) + ' rute dengan volume gabungan ' +
+    num(Math.round(volume)) + ', ' + num(foreign) +
+    ' di antaranya menyeberang ke negeri lain. ' +
+    (busiest
+      ? 'Rute tersibuk dari ' + esc(provName(busiest.fromProvinceId)) +
+        ' ke ' + esc(provName(busiest.toProvinceId)) +
+        ' bervolume ' + num(Math.round(busiest.volume || 0)) +
+        (typeof busiest.priceMargin === 'number'
+          ? ' dengan selisih harga ' + num(busiest.priceMargin) + ' persen'
+          : '') + '. '
+      : 'Belum ada rute yang tercatat menyentuh negeri ini. ') +
+    (weakest && weakest !== busiest
+      ? 'Rute terlemah dari ' + esc(provName(weakest.fromProvinceId)) +
+        ' ke ' + esc(provName(weakest.toProvinceId)) +
+        ' bervolume ' + num(Math.round(weakest.volume || 0)) + '. '
+      : '') +
+    'Pengawalan, bea gerbang, dan peta rute diputuskan di ' +
+    'Audiensi Nakhoda Karavan Agung.</p></div>';
 }
 /* Buku Armada & Galangan: kapal melawan provinsi pesisir dan
  * pelabuhan nyata, mesin pengepungan melawan titik jenuh bonusnya
@@ -59473,7 +59992,8 @@ var AUDIENCE_BOOK = [
   ['leatherAudience', 'Kepala Pengrajin Kulit', 'provinsi berpasar atau berbengkel hidup'],
   ['miningAudience', 'Kepala Penambang Agung', 'provinsi bertambang atau berbesi-beremas hidup'],
   ['sculptorAudience', 'Kepala Pemahat Agung', 'monumen berdiri atau prestise negeri hidup'],
-  ['claimScribeAudience', 'Juru Klaim & Silsilah Agung', 'dinasti memegang klaim takhta tertulis']
+  ['claimScribeAudience', 'Juru Klaim & Silsilah Agung', 'dinasti memegang klaim takhta tertulis'],
+  ['caravanAudience', 'Nakhoda Karavan Agung', 'rute dagang menyentuh negeri']
 ];
 /* Buku Sumpah Perlindungan: riwayat sumpah vasal pemain sendiri —
  * tuan, lama sumpah, bonus diterima, upeti yang sungguh terbayar,
@@ -60685,6 +61205,40 @@ document.addEventListener('click', function (ev) {
             });
           break;
         }
+      }
+      if (type === 'seekSpouse' || type === 'adoptHeir') {
+        var sk = myKingdom();
+        if (type === 'seekSpouse') {
+          var sCost = seekSpouseCost(), sLiving = livingDynastyCount();
+          confirmSheet('Istana Carikan Pasangan?',
+            'Istana akan menikahkanmu seketika dengan bangsawan lokal ' +
+            'acak — bukan calon pinangan pilihanmu di Calon Pernikahan. ' +
+            (sLiving <= 2
+              ? 'Kerabat patungan membiayai upacaranya karena dinasti nyaris punah. '
+              : 'Upacara berharga ' + num(sCost) + ' emas, dibayar dari ' +
+                (sk && sk.gold >= sCost ? 'kas kerajaan' : 'emas pribadimu') +
+                '. ') +
+            'Sesudah pasangan wafat ada masa berkabung 12 bulan sebelum ' +
+            'istana mencarikan pasangan lagi.',
+            'Ya, Carikan Pasangan', function () {
+              doAction({ type: 'seekSpouse' }); updateMusic();
+            });
+        } else {
+          var aCost = adoptHeirCost(), aMine = livingDynastyCount();
+          confirmSheet('Adopsi Pewaris Ini?',
+            (aCost
+              ? 'Adopsi resmi berharga ' + num(aCost) + ' emas, dibayar dari ' +
+                ((S.player.personalGold || 0) >= aCost
+                  ? 'emas pribadimu' : 'kas kerajaan') +
+                ', dan adopsi berikutnya berjeda 12 bulan. '
+              : 'Adopsi gratis karena dinasti nyaris punah (' +
+                num(aMine) + ' orang hidup) dan tidak pernah diblokir. ') +
+            'Anak angkat itu menjadi pewaris sah dinasti seketika.',
+            'Ya, Adopsi Pewaris', function () {
+              doAction({ type: 'adoptHeir' }); updateMusic();
+            });
+        }
+        break;
       }
       closeDialog(); doAction({ type: type }); updateMusic(); break;
     }
