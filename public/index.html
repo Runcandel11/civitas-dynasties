@@ -1639,7 +1639,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'fishRain', name: 'Hujan Ikan di Pelabuhan', icon: '🐠', desc: 'Badai laut mengangkat kawanan ikan dan menjatuhkannya di dermaga dan atap kampung pesisir; pangan gratis bertebaran, tetapi bau busuk dan jaring rusak menunggu titah takhta.' },
     { id: 'beeSwarm', name: 'Sarang Lebah di Menara Lonceng', icon: '🐝', desc: 'Kawanan lebah bersarang di menara lonceng provinsi ini; madunya manis untuk dapur istana, tetapi lonceng yang berdentang membuat lebah mengamuk dan pasar di bawahnya sepi.' },
     { id: 'wildHorses', name: 'Kawanan Kuda Liar Turun ke Ladang', icon: '🐴', desc: 'Kawanan kuda liar turun dari padang tinggi ke ladang provinsi ini; kuda-kudanya kuat untuk kavaleri istana, tetapi injakannya merusak tanaman dan petani menunggu titah takhta.' },
-    { id: 'glassFurnaceBlast', name: 'Tungku Kaca Meledak di Bengkel Kota', icon: '🔥', desc: 'Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.' }
+    { id: 'glassFurnaceBlast', name: 'Tungku Kaca Meledak di Bengkel Kota', icon: '🔥', desc: 'Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.' },
+    { id: 'leatherRot', name: 'Kulit Busuk di Gudang Penyamakan', icon: '🐂', desc: 'Tumpukan kulit mentah di gudang penyamakan membusuk dan baunya menekan pasar kota; pengrajin kulit, gilda, dan rakyat menunggu titah takhta sebelum penyakit menyebar.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -5704,6 +5705,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         var govStale = govTenure > 180
           ? Math.min(6, (govTenure - 180) / 60) : 0;
         var targetUnrest = (k.taxRate * 150 - 8 + p.scarcity * 0.55 +
+          /* Pangan rawan memanaskan keresahan nyata (audit 21:51:
+           * kuras lumbung total dulu nyaris tanpa risiko). */
+          clamp((35 - food) * 0.25, 0, 9) +
           (62 - k.legitimacy) * 0.35 + k.warExhaustion * 0.35 +
           (p.cityTier || 0) * 2.5 -
           p.infrastructure * 0.10 - calm + govStale +
@@ -10466,7 +10470,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     freeLandDispute: 4, scholarWorkPublished: 3, prisonerFamily: 3,
     uninvitedGuest: 2, marketFire: 2, foreignWeaver: 3,
     sacredTreeFallen: 2, irrigationBreach: 3, whaleStranded: 2, skyStone: 2,
-    fishRain: 2, beeSwarm: 2, wildHorses: 2, glassFurnaceBlast: 2 };
+    fishRain: 2, beeSwarm: 2, wildHorses: 2, glassFurnaceBlast: 2,
+    leatherRot: 2 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -10480,7 +10485,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'spicePriceCrash', 'vassalCharter', 'granaryRats', 'warWidowsPetition',
     'horsePlague', 'rainBridgeBreak', 'lateDecree', 'vassalTributeLate',
     'freeLandDispute', 'prisonerFamily', 'uninvitedGuest', 'marketFire',
-    'irrigationBreach', 'glassFurnaceBlast'];
+    'irrigationBreach', 'glassFurnaceBlast', 'leatherRot'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -10752,6 +10757,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'glassGuildPays', label: 'Gilda kaca menanggung kerugiannya', desc: 'Gilda kaca membayar sendiri gudang yang terbakar dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.' },
       { id: 'glassStoneFurnace', label: 'Bangun tungku batu baru yang aman', desc: 'Tungku batu baru dibangun jauh dari gudang kayu: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.' },
       { id: 'ignore', label: 'Biarkan api tungku membesar', desc: 'Tidak ada titah; api tungku menjalar ke gudang barang dan pasar makin gelisah.' }];
+    if (kind === 'leatherAudience') return [
+      { id: 'leatherFundTannery', label: 'Danai penyamakan kulit istana', desc: 'Penyamakan kulit istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.' },
+      { id: 'leatherGuildCharter', label: 'Piagam gilda kulit negeri', desc: 'Gilda kulit menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, pengrajin kulit rakyat menggerutu.' },
+      { id: 'leatherArmyBoots', label: 'Sepatu dan perisai kulit untuk pasukan', desc: 'Pengrajin kulit istana membuat sepatu, sabuk, dan perisai kulit pasukan: mutu pasukan dan legitimasi naik, kas membayar.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala pengrajin kulit pulang ke penyamakannya; kulit negeri tetap urusan bengkel rakyat.' }];
+    if (kind === 'leatherRot') return [
+      { id: 'leatherBurn', label: 'Bakar kulit busuk dengan kas istana', desc: 'Kulit busuk dibakar jauh dari pasar dan gudang dibersihkan: keresahan turun dan pasar selamat, kas membayar.' },
+      { id: 'leatherGuildPays', label: 'Gilda kulit menanggung kerugiannya', desc: 'Gilda kulit membayar sendiri pembersihan gudang dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.' },
+      { id: 'leatherNewPits', label: 'Bangun lubang samak baru yang bersih', desc: 'Lubang samak baru dibangun jauh dari sumur kota: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.' },
+      { id: 'ignore', label: 'Biarkan kulit busuk menekan pasar', desc: 'Tidak ada titah; bau kulit busuk menyebar dan pasar makin gelisah.' }];
     if (kind === 'fisheryAudience') return [
       { id: 'fisherySmokehouse', label: 'Bangun gudang pengasinan istana', desc: 'Gudang pengasinan dan garam istana dibangun di provinsi pesisir teramai: ikan awet masuk lumbung, keamanan pangan pesisir naik, kas membayar.' },
       { id: 'fisheryBoats', label: 'Danai armada perahu rakyat', desc: 'Perahu nelayan rakyat diperbaiki dengan dana istana: pendapatan dagang pesisir dan kesetiaan Pedagang naik, kas membayar.' },
@@ -11026,8 +11041,9 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextBeeAudience !== 'number') th.nextBeeAudience = now + 26;
     if (typeof th.nextMillAudience !== 'number') th.nextMillAudience = now + 28;
     if (typeof th.nextGlassAudience !== 'number') th.nextGlassAudience = now + 30;
+    if (typeof th.nextLeatherAudience !== 'number') th.nextLeatherAudience = now + 32;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
-    if (!th.historyAt) th.historyAt = {};
+    if (!th.historyAt || typeof th.historyAt !== 'object') th.historyAt = {};
     return th;
   }
   /* Sejarah aksi rapat mandiri: hanya yang penting, dan berjedah supaya
@@ -13973,6 +13989,53 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextGlassAudience = now + 48;
     return true;
   }
+  /* Audiensi Kepala Pengrajin Kulit Istana: provinsi berpasar/
+   * berbengkel, stok barang, dan kemakmuran dari state nyata. */
+  function maybeLeatherDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextLeatherAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'leatherAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var shops = provs.filter(function (x) {
+      return x.buildings && ((x.buildings.market || 0) >= 1 ||
+        (x.buildings.workshop || 0) >= 1); });
+    if (!shops.length) { th.nextLeatherAudience = now + 12; return false; }
+    var best = shops.slice().sort(function (a, b) {
+      return (((b.buildings.market || 0) + (b.buildings.workshop || 0)) -
+        ((a.buildings.market || 0) + (a.buildings.workshop || 0))) ||
+        (b.population || 0) - (a.population || 0); })[0];
+    var marketTotal = provs.reduce(function (a, x) {
+      return a + ((x.buildings && x.buildings.market) || 0) +
+        ((x.buildings && x.buildings.workshop) || 0); }, 0);
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.stewardship || 0) >
+            (chief.stats.stewardship || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala pengrajin kulit istana';
+    var text = 'Baginda, penyamakan kulit negeri saya periksa sendiri. ' +
+      'Provinsi pasar teramai ' + best.name +
+      ' kemakmurannya ' + Math.round(best.prosperity || 0) +
+      ' dari seratus, tingkat pasar dan bengkel negeri ' + marketTotal +
+      ', stok barang provinsi itu ' +
+      Math.round((best.stocks && best.stocks.goods) || 0) +
+      '. Danai penyamakan kulit istana, segel piagam gilda kulit, ' +
+      'atau buat sepatu dan perisai kulit untuk pasukan.';
+    var d = addDecision(state, { kind: 'leatherAudience',
+      key: 'leatherAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '🐂',
+      provinceId: best.id,
+      choices: decisionChoices('leatherAudience'),
+      title: 'Audiensi Kepala Pengrajin Kulit Istana ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala pengrajin kulit dan penyamakan istana, menghadap langsung di singgasana.' });
+    if (!d) { th.nextLeatherAudience = now + 3; return false; }
+    th.nextLeatherAudience = now + 48;
+    return true;
+  }
   /* Audiensi Kepala Pengasinan & Nelayan Agung: provinsi pesisir,
    * pelabuhan, lumbung, dan keamanan pangan pesisir dari state. */
   function maybeFisheryDecision(state, k, th) {
@@ -14275,7 +14338,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['saltAudience', maybeSaltDecision],
       ['beeAudience', maybeBeeDecision],
       ['millAudience', maybeMillDecision],
-      ['glassAudience', maybeGlassDecision]
+      ['glassAudience', maybeGlassDecision],
+      ['leatherAudience', maybeLeatherDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -14776,6 +14840,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         ((p.buildings.market || 0) >= 1 ||
          (p.buildings.workshop || 0) >= 1)) {
       add('glassFurnaceBlast', (p.buildings.workshop || 0) >= 2 ? 3 : 2);
+      add('leatherRot', (p.buildings.workshop || 0) >= 2 ? 3 : 2);
     }
     /* Paus hanya terdampar di pantai provinsi pesisir nyata. */
     if (ownerK && ownerK.alive && p.coastal) {
@@ -15148,6 +15213,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.prosperity = clamp(p.prosperity - 0.5 * s, 5, 100);
           if (p.stocks) p.stocks.goods =
             Math.max(0, (p.stocks.goods || 0) * (1 - 0.04 * s));
+        } else if (e.type === 'leatherRot') {
+          p.unrest = clamp(p.unrest + 0.8 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.4 * s, 5, 100);
+          if (p.stocks) p.stocks.goods =
+            Math.max(0, (p.stocks.goods || 0) * (1 - 0.03 * s));
         } else if (e.type === 'whaleStranded') {
           p.unrest = clamp(p.unrest + 1.0 * s, 0, 100);
           p.foodSecurity = clamp((p.foodSecurity || 60) - 0.8 * s, 0, 100);
@@ -17054,6 +17124,26 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         /* Beli pangan saat rawan, secukupnya dan tidak menguras kas. */
         if (k.granary < need * 0.55 && k.gold > 120 && chance(state, 0.45)) {
           buyGrainInto(state, k, Math.min(need * 0.7, (k.gold - 70) / Math.max(0.3, state.market.prices.grain)));
+        }
+        /* AI menjual surplus lumbung seperti pemain (audit 21:51:
+         * AI dulu menimbun 2,4-3,8x kebutuhan sampai membusuk).
+         * Plafon/harga sama dengan sellGrain pemain: sebulan =
+         * kebutuhan, 80% harga pasar, sisakan 1,5x kebutuhan. */
+        if (k.granary > need * 1.8 && chance(state, 0.5)) {
+          var aiSell = Math.min(Math.max(50, Math.round(need)),
+            Math.floor(k.granary - need * 1.5));
+          if (aiSell >= 20) {
+            var aiGain = Math.round(aiSell *
+              state.market.prices.grain * 0.8);
+            k.granary = round1(k.granary - aiSell);
+            k.gold = round1(k.gold + aiGain);
+            state.market.prices.grain = Math.max(0.2,
+              round1(state.market.prices.grain *
+                (1 - Math.min(0.08, aiSell / 4000)) * 10) / 10);
+            throneHistory(state, k, 'aiSell:' + k.id, 'ekonomi',
+              k.name + ' menjual surplus lumbung: ' + aiSell +
+              ' pangan seharga ' + aiGain + ' emas ke pasar dunia.', 24);
+          }
         }
         /* Embargo musuh perang, cabut saat damai. */
         warsNow.forEach(function (w) {
@@ -19225,6 +19315,63 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         }
         msg = 'Tungku batu baru berdiri di ' + (p ? p.name : k.name) +
           ' jauh dari gudang kayu; kaca negeri menyala lebih aman.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'leatherFundTannery' || choiceId === 'leatherGuildCharter' ||
+        choiceId === 'leatherArmyBoots') {
+      var ltCh = ch(state, d.characterId);
+      var ltName = ltCh ? ltCh.name : 'Kepala pengrajin kulit istana';
+      var ltProv = p || prov(state, k.capitalId);
+      if (choiceId === 'leatherFundTannery') {
+        payOrCredit(state, k, 70);
+        if (ltProv) {
+          ltProv.infrastructure = clamp((ltProv.infrastructure || 0) + 2, 0, 100);
+          ltProv.prosperity = clamp(ltProv.prosperity + 3, 5, 100);
+          if (ltProv.stocks) ltProv.stocks.goods =
+            round2((ltProv.stocks.goods || 0) + 15);
+        }
+        msg = 'Penyamakan kulit istana didanai atas daftar kulit ' + ltName +
+          '; kulit negeri pertama keluar sebelum musim dagang.';
+      } else if (choiceId === 'leatherGuildCharter') {
+        k.gold = round1(k.gold + 55);
+        if (ltProv) ltProv.unrest = clamp(ltProv.unrest + 2, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+        msg = 'Piagam gilda kulit negeri disegel atas usul ' + ltName +
+          '; bea piagam masuk kas, pengrajin kulit rakyat menggerutu.';
+      } else {
+        payOrCredit(state, k, 50);
+        k.quality = clamp((k.quality || 50) + 2, 35, 95);
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        msg = 'Sepatu dan perisai kulit pasukan dibuat atas rancangan ' + ltName +
+          '; barisan istana melangkah lebih rapi di alun-alun.';
+      }
+    } else if (choiceId === 'leatherBurn' || choiceId === 'leatherGuildPays' ||
+        choiceId === 'leatherNewPits') {
+      if (choiceId === 'leatherBurn') {
+        payOrCredit(state, k, 45);
+        if (p) {
+          p.unrest = clamp(p.unrest - 2, 0, 100);
+          p.prosperity = clamp(p.prosperity + 1, 5, 100);
+        }
+        msg = 'Kulit busuk ' + (p ? p.name : k.name) +
+          ' dibakar regu istana; pasar selamat sebelum penyakit menyebar.';
+      } else if (choiceId === 'leatherGuildPays') {
+        k.gold = round1(k.gold + 35);
+        if (p) p.prosperity = clamp(p.prosperity - 2, 5, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 4, 0, 100); });
+        msg = 'Gilda kulit ' + (p ? p.name : k.name) +
+          ' menanggung sendiri pembersihan gudang; kas menerima ganti ruginya.';
+      } else {
+        payOrCredit(state, k, 95);
+        if (p) {
+          p.infrastructure = clamp((p.infrastructure || 0) + 3, 0, 100);
+          p.prosperity = clamp(p.prosperity + 3, 5, 100);
+          p.unrest = clamp(p.unrest - 2, 0, 100);
+        }
+        msg = 'Lubang samak baru berdiri di ' + (p ? p.name : k.name) +
+          ' jauh dari sumur kota; kulit negeri disamak lebih bersih.';
       }
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'fisherySmokehouse' || choiceId === 'fisheryBoats' ||
@@ -28389,7 +28536,43 @@ CivitasI18N.register('ms', 'engine', {
   "Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.": "Tungku kaca bengkel bandar meletup dan apinya menjalar ke gudang barang; pembuat kaca, persatuan, dan rakyat pasar menunggu titah takhta sebelum api membesar.",
   "Tungku kaca istana didanai atas daftar tungku ": "Tungku kaca istana didanai atas senarai tungku ",
   "Tungku kaca istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.": "Tungku kaca istana didanai di wilayah pasar paling ramai: infrastruktur, kemakmuran, dan stok barang naik, perbendaharaan membayar.",
-  "Tungku Kaca Meledak di Bengkel Kota": "Tungku Kaca Meletup di Bengkel Bandar"
+  "Tungku Kaca Meledak di Bengkel Kota": "Tungku Kaca Meletup di Bengkel Bandar",
+  " dibakar regu istana; pasar selamat sebelum penyakit menyebar.": " dibakar pasukan istana; pasar selamat sebelum penyakit merebak.",
+  " jauh dari sumur kota; kulit negeri disamak lebih bersih.": " jauh dari perigi bandar; kulit negeri disamak lebih bersih.",
+  " menanggung sendiri pembersihan gudang; kas menerima ganti ruginya.": " menanggung sendiri pembersihan gudang; perbendaharaan menerima ganti ruginya.",
+  " menjual surplus lumbung: ": " menjual lebihan jelapang: ",
+  ", kepala pengrajin kulit dan penyamakan istana, menghadap langsung di singgasana.": ", ketua pengrajin kulit dan penyamakan istana, menghadap langsung di singgahsana.",
+  ". Danai penyamakan kulit istana, segel piagam gilda kulit, atau buat sepatu dan perisai kulit untuk pasukan.": ". Danai penyamakan kulit istana, meterai piagam persatuan kulit, atau buat kasut dan perisai kulit untuk pasukan.",
+  "; barisan istana melangkah lebih rapi di alun-alun.": "; barisan istana melangkah lebih kemas di dataran bandar.",
+  "; bea piagam masuk kas, pengrajin kulit rakyat menggerutu.": "; duti piagam masuk perbendaharaan, pengrajin kulit rakyat merungut.",
+  "; kulit negeri pertama keluar sebelum musim dagang.": "; kulit negeri pertama keluar sebelum musim dagangan.",
+  "aiSell:": "aiSell:",
+  "Audiensi Kepala Pengrajin Kulit Istana ": "Menghadap Ketua Pengrajin Kulit Istana ",
+  "Baginda, penyamakan kulit negeri saya periksa sendiri. Provinsi pasar teramai ": "Baginda, penyamakan kulit negeri saya periksa sendiri. Wilayah pasar paling ramai ",
+  "Bakar kulit busuk dengan kas istana": "Bakar kulit busuk dengan perbendaharaan istana",
+  "Bangun lubang samak baru yang bersih": "Bina lubang samak baharu yang bersih",
+  "Biarkan kulit busuk menekan pasar": "Biarkan kulit busuk menekan pasar",
+  "Danai penyamakan kulit istana": "Danai penyamakan kulit istana",
+  "Gilda kulit ": "Persatuan kulit ",
+  "Gilda kulit membayar sendiri pembersihan gudang dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.": "Persatuan kulit membayar sendiri pembersihan gudang dan menyetor ganti rugi ke istana: perbendaharaan bertambah, kesetiaan Pedagang turun.",
+  "Gilda kulit menanggung kerugiannya": "Persatuan kulit menanggung kerugiannya",
+  "Gilda kulit menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, pengrajin kulit rakyat menggerutu.": "Persatuan kulit menerima piagam istana dan membayar duti piagam: perbendaharaan dan kesetiaan Pedagang naik, pengrajin kulit rakyat merungut.",
+  "Kepala pengrajin kulit istana": "Ketua pengrajin kulit istana",
+  "Kepala pengrajin kulit pulang ke penyamakannya; kulit negeri tetap urusan bengkel rakyat.": "Ketua pengrajin kulit pulang ke penyamakannya; kulit negeri tetap urusan bengkel rakyat.",
+  "Kulit busuk ": "Kulit busuk ",
+  "Kulit Busuk di Gudang Penyamakan": "Kulit Busuk di Gudang Penyamakan",
+  "Kulit busuk dibakar jauh dari pasar dan gudang dibersihkan: keresahan turun dan pasar selamat, kas membayar.": "Kulit busuk dibakar jauh dari pasar dan gudang dibersihkan: keresahan turun dan pasar selamat, perbendaharaan membayar.",
+  "Lubang samak baru berdiri di ": "Lubang samak baharu berdiri di ",
+  "Lubang samak baru dibangun jauh dari sumur kota: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "Lubang samak baharu dibina jauh dari perigi bandar: infrastruktur dan kemakmuran wilayah naik, perbendaharaan membayar mahal.",
+  "Pengrajin kulit istana membuat sepatu, sabuk, dan perisai kulit pasukan: mutu pasukan dan legitimasi naik, kas membayar.": "Pengrajin kulit istana membuat kasut, tali pinggang, dan perisai kulit pasukan: mutu pasukan dan keabsahan naik, perbendaharaan membayar.",
+  "Penyamakan kulit istana didanai atas daftar kulit ": "Penyamakan kulit istana didanai atas senarai kulit ",
+  "Penyamakan kulit istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.": "Penyamakan kulit istana didanai di wilayah pasar paling ramai: infrastruktur, kemakmuran, dan stok barang naik, perbendaharaan membayar.",
+  "Piagam gilda kulit negeri": "Piagam persatuan kulit negeri",
+  "Piagam gilda kulit negeri disegel atas usul ": "Piagam persatuan kulit negeri dimeterai atas usul ",
+  "Sepatu dan perisai kulit pasukan dibuat atas rancangan ": "Kasut dan perisai kulit pasukan dibuat atas rancangan ",
+  "Sepatu dan perisai kulit untuk pasukan": "Kasut dan perisai kulit untuk pasukan",
+  "Tidak ada titah; bau kulit busuk menyebar dan pasar makin gelisah.": "Tiada titah; bau kulit busuk merebak dan pasar makin gelisah.",
+  "Tumpukan kulit mentah di gudang penyamakan membusuk dan baunya menekan pasar kota; pengrajin kulit, gilda, dan rakyat menunggu titah takhta sebelum penyakit menyebar.": "Longgokan kulit mentah di gudang penyamakan membusuk dan baunya menekan pasar bandar; pengrajin kulit, persatuan, dan rakyat menunggu titah takhta sebelum penyakit merebak."
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -28401,6 +28584,7 @@ CivitasI18N.registerPatterns('ms', [
   [' menaklukkan {0} dari {1} setelah pengepungan.',
    ' menakluki {0} daripada {1} selepas pengepungan.']
 ]);
+
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui".
@@ -30496,7 +30680,6 @@ CivitasI18N.register('ms', 'ui', {
   " tenggat lain yang lebih lama.": " tenggat lain yang lebih lama.",
   " tetangga darat lain tercatat di meja ini.": " jiran darat lain tercatat di meja ini.",
   "ada alasan perang": "ada alasan perang",
-  "Bayar Tebusan · 60 emas": "Bayar Tebusan · 60 emas",
   "Belum ada provinsi untuk dibaca.": "Belum ada wilayah untuk dibaca.",
   "Buku Musim & Lumbung": "Buku Musim & Jelapang",
   "Harga pangan dunia": "Harga pangan dunia",
@@ -30510,8 +30693,6 @@ CivitasI18N.register('ms', 'ui', {
   "Rata-rata keamanan pangan": "Purata keselamatan pangan",
   "Redam Kerusuhan (": "Redam Kerusuhan (",
   "Tawanan di negerimu bisa dibebaskan gratis; kerabat dinasti yang ditawan asing bisa ditebus 60 emas dari emas pribadi, kas, atau 25 pengaruh. Yang paling lama ditawan di atas.": "Tawanan di negeri anda boleh dibebaskan percuma; kerabat dinasti yang ditawan asing boleh ditebus 60 emas daripada emas peribadi, perbendaharaan, atau 25 pengaruh. Yang paling lama ditawan di atas.",
-  "Tebus Diriku · 60 emas": "Tebus Diri · 60 emas",
-  "Tebus · 60 emas": "Tebus · 60 emas",
   "Tidak ada krisis pangan berjalan di negeri ini.": "Tiada krisis pangan berjalan di negeri ini.",
   " (kas harus di atas 40)": " (perbendaharaan mesti melebihi 40)",
   " / 110 · jeda 3 bulan.": " / 110 · jeda 3 bulan.",
@@ -31296,8 +31477,22 @@ CivitasI18N.register('ms', 'ui', {
   "pasar+bengkel ": "pasar+bengkel ",
   "provinsi berpasar atau berbengkel hidup": "wilayah berpasar atau berbengkel hidup",
   "Provinsi kaca negeri ": "Wilayah kaca negeri ",
-  "Provinsi pasar teramai kini ": "Wilayah pasar paling ramai kini "
+  "Provinsi pasar teramai kini ": "Wilayah pasar paling ramai kini ",
+  " ikut habis)": " ikut habis)",
+  ", yang pertama dilaporkan kepala pengrajin kulit di singgasana.": ", yang pertama dilaporkan ketua pengrajin kulit di singgahsana.",
+  "25 pengaruh": "25 pengaruh",
+  "60 emas kas kerajaan": "60 emas perbendaharaan kerajaan",
+  "60 emas pribadi (tersisa ": "60 emas peribadi (berbaki ",
+  "; penyamakan istana, piagam gilda, dan perlengkapan kulit pasukan diputuskan di Audiensi Kepala Pengrajin Kulit. ": "; penyamakan istana, piagam persatuan, dan kelengkapan kulit pasukan diputuskan semasa Menghadap Ketua Pengrajin Kulit. ",
+  "Bayar Tebusan · ": "Bayar Tebusan · ",
+  "Belum ada provinsi kulit untuk menyamak kulitnya.": "Belum ada wilayah kulit untuk menyamak kulitnya.",
+  "Buku Kulit & Penyamakan": "Buku Kulit & Penyamakan",
+  "patungan kerabat (emas pribadi ": "kutipan saudara-mara (emas peribadi ",
+  "Provinsi kulit negeri ": "Wilayah kulit negeri ",
+  "Tebus Diriku · ": "Tebus Diriku · ",
+  "Tebus · ": "Tebus · "
 });
+
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map".
@@ -35242,7 +35437,43 @@ CivitasI18N.register('en', 'engine', {
   "Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.": "A city workshop's glass furnace has exploded and its fire is spreading to the goods warehouses; glassmakers, the guild, and market folk await the throne's decree before the fire grows.",
   "Tungku kaca istana didanai atas daftar tungku ": "The palace glass furnace was funded on the furnace list of ",
   "Tungku kaca istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.": "The palace glass furnace is funded in the busiest market province: infrastructure, prosperity, and goods stock rise; the treasury pays.",
-  "Tungku Kaca Meledak di Bengkel Kota": "Glass Furnace Explodes in a City Workshop"
+  "Tungku Kaca Meledak di Bengkel Kota": "Glass Furnace Explodes in a City Workshop",
+  " dibakar regu istana; pasar selamat sebelum penyakit menyebar.": " was burned by palace crews; the market was saved before sickness spread.",
+  " jauh dari sumur kota; kulit negeri disamak lebih bersih.": " far from the town wells; the realm's leather is now tanned more cleanly.",
+  " menanggung sendiri pembersihan gudang; kas menerima ganti ruginya.": " bore the warehouse cleaning itself; the treasury received its compensation.",
+  " menjual surplus lumbung: ": " sold granary surplus: ",
+  ", kepala pengrajin kulit dan penyamakan istana, menghadap langsung di singgasana.": ", chief of the palace leatherworkers and tannery, appears in person at the throne.",
+  ". Danai penyamakan kulit istana, segel piagam gilda kulit, atau buat sepatu dan perisai kulit untuk pasukan.": ". Fund the palace tannery, seal a leather guild charter, or make leather boots and shields for the army.",
+  "; barisan istana melangkah lebih rapi di alun-alun.": "; the palace ranks march more neatly across the square.",
+  "; bea piagam masuk kas, pengrajin kulit rakyat menggerutu.": "; the charter fee entered the treasury, and common leatherworkers grumble.",
+  "; kulit negeri pertama keluar sebelum musim dagang.": "; the realm's first leather came out before the trading season.",
+  "aiSell:": "aiSell:",
+  "Audiensi Kepala Pengrajin Kulit Istana ": "Audience with the Palace Chief Leatherworker ",
+  "Baginda, penyamakan kulit negeri saya periksa sendiri. Provinsi pasar teramai ": "Your Majesty, I inspected the realm's tannery myself. The busiest market province ",
+  "Bakar kulit busuk dengan kas istana": "Burn the rotten leather with palace funds",
+  "Bangun lubang samak baru yang bersih": "Build new clean tanning pits",
+  "Biarkan kulit busuk menekan pasar": "Let the rotten leather press on the market",
+  "Danai penyamakan kulit istana": "Fund the palace tannery",
+  "Gilda kulit ": "The leather guild of ",
+  "Gilda kulit membayar sendiri pembersihan gudang dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.": "The leather guild pays for the warehouse cleaning itself and deposits compensation to the palace: the treasury grows, Merchant loyalty falls.",
+  "Gilda kulit menanggung kerugiannya": "The leather guild bears its own loss",
+  "Gilda kulit menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, pengrajin kulit rakyat menggerutu.": "The leather guild receives a palace charter and pays the charter fee: treasury and Merchant loyalty rise, common leatherworkers grumble.",
+  "Kepala pengrajin kulit istana": "Palace chief leatherworker",
+  "Kepala pengrajin kulit pulang ke penyamakannya; kulit negeri tetap urusan bengkel rakyat.": "The chief leatherworker returns to his tannery; the realm's leather remains the people's workshops' affair.",
+  "Kulit busuk ": "The rotten leather of ",
+  "Kulit Busuk di Gudang Penyamakan": "Rotten Leather in the Tannery Warehouse",
+  "Kulit busuk dibakar jauh dari pasar dan gudang dibersihkan: keresahan turun dan pasar selamat, kas membayar.": "The rotten leather is burned far from the market and the warehouse cleaned: unrest falls and the market is saved, the treasury pays.",
+  "Lubang samak baru berdiri di ": "New tanning pits stand in ",
+  "Lubang samak baru dibangun jauh dari sumur kota: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "New tanning pits are built far from the town wells: provincial infrastructure and prosperity rise, the treasury pays dearly.",
+  "Pengrajin kulit istana membuat sepatu, sabuk, dan perisai kulit pasukan: mutu pasukan dan legitimasi naik, kas membayar.": "Palace leatherworkers make boots, belts, and leather shields for the army: troop quality and legitimacy rise, the treasury pays.",
+  "Penyamakan kulit istana didanai atas daftar kulit ": "The palace tannery was funded on the leather list of ",
+  "Penyamakan kulit istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.": "The palace tannery is funded in the busiest market province: infrastructure, prosperity, and goods stock rise, the treasury pays.",
+  "Piagam gilda kulit negeri": "Charter for the realm's leather guild",
+  "Piagam gilda kulit negeri disegel atas usul ": "The realm's leather guild charter was sealed at the proposal of ",
+  "Sepatu dan perisai kulit pasukan dibuat atas rancangan ": "Army leather boots and shields were made to the design of ",
+  "Sepatu dan perisai kulit untuk pasukan": "Leather boots and shields for the army",
+  "Tidak ada titah; bau kulit busuk menyebar dan pasar makin gelisah.": "No decree; the stench of rotten leather spreads and the market grows more restless.",
+  "Tumpukan kulit mentah di gudang penyamakan membusuk dan baunya menekan pasar kota; pengrajin kulit, gilda, dan rakyat menunggu titah takhta sebelum penyakit menyebar.": "Piles of raw hides in the tannery warehouse are rotting and their stench presses on the town market; leatherworkers, the guild, and the people await the throne's decree before sickness spreads."
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -35277,6 +35508,7 @@ CivitasI18N.registerPatterns('en', [
   [' menaklukkan {0} dari {1} setelah pengepungan.',
    ' conquered {0} from {1} after a siege.']
 ]);
+
 
 /* CIVITAS: DYNASTIES — kamus English / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui"
@@ -37413,7 +37645,6 @@ CivitasI18N.register('en', 'ui', {
   " tenggat lain yang lebih lama.": " more deadlines lie further off.",
   " tetangga darat lain tercatat di meja ini.": " more land neighbours are recorded at this desk.",
   "ada alasan perang": "a war cause exists",
-  "Bayar Tebusan · 60 emas": "Pay Ransom · 60 gold",
   "Belum ada provinsi untuk dibaca.": "No province to read yet.",
   "Buku Musim & Lumbung": "Book of Seasons & Granary",
   "Harga pangan dunia": "World food price",
@@ -37427,8 +37658,6 @@ CivitasI18N.register('en', 'ui', {
   "Rata-rata keamanan pangan": "Average food security",
   "Redam Kerusuhan (": "Quell Unrest (",
   "Tawanan di negerimu bisa dibebaskan gratis; kerabat dinasti yang ditawan asing bisa ditebus 60 emas dari emas pribadi, kas, atau 25 pengaruh. Yang paling lama ditawan di atas.": "Prisoners in your realm can be freed for free; dynasty kin held abroad can be ransomed for 60 gold from personal gold, the treasury, or 25 influence. Longest-held first.",
-  "Tebus Diriku · 60 emas": "Ransom Myself · 60 gold",
-  "Tebus · 60 emas": "Ransom · 60 gold",
   "Tidak ada krisis pangan berjalan di negeri ini.": "No food crisis is under way in this realm.",
   " (kas harus di atas 40)": " (treasury must be above 40)",
   " / 110 · jeda 3 bulan.": " / 110 · 3-month cooldown.",
@@ -38213,7 +38442,20 @@ CivitasI18N.register('en', 'ui', {
   "pasar+bengkel ": "market+workshop ",
   "provinsi berpasar atau berbengkel hidup": "a living market or workshop province",
   "Provinsi kaca negeri ": "Glass provinces of the realm: ",
-  "Provinsi pasar teramai kini ": "The busiest market province is now "
+  "Provinsi pasar teramai kini ": "The busiest market province is now ",
+  " ikut habis)": " goes with it)",
+  ", yang pertama dilaporkan kepala pengrajin kulit di singgasana.": ", the first reported by the chief leatherworker at the throne.",
+  "25 pengaruh": "25 influence",
+  "60 emas kas kerajaan": "60 gold from the royal treasury",
+  "60 emas pribadi (tersisa ": "60 personal gold (",
+  "; penyamakan istana, piagam gilda, dan perlengkapan kulit pasukan diputuskan di Audiensi Kepala Pengrajin Kulit. ": "; the palace tannery, guild charter, and army leather gear are decided at the Chief Leatherworker's Audience. ",
+  "Bayar Tebusan · ": "Pay Ransom · ",
+  "Belum ada provinsi kulit untuk menyamak kulitnya.": "No leather province yet to tan its hides.",
+  "Buku Kulit & Penyamakan": "Book of Leather & Tanning",
+  "patungan kerabat (emas pribadi ": "kin's collection (personal gold ",
+  "Provinsi kulit negeri ": "Leather provinces of the realm: ",
+  "Tebus Diriku · ": "Ransom Myself · ",
+  "Tebus · ": "Ransom · "
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -38272,6 +38514,7 @@ CivitasI18N.registerPatterns('en', [
   [' emas. Alasan terakhir: ', ' gold. Latest reason: '],
   [' emas. Kas bulanan kini ', ' gold. The monthly treasury is now ']
 ]);
+
 
 /* CIVITAS: DYNASTIES — kamus English / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map"
@@ -42217,7 +42460,43 @@ CivitasI18N.register('zh', 'engine', {
   "Tungku kaca bengkel kota meledak dan apinya menjalar ke gudang barang; pembuat kaca, gilda, dan rakyat pasar menunggu titah takhta sebelum api membesar.": "城市工坊的玻璃熔炉爆炸，火势蔓延至货物仓库；玻璃匠、行会与市场百姓等待王座旨意，以免火势扩大。",
   "Tungku kaca istana didanai atas daftar tungku ": "宫廷玻璃熔炉按熔炉清单获资助，清单来自",
   "Tungku kaca istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.": "宫廷玻璃熔炉在最繁忙市场省份获资助：基础设施、繁荣与货物库存上升，国库付款。",
-  "Tungku Kaca Meledak di Bengkel Kota": "城市工坊玻璃熔炉爆炸"
+  "Tungku Kaca Meledak di Bengkel Kota": "城市工坊玻璃熔炉爆炸",
+  " dibakar regu istana; pasar selamat sebelum penyakit menyebar.": "已被宫廷队伍焚毁；市场在疾病蔓延前得救。",
+  " jauh dari sumur kota; kulit negeri disamak lebih bersih.": "远离城镇水井；王国的皮革如今鞣制得更干净。",
+  " menanggung sendiri pembersihan gudang; kas menerima ganti ruginya.": "自行承担了仓库清理；国库收到了其赔偿。",
+  " menjual surplus lumbung: ": "出售粮仓盈余：",
+  ", kepala pengrajin kulit dan penyamakan istana, menghadap langsung di singgasana.": "，宫廷皮匠与制革坊主管，亲自来到王座前觐见。",
+  ". Danai penyamakan kulit istana, segel piagam gilda kulit, atau buat sepatu dan perisai kulit untuk pasukan.": "。请资助宫廷制革坊、封授皮革行会特许状，或为军队制作皮靴与皮盾。",
+  "; barisan istana melangkah lebih rapi di alun-alun.": "；宫廷队伍在广场上行进得更加整齐。",
+  "; bea piagam masuk kas, pengrajin kulit rakyat menggerutu.": "；特许费进入国库，平民皮匠们颇有怨言。",
+  "; kulit negeri pertama keluar sebelum musim dagang.": "；王国的第一批皮革在贸易季前出坊。",
+  "aiSell:": "aiSell:",
+  "Audiensi Kepala Pengrajin Kulit Istana ": "宫廷首席皮匠觐见 ",
+  "Baginda, penyamakan kulit negeri saya periksa sendiri. Provinsi pasar teramai ": "陛下，我亲自检查了王国的制革坊。最繁忙的市场省份",
+  "Bakar kulit busuk dengan kas istana": "用宫廷资金焚毁腐烂皮革",
+  "Bangun lubang samak baru yang bersih": "建造新的洁净鞣革池",
+  "Biarkan kulit busuk menekan pasar": "任由腐烂皮革压迫市场",
+  "Danai penyamakan kulit istana": "资助宫廷制革坊",
+  "Gilda kulit ": "皮革行会（",
+  "Gilda kulit membayar sendiri pembersihan gudang dan menyetor ganti rugi ke istana: kas bertambah, kesetiaan Pedagang turun.": "皮革行会自行支付仓库清理并向宫廷缴纳赔偿：国库增加，商人忠诚下降。",
+  "Gilda kulit menanggung kerugiannya": "皮革行会自担损失",
+  "Gilda kulit menerima piagam istana dan membayar bea piagam: kas dan kesetiaan Pedagang naik, pengrajin kulit rakyat menggerutu.": "皮革行会获得宫廷特许状并缴纳特许费：国库与商人忠诚上升，平民皮匠颇有怨言。",
+  "Kepala pengrajin kulit istana": "宫廷首席皮匠",
+  "Kepala pengrajin kulit pulang ke penyamakannya; kulit negeri tetap urusan bengkel rakyat.": "首席皮匠回到制革坊；王国的皮革仍是平民作坊的事务。",
+  "Kulit busuk ": "腐烂皮革（",
+  "Kulit Busuk di Gudang Penyamakan": "制革坊仓库的腐烂皮革",
+  "Kulit busuk dibakar jauh dari pasar dan gudang dibersihkan: keresahan turun dan pasar selamat, kas membayar.": "腐烂皮革在远离市场处焚毁，仓库得以清理：动荡下降，市场得救，国库付费。",
+  "Lubang samak baru berdiri di ": "新的鞣革池建于",
+  "Lubang samak baru dibangun jauh dari sumur kota: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "新的鞣革池建在远离城镇水井之处：省份基础设施与繁荣上升，国库花费不菲。",
+  "Pengrajin kulit istana membuat sepatu, sabuk, dan perisai kulit pasukan: mutu pasukan dan legitimasi naik, kas membayar.": "宫廷皮匠为军队制作皮靴、腰带与皮盾：部队素质与合法性上升，国库付费。",
+  "Penyamakan kulit istana didanai atas daftar kulit ": "宫廷制革坊已按皮革清单获得资助，清单来自",
+  "Penyamakan kulit istana didanai di provinsi pasar teramai: infrastruktur, kemakmuran, dan stok barang naik, kas membayar.": "宫廷制革坊在最繁忙的市场省份获得资助：基础设施、繁荣与货物库存上升，国库付费。",
+  "Piagam gilda kulit negeri": "王国皮革行会特许状",
+  "Piagam gilda kulit negeri disegel atas usul ": "王国皮革行会特许状已按提议封授，提议者为",
+  "Sepatu dan perisai kulit pasukan dibuat atas rancangan ": "军队的皮靴与皮盾已按设计制成，设计者为",
+  "Sepatu dan perisai kulit untuk pasukan": "为军队制作皮靴与皮盾",
+  "Tidak ada titah; bau kulit busuk menyebar dan pasar makin gelisah.": "没有旨意；腐烂皮革的臭气蔓延，市场愈发不安。",
+  "Tumpukan kulit mentah di gudang penyamakan membusuk dan baunya menekan pasar kota; pengrajin kulit, gilda, dan rakyat menunggu titah takhta sebelum penyakit menyebar.": "制革坊仓库中成堆的生皮正在腐烂，臭气压迫城镇市场；皮匠、行会与百姓等待王座旨意，以免疾病蔓延。"
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -42263,6 +42542,7 @@ CivitasI18N.registerPatterns('zh', [
   [' menaklukkan {0} dari {1} setelah pengepungan.',
    ' 经围城后从{1}手中征服了{0}。']
 ]);
+
 
 /* CIVITAS: DYNASTIES — kamus 中文 / ui (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "ui"
@@ -44360,7 +44640,6 @@ CivitasI18N.register('zh', 'ui', {
   " tenggat lain yang lebih lama.": " 个期限更久远。",
   " tetangga darat lain tercatat di meja ini.": " 个陆上邻国记录在此桌。",
   "ada alasan perang": "存在开战理由",
-  "Bayar Tebusan · 60 emas": "支付赎金 · 60金币",
   "Belum ada provinsi untuk dibaca.": "尚无行省可读。",
   "Buku Musim & Lumbung": "季节与粮仓簿",
   "Harga pangan dunia": "世界粮价",
@@ -44374,8 +44653,6 @@ CivitasI18N.register('zh', 'ui', {
   "Rata-rata keamanan pangan": "平均粮食安全",
   "Redam Kerusuhan (": "平息动荡（",
   "Tawanan di negerimu bisa dibebaskan gratis; kerabat dinasti yang ditawan asing bisa ditebus 60 emas dari emas pribadi, kas, atau 25 pengaruh. Yang paling lama ditawan di atas.": "本国囚犯可免费释放；被外国扣押的王朝亲属可用60金币赎回，来自个人金币、国库或25影响力。关押最久者在上。",
-  "Tebus Diriku · 60 emas": "赎回自己 · 60金币",
-  "Tebus · 60 emas": "赎回 · 60金币",
   "Tidak ada krisis pangan berjalan di negeri ini.": "本国没有正在发生的粮食危机。",
   " (kas harus di atas 40)": "（金库须高于 40）",
   " / 110 · jeda 3 bulan.": " / 110 · 冷却 3 个月。",
@@ -45160,7 +45437,20 @@ CivitasI18N.register('zh', 'ui', {
   "pasar+bengkel ": "市场+工坊",
   "provinsi berpasar atau berbengkel hidup": "有活着的市场或工坊省份",
   "Provinsi kaca negeri ": "王国玻璃省份：",
-  "Provinsi pasar teramai kini ": "如今最繁忙的市场省份是"
+  "Provinsi pasar teramai kini ": "如今最繁忙的市场省份是",
+  " ikut habis)": "也一并耗尽）",
+  ", yang pertama dilaporkan kepala pengrajin kulit di singgasana.": "，是首席皮匠在王座前首先报告的省份。",
+  "25 pengaruh": "25 点影响力",
+  "60 emas kas kerajaan": "王室国库 60 金币",
+  "60 emas pribadi (tersisa ": "个人金币 60（剩余 ",
+  "; penyamakan istana, piagam gilda, dan perlengkapan kulit pasukan diputuskan di Audiensi Kepala Pengrajin Kulit. ": "；宫廷制革坊、行会特许状与军队皮具都在首席皮匠觐见时决定。",
+  "Bayar Tebusan · ": "支付赎金 · ",
+  "Belum ada provinsi kulit untuk menyamak kulitnya.": "尚无皮革省份可鞣制皮革。",
+  "Buku Kulit & Penyamakan": "皮革与制革之书",
+  "patungan kerabat (emas pribadi ": "亲属凑款（个人金币 ",
+  "Provinsi kulit negeri ": "王国皮革省份 ",
+  "Tebus Diriku · ": "赎回自己 · ",
+  "Tebus · ": "赎回 · "
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -45214,6 +45504,7 @@ CivitasI18N.registerPatterns('zh', [
   [' emas. Alasan terakhir: ', '黄金。最新原因：'],
   [' emas. Kas bulanan kini ', '黄金。每月金库现为 ']
 ]);
+
 
 /* CIVITAS: DYNASTIES — kamus 中文 / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map"
@@ -51674,7 +51965,7 @@ function wayOutHTML() {
     out += '<div class="panel crisis"><h2>Di Balik Jeruji</h2>' +
       '<p>Kamu sedang dipenjara, tetapi tidak terkunci: tebus dirimu, kumpulkan dukungan ' +
       'dari dalam sel, atau jalankan waktu sampai kerabat menebusmu.</p>' +
-      '<div class="btn-row"><button class="btn primary" data-act="engine" data-type="ransom">Bayar Tebusan · 60 emas</button>' +
+      '<div class="btn-row"><button class="btn primary" data-act="engine" data-type="ransom">Bayar Tebusan · ' + ransomPayText(k) + '</button>' +
       '<button class="btn light" data-act="engine" data-type="gatherSupport">Kumpulkan Dukungan</button></div></div>';
   }
   if (!k || S.player.status !== 'ruler') {
@@ -56542,7 +56833,7 @@ function charSheet(id) {
           ? ((k && String(c.locationKingdomId) === String(k.id))
               ? '<button class="btn primary" data-act="char-engine" data-type="release" data-id="' + esc(c.id) + '">Bebaskan</button>' : '') +
             (myKin && !(k && String(c.locationKingdomId) === String(k.id))
-              ? '<button class="btn light" data-act="char-engine" data-type="ransom" data-id="' + esc(c.id) + '">Tebus · 60 emas</button>' : '')
+              ? '<button class="btn light" data-act="char-engine" data-type="ransom" data-id="' + esc(c.id) + '">Tebus · ' + ransomPayText(k) + '</button>' : '')
           : ((k && (myKin || String(c.locationKingdomId) === String(k.id)))
               ? '<button class="btn wine" data-act="char-confirm" data-type="imprison" data-id="' + esc(c.id) +
                 '" data-name="' + esc(c.name) + '" data-place="' + place + '">Penjarakan</button>' : '')) +
@@ -56552,7 +56843,7 @@ function charSheet(id) {
             '" data-name="' + esc(c.name) + '" data-place="' + place + '">Cabut Hak Waris</button>') : '') +
         '</div>'
       : '') +
-    (isMe && c.imprisoned ? '<div class="btn-row"><button class="btn primary" data-act="engine" data-type="ransom">Tebus Diriku · 60 emas</button></div>' : '') +
+    (isMe && c.imprisoned ? '<div class="btn-row"><button class="btn primary" data-act="engine" data-type="ransom">Tebus Diriku · ' + ransomPayText(myKingdom()) + '</button></div>' : '') +
     '<div class="btn-row"><button class="btn light" data-act="close-dialog">Tutup Lembar</button></div>');
 }
 
@@ -56681,7 +56972,7 @@ function viewEconomy() {
     creditorPanelHTML(k) +
     '</div></div>' + seasonGranaryBookHTML(k) + seasonCalendarHTML(k) + gateBookHTML(k) +
     waterBookHTML(k) + forestBookHTML(k) + honeyBookHTML(k) +
-    stockBookHTML(k) + glassBookHTML(k) +
+    stockBookHTML(k) + glassBookHTML(k) + leatherBookHTML(k) +
     priceBoardHTML(k) +
     economySprintHTML(k) + '</div>';
 }
@@ -57018,9 +57309,9 @@ function prisonerDeskHTML(k) {
         (here && String(c.id) !== String(S.player.characterId)
           ? '<button class="btn primary sm" data-act="char-engine" data-type="release" data-id="' + esc(c.id) + '">Bebaskan</button>' : '') +
         (String(c.id) === String(S.player.characterId)
-          ? '<button class="btn primary sm" data-act="engine" data-type="ransom">Tebus Diriku · 60 emas</button>'
+          ? '<button class="btn primary sm" data-act="engine" data-type="ransom">Tebus Diriku · ' + ransomPayText(k) + '</button>'
           : (kin && !here
-            ? '<button class="btn light sm" data-act="char-engine" data-type="ransom" data-id="' + esc(c.id) + '">Tebus · 60 emas</button>' : '')) +
+            ? '<button class="btn light sm" data-act="char-engine" data-type="ransom" data-id="' + esc(c.id) + '">Tebus · ' + ransomPayText(k) + '</button>' : '')) +
         '</div>';
     }).join('') +
     (rows.length > 8 ? '<p class="small muted">Dan ' + num(rows.length - 8) +
@@ -58417,6 +58708,51 @@ function glassBookHTML(k) {
       : 'Negeri ini belum punya provinsi berpasar atau berbengkel.') + '</p>' +
     (rows || '<p class="small muted">Belum ada provinsi kaca untuk menyalakan tungkunya.</p>') +
     '</div>';
+}
+/* Buku Kulit & Penyamakan: provinsi berpasar/berbengkel negeri,
+ * tingkat pasar+bengkel, kemakmuran, dan stok barang — angka yang
+ * sama dengan yang dibaca Audiensi Kepala Pengrajin Kulit. */
+function leatherBookHTML(k) {
+  if (!k) return '';
+  var shops = provsOf(k.id).filter(function (x) {
+    return x.buildings && ((x.buildings.market || 0) >= 1 ||
+      (x.buildings.workshop || 0) >= 1);
+  }).sort(function (a, b) {
+    return (((b.buildings.market || 0) + (b.buildings.workshop || 0)) -
+      ((a.buildings.market || 0) + (a.buildings.workshop || 0))) ||
+      (b.population || 0) - (a.population || 0);
+  });
+  var rows = shops.slice(0, 6).map(function (x) {
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x.name) + ' <span class="chip">pasar+bengkel ' +
+      num((x.buildings.market || 0) + (x.buildings.workshop || 0)) +
+      '</span></div>' +
+      '<div class="small muted">kemakmuran ' +
+      num(Math.round(x.prosperity || 0)) + ' · stok barang ' +
+      num(Math.round((x.stocks && x.stocks.goods) || 0)) +
+      ' · keresahan ' + num(Math.round(x.unrest || 0)) +
+      '</div></div></div>';
+  }).join('');
+  return '<div class="panel" id="leather-book"><h2>Buku Kulit &amp; Penyamakan</h2>' +
+    '<p class="small muted">Provinsi kulit negeri ' + num(shops.length) +
+    '; penyamakan istana, piagam gilda, dan perlengkapan kulit pasukan diputuskan di ' +
+    'Audiensi Kepala Pengrajin Kulit. ' +
+    (shops.length
+      ? 'Provinsi pasar teramai kini ' + esc(shops[0].name) +
+        ', yang pertama dilaporkan kepala pengrajin kulit di singgasana.'
+      : 'Negeri ini belum punya provinsi berpasar atau berbengkel.') + '</p>' +
+    (rows || '<p class="small muted">Belum ada provinsi kulit untuk menyamak kulitnya.</p>') +
+    '</div>';
+}
+/* Label tebusan jujur sumber bayar (audit UI 21:51: label selalu
+ * 60 emas padahal mesin bisa menagih pengaruh/patungan). Satu
+ * fungsi untuk semua tombol tebusan, urutan persis mesin ransom. */
+function ransomPayText(k) {
+  var pg = S.player.personalGold || 0;
+  if (pg >= 60) return '60 emas pribadi (tersisa ' + num(Math.round(pg - 60)) + ')';
+  if (k && k.gold >= 60) return '60 emas kas kerajaan';
+  if ((S.player.influence || 0) >= 25) return '25 pengaruh';
+  return 'patungan kerabat (emas pribadi ' + num(Math.round(pg)) + ' ikut habis)';
 }
 /* Buku Ambisi & Jalan Hidup: ambisi penguasa kini, kemajuannya,
  * ambisi yang sudah selesai beserta tahunnya, dan penanda putaran
