@@ -1603,7 +1603,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'horsePlague', name: 'Wabah Kuda', icon: '🐴', desc: 'Penyakit menular menyapu kandang negeri: kuda perang batuk, kuda penarik lemah, dan para pengurus kandang meminta titah sebelum pasukan berkuda lumpuh.' },
     { id: 'rainBridgeBreak', name: 'Jembatan Putus Musim Hujan', icon: '🌧', desc: 'Hujan berhari-hari menggerus tiang jembatan provinsi sampai ambruk ke sungai; karavan, pangan, dan utusan terputus di dua tepi.' },
     { id: 'neighborGranaryOverflow', name: 'Lumbung Tetangga Meluap', icon: '🌾', desc: 'Panen negeri tetangga melimpah sampai lumbung mereka meluap; karavan pangan murah menyeberang perbatasan mencari pembeli sebelum gabah membusuk.' },
-    { id: 'pilgrimProcession', name: 'Rombongan Ziarah Besar', icon: '🕯', desc: 'Ribuan peziarah berdatangan ke ibu kota yang imannya bersatu: jalan penuh panji, dapur umum, dan saudagar yang mengikuti rombongan.' }
+    { id: 'pilgrimProcession', name: 'Rombongan Ziarah Besar', icon: '🕯', desc: 'Ribuan peziarah berdatangan ke ibu kota yang imannya bersatu: jalan penuh panji, dapur umum, dan saudagar yang mengikuti rombongan.' },
+    { id: 'lateDecree', name: 'Surat Perintah Terlambat', icon: '✉', desc: 'Titah istana tiba di provinsi sesudah musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gubernur menunggu siapa yang disalahkan.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -7348,6 +7349,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 
   function aiYearly(state) {
     var pk = playerKingdom(state);
+    /* Mutu pasukan pemain ikut meluruh ke targetnya (audit 05:51:
+     * dulu mutu 85 abadi dan rekrut 5.000 tidak mengencerkan).
+     * Deterministik tanpa rng supaya urutan acak dunia tidak geser. */
+    if (pk && pk.alive) {
+      pk.quality = clamp((pk.quality || 55) +
+        (qualityTargetOf(state, pk) - (pk.quality || 55)) * 0.12, 35, 95);
+    }
     /* Aliansi bukan pernikahan abadi: jaringan yang terlalu gemuk (termasuk
      * save lama dengan belasan aliansi) meluruh satu per tahun. Aliansi
      * dengan pemain tidak pernah diputus diam-diam oleh peluruhan ini. */
@@ -7976,7 +7984,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         var total = UNITS.reduce(function (s, x) { return s + (k.army[x.id] || 0); }, 0);
         if (total + count > manpower) return no('Penduduk tidak cukup untuk pasukan sebesar itu.');
         if (k.gold < cost) return no('Emas tidak cukup: butuh ' + cost + '.');
-        k.gold -= cost; k.army[u.id] = (k.army[u.id] || 0) + count;
+        k.gold -= cost;
+        /* Rekrutan baru bermutu 45 mengencerkan mutu pasukan lama
+         * menurut jumlahnya — pasukan veteran tidak bisa digandakan
+         * lima kali lipat tanpa mutu ikut turun. */
+        if (total > 0) k.quality = clamp(Math.round(
+          ((k.quality || 55) * total + 45 * count) / (total + count)), 35, 95);
+        k.army[u.id] = (k.army[u.id] || 0) + count;
         return ok(count + ' ' + u.name + ' direkrut seharga ' + cost + ' emas.');
       }
       case 'declareWar': {
@@ -9702,7 +9716,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     spicePriceCrash: 4, vassalCharter: 4, royalWedding: 2, granaryRats: 4,
     warWidowsPetition: 4, silverMineFound: 3, horsePlague: 4,
     rainBridgeBreak: 4, neighborGranaryOverflow: 3,
-    pilgrimProcession: 3 };
+    pilgrimProcession: 3, lateDecree: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -9714,7 +9728,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'twinHeirs', 'merchantBankRun', 'forestFire', 'frozenRiver',
     'totalEclipse', 'landslide', 'heatwave', 'sandstorm', 'tsunami',
     'spicePriceCrash', 'vassalCharter', 'granaryRats', 'warWidowsPetition',
-    'horsePlague', 'rainBridgeBreak'];
+    'horsePlague', 'rainBridgeBreak', 'lateDecree'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -9871,6 +9885,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'pilgrimToll', label: 'Pungut bea gerbang peziarah', desc: 'Setiap rombongan dan lapak peziarah membayar bea gerbang: emas masuk kas sekarang, Pendeta dan rakyat menggerutu.' },
       { id: 'pilgrimLimit', label: 'Batasi rombongan demi ketertiban', desc: 'Pengawal membatasi arus peziarah per hari: keresahan turun dan jalan tertib, kesatuan iman sedikit renggang.' },
       { id: 'ignore', label: 'Biarkan rombongan lewat sendiri', desc: 'Tidak ada titah; peziarah datang dan pulang tanpa sambutan istana.' }];
+    if (kind === 'courierAudience') return [
+      { id: 'courierRelay', label: 'Bangun pos pergantian kuda', desc: 'Kuda segar, penginapan kurir, dan penjaga jalan dibayar kas: infrastruktur provinsi terlemah naik dan titah istana tiba lebih cepat.' },
+      { id: 'courierSeal', label: 'Wajibkan segel ganda surat istana', desc: 'Setiap titah disegel juru tulis dan kepala pos: pemalsuan dan surat hilang berkurang, legitimasi naik, kas membayar juru segel.' },
+      { id: 'courierPunish', label: 'Hukum kurir yang lalai', desc: 'Kurir yang menunda surat dicambuk di halaman pos: wibawa naik sesaat, tetapi rakyat dan Pedagang menggerutu.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala pos kembali ke kandang kudanya; surat-surat istana berjalan seperti biasa.' }];
+    if (kind === 'lateDecree') return [
+      { id: 'decreeResend', label: 'Kirim ulang titah dengan kurir kilat', desc: 'Kurir kilat dan kuda pergantian dibayar kas: titah tiba musim ini juga, keresahan provinsi turun dan wibawa pulih.' },
+      { id: 'decreeForgive', label: 'Maafkan gubernur dan rakyat provinsi', desc: 'Takhta mengakui keterlambatan suratnya sendiri: legitimasi naik dan keresahan turun, pungutan musim itu hangus.' },
+      { id: 'decreeAudit', label: 'Periksa siapa menahan surat itu', desc: 'Juru periksa menelusuri pos demi pos: emas pungutan yang tertahan kembali ke kas, Bangsawan tersinggung.' },
+      { id: 'ignore', label: 'Biarkan provinsi menunggu', desc: 'Tidak ada titah baru; gubernur dan rakyat provinsi menanggung musim yang terlewat sendiri.' }];
     if (kind === 'harvestFair') return [
       { id: 'fairOpen', label: 'Buka pekan raya panen', desc: 'Istana membiayai panggung, hadiah lomba panen, dan jamuan pasar: legitimasi naik dan Pedagang setia, kas membayar perayaan.' },
       { id: 'fairToll', label: 'Pungut bea pekan raya', desc: 'Setiap lapak dan karavan pekan raya membayar bea istana: emas masuk kas sekarang, Pedagang menggerutu.' },
@@ -10083,6 +10107,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextGatekeeperAudience !== 'number') th.nextGatekeeperAudience = now + 22;
     if (typeof th.nextCreditorEnvoyAudience !== 'number') th.nextCreditorEnvoyAudience = now + 24;
     if (typeof th.nextJailerAudience !== 'number') th.nextJailerAudience = now + 20;
+    if (typeof th.nextCourierAudience !== 'number') th.nextCourierAudience = now + 26;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
     if (!th.historyAt) th.historyAt = {};
     return th;
@@ -12380,6 +12405,53 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextJailerAudience = now + 54;
     return true;
   }
+  /* Audiensi Kepala Pos & Kurir Agung: hanya menghadap bila negeri
+   * sungguh luas (dua provinsi atau lebih) sehingga titah menempuh
+   * jalan nyata. Angka provinsi, tingkat jalan, rute dagang aktif,
+   * dan provinsi berinfrastruktur terlemah semuanya dari state;
+   * pilihan pos pergantian kuda, segel ganda, atau hukum kurir. */
+  function maybeCourierDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextCourierAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'courierAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    if (provs.length < 2) { th.nextCourierAudience = now + 18; return false; }
+    var roads = provs.reduce(function (a, p) {
+      return a + ((p.buildings && p.buildings.roads) || 0); }, 0);
+    var routes = (state.tradeRoutes || []).filter(function (r) {
+      return r.active && (r.fromKingdomId === k.id ||
+        r.toKingdomId === k.id); }).length;
+    var weakest = provs.slice().sort(function (a, b) {
+      return (a.infrastructure || 0) - (b.infrastructure || 0) ||
+        a.id - b.id; })[0];
+    var court = state.characters.filter(function (c) {
+      return c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+        c.id !== k.rulerId && ageOf(state, c) >= 24; });
+    var courier = court.sort(function (a, b) {
+      return (b.stats.stewardship || 0) - (a.stats.stewardship || 0) ||
+        a.id - b.id; })[0];
+    var courierName = courier ? courier.name : 'Kepala pos istana';
+    var text = 'Baginda, titah istana kini menempuh ' + provs.length +
+      ' provinsi dengan ' + roads + ' tingkat jalan dan ' + routes +
+      ' rute dagang aktif yang ikut membawa surat. Provinsi paling ' +
+      'lambat dijangkau adalah ' + weakest.name +
+      ' (infrastruktur ' + Math.round(weakest.infrastructure || 0) +
+      '); surat ke sana bisa terlambat semusim. Bangun pos ' +
+      'pergantian kuda, wajibkan segel ganda, atau hukum kurir ' +
+      'yang lalai.';
+    var d = addDecision(state, { kind: 'courierAudience',
+      key: 'courierAudience', kingdomId: k.id,
+      characterId: courier ? courier.id : k.rulerId, icon: '✉',
+      provinceId: weakest.id,
+      choices: decisionChoices('courierAudience'),
+      title: 'Audiensi Kepala Pos & Kurir Agung ' + courierName,
+      text: '"' + text + '" — ' + courierName +
+        ', kepala pos dan kurir agung, menghadap langsung di singgasana.' });
+    if (!d) { th.nextCourierAudience = now + 3; return false; }
+    th.nextCourierAudience = now + 54;
+    return true;
+  }
   /* Target mutu pasukan: dasar 52, akademi negeri +1,5/tingkat
    * (maks +9), pengalaman perang +2/+4, kas per prajurit s.d. +6,
    * watak agresif menggeser +-5. Dipakai tarikan tahunan dan Buku
@@ -12555,7 +12627,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['weighmasterAudience', maybeWeighmasterDecision],
       ['gatekeeperAudience', maybeGatekeeperDecision],
       ['creditorEnvoyAudience', maybeCreditorEnvoyDecision],
-      ['jailerAudience', maybeJailerDecision]
+      ['jailerAudience', maybeJailerDecision],
+      ['courierAudience', maybeCourierDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -12917,6 +12990,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (p.capital && ownerK && ownerK.alive &&
         (ownerK.faithUnity || 70) >= 62) {
       add('pilgrimProcession', (ownerK.faithUnity || 70) >= 75 ? 4 : 3);
+    }
+    /* Surat perintah terlambat hanya di ibu kota negeri berprovinsi
+     * banyak — titah yang menempuh jalan jauh sungguhan; ibu kota
+     * gelisah lebih sering mengeluh suratnya tidak sampai. */
+    if (p.capital && ownerK && ownerK.alive &&
+        kingdomProvinces(state, ownerK.id).length >= 3) {
+      add('lateDecree', (p.unrest || 0) >= 40 ? 3 : 2);
     }
     if (p.capital && ownerK && ownerK.alive) {
       var duelFac = (ownerK.factions || []).filter(function (f) {
@@ -16578,6 +16658,62 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           '; ' + jHeld.length +
           ' nama terbaca jelas dan ibu kota merasa selnya terurus.';
       }
+    } else if (choiceId === 'courierRelay' || choiceId === 'courierSeal' ||
+        choiceId === 'courierPunish') {
+      var coCh = ch(state, d.characterId);
+      var coName = coCh ? coCh.name : 'Kepala pos istana';
+      var coProv = prov(state, d.provinceId);
+      if (choiceId === 'courierRelay') {
+        payOrCredit(state, k, 60);
+        if (coProv) { coProv.infrastructure =
+            clamp((coProv.infrastructure || 0) + 7, 0, 100);
+          coProv.unrest = clamp(coProv.unrest - 4, 0, 100); }
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Pos pergantian kuda dibangun di jalan menuju ' +
+          (coProv ? coProv.name : k.name) + ' di bawah ' + coName +
+          '; titah istana kini tiba sebelum musim berganti.';
+      } else if (choiceId === 'courierSeal') {
+        payOrCredit(state, k, 40);
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        k.reputation = clamp((k.reputation || 62) + 2, 0, 100);
+        msg = 'Segel ganda diwajibkan untuk surat istana oleh ' + coName +
+          '; titah palsu dan surat hilang jauh berkurang.';
+      } else {
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        if (p) p.unrest = clamp(p.unrest + 4, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 4, 0, 100); });
+        msg = 'Kurir yang lalai dihukum di halaman pos di bawah ' + coName +
+          '; wibawa naik sesaat, tetapi para pedagang menggerutu.';
+      }
+    } else if (choiceId === 'decreeResend' || choiceId === 'decreeForgive' ||
+        choiceId === 'decreeAudit') {
+      var deSev = ev ? (ev.severity || 1) : 1;
+      if (choiceId === 'decreeResend') {
+        payOrCredit(state, k, 35 + 15 * deSev);
+        if (p) { p.unrest = clamp(p.unrest - 6, 0, 100);
+          p.infrastructure = clamp((p.infrastructure || 0) + 3, 0, 100); }
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        msg = 'Titah dikirim ulang dengan kurir kilat ke ' +
+          (p ? p.name : k.name) +
+          '; musim ini juga perintah istana akhirnya sampai.';
+      } else if (choiceId === 'decreeForgive') {
+        k.legitimacy = clamp(k.legitimacy + 3, 1, 100);
+        if (p) p.unrest = clamp(p.unrest - 7, 0, 100);
+        msg = 'Takhta mengakui suratnya sendiri terlambat ke ' +
+          (p ? p.name : k.name) +
+          '; gubernur dan rakyat dimaafkan, pungutan musim itu hangus.';
+      } else {
+        var deGain = 40 + 20 * deSev;
+        k.gold = round1(k.gold + deGain);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty - 5, 0, 100); });
+        if (p) p.unrest = clamp(p.unrest + 3, 0, 100);
+        msg = 'Juru periksa menelusuri pos demi pos ke ' +
+          (p ? p.name : k.name) + '; ' + deGain +
+          ' emas pungutan yang tertahan kembali ke kas.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'cmdRotate' || choiceId === 'cmdFortify' ||
         choiceId === 'cmdPension') {
       var cmdCh = ch(state, d.characterId);
@@ -18333,6 +18469,49 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           'dan maharnya menunggu perdamaian, bukan dibayar dari kas musuh.');
       }
       var spouse = ch(state, cand.characterId);
+      /* Pinangan bukan paksaan (audit 05:51: reputasi 0 + embargo
+       * tetap 10/10 diterima, mahar dibayar, aliansi lahir di atas
+       * embargo). Istana asal yang berembargo menolak mentah-mentah;
+       * utusan pinangan ke istana yang sama berjedah 6 bulan; dan
+       * penerimaan dilempar menurut reputasi, relasi, mahkota calon,
+       * serta casus belli istana asal. Penolakan mengunci calon itu
+       * 12 bulan (tercatat di Buku Pinangan Istana). */
+      if (k && candHome && candHome.alive && candHome.id !== k.id) {
+        ensureKingdomV2(state, k); ensureKingdomV2(state, candHome);
+        if ((k.embargoes || []).indexOf(candHome.id) >= 0 ||
+            (candHome.embargoes || []).indexOf(k.id) >= 0) {
+          return no(candHome.name + ' tidak menerima pinangan dari negeri ' +
+            'yang kapalnya mereka tahan. Cabut embargo dulu, baru utusan ' +
+            'pinangan berangkat.');
+        }
+        if (!state.player.proposalAt ||
+            typeof state.player.proposalAt !== 'object')
+          state.player.proposalAt = {};
+        if (absMonth(state) - (state.player.proposalAt[candHome.id] || -99999) < 6) {
+          return no('Utusan pinanganmu baru saja pulang dari ' +
+            candHome.name + '; istana itu belum mau mendengar pinangan ' +
+            'baru musim ini. Tunggu beberapa bulan.');
+        }
+        state.player.proposalAt[candHome.id] = absMonth(state);
+        var acceptP = clamp(0.78 +
+          (((k.reputation == null ? 62 : k.reputation)) - 62) / 120 +
+          (cand.relation || 0) / 250 - (cand.royal ? 0.06 : 0) -
+          (((candHome.casusBelli || {})[k.id] >= state.date.year) ? 0.3 : 0),
+          0.1, 0.97);
+        /* Takhta ternama (reputasi >=90) tanpa casus belli tidak
+         * ditolak pinangannya — nama baik adalah mahar tersendiri. */
+        var famedThrone = (k.reputation == null ? 62 : k.reputation) >= 90 &&
+          !((candHome.casusBelli || {})[k.id] >= state.date.year);
+        if (!famedThrone && !chance(state, acceptP)) {
+          if (!state.player.proposalRefused ||
+              typeof state.player.proposalRefused !== 'object')
+            state.player.proposalRefused = {};
+          state.player.proposalRefused[spouse.id] = absMonth(state) + 12;
+          return no(candHome.name + ' menolak pinangan untuk ' + spouse.name +
+            ' dengan sopan; utusanmu pulang tanpa mahar dan tanpa ' +
+            'aliansi. Calon itu tidak bisa dipinang lagi selama setahun.');
+        }
+      }
       marry(state, me, spouse);
       setRelation(me, spouse, 45);
       spouse.locationKingdomId = k ? k.id : me.locationKingdomId;
@@ -19584,9 +19763,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (!state) return [];
     var c = ch(state, characterId) || ch(state, state.player.characterId);
     if (!c || !c.alive || c.spouseId || ageOf(state, c) < 16) return [];
+    var refused = (state.player && state.player.proposalRefused) || {};
     return state.characters.filter(function (x) {
       var age = ageOf(state, x);
       return x.alive && !x.spouseId && !x.imprisoned && x.id !== c.id &&
+        !(refused[x.id] > absMonth(state)) &&
         x.gender !== c.gender && age >= 16 && age <= 48 &&
         !(c.dynastyId && x.dynastyId === c.dynastyId);
     }).map(function (x) {
@@ -24541,6 +24722,48 @@ CivitasI18N.register('ms', 'engine', {
   "Tidak ada titah; peziarah datang dan pulang tanpa sambutan istana.": "Tiada titah; peziarah datang dan pulang tanpa sambutan istana.",
   "Upacara dan hadiah pakta pertahanan ke ": "Upacara dan hadiah pakta pertahanan ke ",
   "Utusan membawa tebusan ke negeri penawan: kerabat dinasti terlama pulang dan prestise naik, kas membayar.": "Utusan membawa tebusan ke negeri penawan: kerabat dinasti terlama pulang dan prestij naik, perbendaharaan membayar.",
+  " (infrastruktur ": " (infrastruktur ",
+  " dengan sopan; utusanmu pulang tanpa mahar dan tanpa aliansi. Calon itu tidak bisa dipinang lagi selama setahun.": " dengan sopan; utusanmu pulang tanpa mahar dan tanpa perikatan. Calon itu tidak boleh dipinang lagi selama setahun.",
+  " emas pungutan yang tertahan kembali ke kas.": " emas pungutan yang tertahan kembali ke perbendaharaan.",
+  " menolak pinangan untuk ": " menolak pinangan untuk ",
+  " rute dagang aktif yang ikut membawa surat. Provinsi paling lambat dijangkau adalah ": " laluan dagang aktif yang turut membawa surat. Wilayah paling lambat dijangkau ialah ",
+  " tidak menerima pinangan dari negeri yang kapalnya mereka tahan. Cabut embargo dulu, baru utusan pinangan berangkat.": " tidak menerima pinangan daripada negeri yang kapalnya mereka tahan. Tarik balik sekatan dahulu, barulah utusan pinangan berangkat.",
+  " tingkat jalan dan ": " tingkat jalan dan ",
+  "); surat ke sana bisa terlambat semusim. Bangun pos pergantian kuda, wajibkan segel ganda, atau hukum kurir yang lalai.": "); surat ke sana boleh terlambat semusim. Bina pos pertukaran kuda, wajibkan meterai berganda, atau hukum kurir yang lalai.",
+  ", kepala pos dan kurir agung, menghadap langsung di singgasana.": ", ketua pos dan kurir agung, menghadap terus di singgahsana.",
+  "; gubernur dan rakyat dimaafkan, pungutan musim itu hangus.": "; gabenor dan rakyat dimaafkan, pungutan musim itu luput.",
+  "; istana itu belum mau mendengar pinangan baru musim ini. Tunggu beberapa bulan.": "; istana itu belum mahu mendengar pinangan baharu musim ini. Tunggu beberapa bulan.",
+  "; musim ini juga perintah istana akhirnya sampai.": "; musim ini juga perintah istana akhirnya sampai.",
+  "; titah istana kini tiba sebelum musim berganti.": "; titah istana kini tiba sebelum musim berganti.",
+  "; titah palsu dan surat hilang jauh berkurang.": "; titah palsu dan surat hilang jauh berkurang.",
+  "; wibawa naik sesaat, tetapi para pedagang menggerutu.": "; wibawa naik seketika, tetapi para pedagang menggerutu.",
+  "Audiensi Kepala Pos & Kurir Agung ": "Audiensi Ketua Pos & Kurir Agung ",
+  "Baginda, titah istana kini menempuh ": "Baginda, titah istana kini menempuh ",
+  "Bangun pos pergantian kuda": "Bina pos pertukaran kuda",
+  "Biarkan provinsi menunggu": "Biarkan wilayah menunggu",
+  "Hukum kurir yang lalai": "Hukum kurir yang lalai",
+  "Juru periksa menelusuri pos demi pos ke ": "Juru periksa menelusuri pos demi pos ke ",
+  "Juru periksa menelusuri pos demi pos: emas pungutan yang tertahan kembali ke kas, Bangsawan tersinggung.": "Juru periksa menelusuri pos demi pos: emas pungutan yang tertahan kembali ke perbendaharaan, Bangsawan tersinggung.",
+  "Kepala pos istana": "Ketua pos istana",
+  "Kepala pos kembali ke kandang kudanya; surat-surat istana berjalan seperti biasa.": "Ketua pos kembali ke kandang kudanya; surat-surat istana berjalan seperti biasa.",
+  "Kirim ulang titah dengan kurir kilat": "Kirim semula titah dengan kurir kilat",
+  "Kuda segar, penginapan kurir, dan penjaga jalan dibayar kas: infrastruktur provinsi terlemah naik dan titah istana tiba lebih cepat.": "Kuda segar, penginapan kurir, dan penjaga jalan dibayar perbendaharaan: infrastruktur wilayah terlemah naik dan titah istana tiba lebih cepat.",
+  "Kurir kilat dan kuda pergantian dibayar kas: titah tiba musim ini juga, keresahan provinsi turun dan wibawa pulih.": "Kurir kilat dan kuda pertukaran dibayar perbendaharaan: titah tiba musim ini juga, keresahan wilayah turun dan wibawa pulih.",
+  "Kurir yang lalai dihukum di halaman pos di bawah ": "Kurir yang lalai dihukum di halaman pos di bawah ",
+  "Kurir yang menunda surat dicambuk di halaman pos: wibawa naik sesaat, tetapi rakyat dan Pedagang menggerutu.": "Kurir yang menunda surat disebat di halaman pos: wibawa naik seketika, tetapi rakyat dan Pedagang menggerutu.",
+  "Maafkan gubernur dan rakyat provinsi": "Maafkan gabenor dan rakyat wilayah",
+  "Periksa siapa menahan surat itu": "Periksa siapa menahan surat itu",
+  "Pos pergantian kuda dibangun di jalan menuju ": "Pos pertukaran kuda dibina di jalan menuju ",
+  "Segel ganda diwajibkan untuk surat istana oleh ": "Meterai berganda diwajibkan untuk surat istana oleh ",
+  "Setiap titah disegel juru tulis dan kepala pos: pemalsuan dan surat hilang berkurang, legitimasi naik, kas membayar juru segel.": "Setiap titah dimeterai juru tulis dan ketua pos: pemalsuan dan surat hilang berkurang, keabsahan naik, perbendaharaan membayar juru meterai.",
+  "Surat Perintah Terlambat": "Surat Perintah Terlambat",
+  "Takhta mengakui keterlambatan suratnya sendiri: legitimasi naik dan keresahan turun, pungutan musim itu hangus.": "Takhta mengakui keterlambatan suratnya sendiri: keabsahan naik dan keresahan turun, pungutan musim itu luput.",
+  "Takhta mengakui suratnya sendiri terlambat ke ": "Takhta mengakui suratnya sendiri terlambat ke ",
+  "Tidak ada titah baru; gubernur dan rakyat provinsi menanggung musim yang terlewat sendiri.": "Tiada titah baharu; gabenor dan rakyat wilayah menanggung musim yang terlepas sendiri.",
+  "Titah dikirim ulang dengan kurir kilat ke ": "Titah dikirim semula dengan kurir kilat ke ",
+  "Titah istana tiba di provinsi sesudah musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gubernur menunggu siapa yang disalahkan.": "Titah istana tiba di wilayah selepas musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gabenor menunggu siapa yang disalahkan.",
+  "Utusan pinanganmu baru saja pulang dari ": "Utusan pinanganmu baru sahaja pulang dari ",
+  "Wajibkan segel ganda surat istana": "Wajibkan meterai berganda surat istana",
 });
 
 /* Sejarah simpanan lama sebelum ayat kerosakan rampasan ditambah. Pola
@@ -27170,6 +27393,22 @@ CivitasI18N.register('ms', 'ui', {
   "tawanan di sel atau kerabat ditawan": "tawanan di sel atau kerabat ditawan",
   "Tuanmu": "Tuanmu",
   "Usulkan Pakta Pertahanan · ": "Usulkan Pakta Pertahanan · ",
+  " emas bila diterima · prestise ": " emas jika diterima · prestij ",
+  " kerabat dinasti lajang dewasa menunggu jodoh. Pinangan bisa ditolak istana asal — reputasi, relasi, embargo, dan casus belli menentukan; mahar dan aliansi hanya lahir bila diterima.": " kerabat dinasti bujang dewasa menunggu jodoh. Pinangan boleh ditolak istana asal — reputasi, hubungan, sekatan, dan casus belli menentukan; mahar dan perikatan hanya lahir jika diterima.",
+  "Buku Pinangan Istana": "Buku Pinangan Istana",
+  "calon jauh": "calon jauh",
+  "Calon Keluarga Kerajaan Teratas": "Calon Keluarga Diraja Teratas",
+  "Dubbing": "Alih Suara",
+  "Kepala Pos & Kurir Agung": "Ketua Pos & Kurir Agung",
+  "Kurangi Gerak": "Kurangkan Gerak",
+  "lajang dinasti, umur ": "bujang dinasti, umur ",
+  "Musik": "Muzik",
+  "pinangan berikutnya diterima sesudah ": "pinangan berikutnya diterima selepas ",
+  "pinangan ditolak": "pinangan ditolak",
+  "Segel & Genderang": "Meterai & Gendang",
+  "Tidak ada kerabat dinasti lajang dewasa saat ini.": "Tiada kerabat dinasti bujang dewasa ketika ini.",
+  "tidak bisa dipinang lagi selama ": "tidak boleh dipinang lagi selama ",
+  "utusan baru pulang": "utusan baru pulang",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -30409,6 +30648,48 @@ CivitasI18N.register('en', 'engine', {
   "Tidak ada titah; peziarah datang dan pulang tanpa sambutan istana.": "No decree; pilgrims come and go without a palace welcome.",
   "Upacara dan hadiah pakta pertahanan ke ": "The defensive pact ceremony and gifts to ",
   "Utusan membawa tebusan ke negeri penawan: kerabat dinasti terlama pulang dan prestise naik, kas membayar.": "An envoy carries ransom to the captor realm: the longest-held dynasty kin comes home and prestige rises, the treasury pays.",
+  " (infrastruktur ": " (infrastructure ",
+  " dengan sopan; utusanmu pulang tanpa mahar dan tanpa aliansi. Calon itu tidak bisa dipinang lagi selama setahun.": " politely; your envoy returns without dowry or alliance. That candidate cannot be proposed to again for a year.",
+  " emas pungutan yang tertahan kembali ke kas.": " gold in withheld levies returned to the treasury.",
+  " menolak pinangan untuk ": " refused the marriage proposal for ",
+  " rute dagang aktif yang ikut membawa surat. Provinsi paling lambat dijangkau adalah ": " active trade routes that also carry letters. The slowest province to reach is ",
+  " tidak menerima pinangan dari negeri yang kapalnya mereka tahan. Cabut embargo dulu, baru utusan pinangan berangkat.": " will not accept a marriage proposal from a realm whose ships they are holding. Lift the embargo first, then send the proposal envoy.",
+  " tingkat jalan dan ": " levels of roads and ",
+  "); surat ke sana bisa terlambat semusim. Bangun pos pergantian kuda, wajibkan segel ganda, atau hukum kurir yang lalai.": "); letters there can be a season late. Build relay horse posts, require double seals, or punish negligent couriers.",
+  ", kepala pos dan kurir agung, menghadap langsung di singgasana.": ", chief of posts and grand courier, presents himself directly at the throne.",
+  "; gubernur dan rakyat dimaafkan, pungutan musim itu hangus.": "; the governor and people are forgiven, and that season's levy is written off.",
+  "; istana itu belum mau mendengar pinangan baru musim ini. Tunggu beberapa bulan.": "; that court will not hear a new proposal this season. Wait a few months.",
+  "; musim ini juga perintah istana akhirnya sampai.": "; this very season the court's order finally arrives.",
+  "; titah istana kini tiba sebelum musim berganti.": "; court decrees now arrive before the season turns.",
+  "; titah palsu dan surat hilang jauh berkurang.": "; forged decrees and lost letters fall sharply.",
+  "; wibawa naik sesaat, tetapi para pedagang menggerutu.": "; authority rises for a moment, but the merchants grumble.",
+  "Audiensi Kepala Pos & Kurir Agung ": "Audience with the Chief of Posts & Grand Courier ",
+  "Baginda, titah istana kini menempuh ": "Your Majesty, court decrees now travel across ",
+  "Bangun pos pergantian kuda": "Build relay horse posts",
+  "Biarkan provinsi menunggu": "Let the province wait",
+  "Hukum kurir yang lalai": "Punish negligent couriers",
+  "Juru periksa menelusuri pos demi pos ke ": "Inspectors traced post by post toward ",
+  "Juru periksa menelusuri pos demi pos: emas pungutan yang tertahan kembali ke kas, Bangsawan tersinggung.": "Inspectors trace post by post: withheld levy gold returns to the treasury, and the Nobles are offended.",
+  "Kepala pos istana": "Chief of the court post",
+  "Kepala pos kembali ke kandang kudanya; surat-surat istana berjalan seperti biasa.": "The chief of posts returns to his stables; court letters travel as usual.",
+  "Kirim ulang titah dengan kurir kilat": "Resend the decree by express courier",
+  "Kuda segar, penginapan kurir, dan penjaga jalan dibayar kas: infrastruktur provinsi terlemah naik dan titah istana tiba lebih cepat.": "Fresh horses, courier lodgings, and road wardens are paid from the treasury: the weakest province's infrastructure rises and decrees arrive faster.",
+  "Kurir kilat dan kuda pergantian dibayar kas: titah tiba musim ini juga, keresahan provinsi turun dan wibawa pulih.": "Express couriers and relay horses are paid from the treasury: the decree arrives this very season, provincial unrest falls, and authority is restored.",
+  "Kurir yang lalai dihukum di halaman pos di bawah ": "Negligent couriers were punished in the post yard under ",
+  "Kurir yang menunda surat dicambuk di halaman pos: wibawa naik sesaat, tetapi rakyat dan Pedagang menggerutu.": "Couriers who delayed letters are flogged in the post yard: authority rises for a moment, but the people and Merchants grumble.",
+  "Maafkan gubernur dan rakyat provinsi": "Forgive the governor and the province's people",
+  "Periksa siapa menahan surat itu": "Investigate who held that letter",
+  "Pos pergantian kuda dibangun di jalan menuju ": "Relay horse posts were built on the road toward ",
+  "Segel ganda diwajibkan untuk surat istana oleh ": "Double seals were required for court letters by ",
+  "Setiap titah disegel juru tulis dan kepala pos: pemalsuan dan surat hilang berkurang, legitimasi naik, kas membayar juru segel.": "Every decree is sealed by scribe and chief of posts: forgery and lost letters fall, legitimacy rises, and the treasury pays the seal-keepers.",
+  "Surat Perintah Terlambat": "The Late Decree",
+  "Takhta mengakui keterlambatan suratnya sendiri: legitimasi naik dan keresahan turun, pungutan musim itu hangus.": "The throne admits its own letter was late: legitimacy rises, unrest falls, and that season's levy is written off.",
+  "Takhta mengakui suratnya sendiri terlambat ke ": "The throne admitted its own letter arrived late in ",
+  "Tidak ada titah baru; gubernur dan rakyat provinsi menanggung musim yang terlewat sendiri.": "No new decree; the governor and the province's people bear the missed season alone.",
+  "Titah dikirim ulang dengan kurir kilat ke ": "The decree was resent by express courier to ",
+  "Titah istana tiba di provinsi sesudah musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gubernur menunggu siapa yang disalahkan.": "A court decree reaches the province after its season has passed: levies are already collected, guards already moved, and the governor waits to see who will be blamed.",
+  "Utusan pinanganmu baru saja pulang dari ": "Your proposal envoy has only just returned from ",
+  "Wajibkan segel ganda surat istana": "Require double seals on court letters",
 });
 
 /* Tabrakan fragmen yang terbukti di simulasi: ' emas. ' menelan titik
@@ -33102,6 +33383,22 @@ CivitasI18N.register('en', 'ui', {
   "tawanan di sel atau kerabat ditawan": "prisoners in cells or kin held captive",
   "Tuanmu": "Your overlord",
   "Usulkan Pakta Pertahanan · ": "Propose a Defensive Pact · ",
+  " emas bila diterima · prestise ": " gold if accepted · prestige ",
+  " kerabat dinasti lajang dewasa menunggu jodoh. Pinangan bisa ditolak istana asal — reputasi, relasi, embargo, dan casus belli menentukan; mahar dan aliansi hanya lahir bila diterima.": " adult unmarried dynasty kin await a match. A proposal can be refused by the home court — reputation, relations, embargoes, and casus belli decide; dowry and alliance are born only if it is accepted.",
+  "Buku Pinangan Istana": "Book of Court Proposals",
+  "calon jauh": "a distant candidate",
+  "Calon Keluarga Kerajaan Teratas": "Top Royal Candidates",
+  "Dubbing": "Dubbing",
+  "Kepala Pos & Kurir Agung": "Chief of Posts & Grand Courier",
+  "Kurangi Gerak": "Reduce Motion",
+  "lajang dinasti, umur ": "unmarried dynasty kin, age ",
+  "Musik": "Music",
+  "pinangan berikutnya diterima sesudah ": "the next proposal will be heard after ",
+  "pinangan ditolak": "proposal refused",
+  "Segel & Genderang": "Seal & Drums",
+  "Tidak ada kerabat dinasti lajang dewasa saat ini.": "There are no adult unmarried dynasty kin right now.",
+  "tidak bisa dipinang lagi selama ": "cannot be proposed to again for ",
+  "utusan baru pulang": "envoy just returned",
 });
 
 /* Pola sempit untuk fragmen UI yang juga dipakai kalimat mesin dengan
@@ -36399,6 +36696,48 @@ CivitasI18N.register('zh', 'engine', {
   "Tidak ada titah; peziarah datang dan pulang tanpa sambutan istana.": "没有谕令；朝圣者来去都没有宫廷迎接。",
   "Upacara dan hadiah pakta pertahanan ke ": "与",
   "Utusan membawa tebusan ke negeri penawan: kerabat dinasti terlama pulang dan prestise naik, kas membayar.": "使者带着赎金前往囚禁国：关押最久的王朝亲族回家，威望上升，国库支付。",
+  " (infrastruktur ": "（基础设施",
+  " dengan sopan; utusanmu pulang tanpa mahar dan tanpa aliansi. Calon itu tidak bisa dipinang lagi selama setahun.": "的求婚；你的使者无功而返，既无嫁妆也无同盟。此人一年内不可再求婚。",
+  " emas pungutan yang tertahan kembali ke kas.": "金币被扣留的税款回到了国库。",
+  " menolak pinangan untuk ": "拒绝了对",
+  " rute dagang aktif yang ikut membawa surat. Provinsi paling lambat dijangkau adalah ": "条活跃贸易路线也兼运信件。最难抵达的省份是",
+  " tidak menerima pinangan dari negeri yang kapalnya mereka tahan. Cabut embargo dulu, baru utusan pinangan berangkat.": "不会接受他们扣押其船只的国家的求婚。先解除禁运，再派求婚使者。",
+  " tingkat jalan dan ": "级道路和",
+  "); surat ke sana bisa terlambat semusim. Bangun pos pergantian kuda, wajibkan segel ganda, atau hukum kurir yang lalai.": "）；寄往那里的信可能迟到一季。修建驿马站、推行双重封印，或惩罚玩忽职守的信使。",
+  ", kepala pos dan kurir agung, menghadap langsung di singgasana.": "，驿站与信使总管，亲自来到王座前觐见。",
+  "; gubernur dan rakyat dimaafkan, pungutan musim itu hangus.": "；总督与百姓得到宽恕，该季的税款一笔勾销。",
+  "; istana itu belum mau mendengar pinangan baru musim ini. Tunggu beberapa bulan.": "；该宫廷本季不愿再听新的求婚。等几个月吧。",
+  "; musim ini juga perintah istana akhirnya sampai.": "；就在本季，宫廷的命令终于送达。",
+  "; titah istana kini tiba sebelum musim berganti.": "；宫廷诏令如今能在换季前送达。",
+  "; titah palsu dan surat hilang jauh berkurang.": "；伪造诏令和信件遗失大幅减少。",
+  "; wibawa naik sesaat, tetapi para pedagang menggerutu.": "；威望一时上升，但商人们怨声载道。",
+  "Audiensi Kepala Pos & Kurir Agung ": "驿站与信使总管觐见 ",
+  "Baginda, titah istana kini menempuh ": "陛下，宫廷诏令如今要穿越",
+  "Bangun pos pergantian kuda": "修建驿马站",
+  "Biarkan provinsi menunggu": "让该省继续等待",
+  "Hukum kurir yang lalai": "惩罚玩忽职守的信使",
+  "Juru periksa menelusuri pos demi pos ke ": "稽查人员逐站追查至",
+  "Juru periksa menelusuri pos demi pos: emas pungutan yang tertahan kembali ke kas, Bangsawan tersinggung.": "稽查人员逐站追查：被扣留的税金回到国库，贵族们深感冒犯。",
+  "Kepala pos istana": "宫廷驿站总管",
+  "Kepala pos kembali ke kandang kudanya; surat-surat istana berjalan seperti biasa.": "驿站总管回到他的马厩；宫廷信件照常往来。",
+  "Kirim ulang titah dengan kurir kilat": "派快马信使重送诏令",
+  "Kuda segar, penginapan kurir, dan penjaga jalan dibayar kas: infrastruktur provinsi terlemah naik dan titah istana tiba lebih cepat.": "由国库出资备好健马、信使驿舍与巡路人：最弱省份的基础设施得到提升，诏令送达更快。",
+  "Kurir kilat dan kuda pergantian dibayar kas: titah tiba musim ini juga, keresahan provinsi turun dan wibawa pulih.": "由国库出资派快马信使与驿马：诏令本季即达，省份动荡下降，威望恢复。",
+  "Kurir yang lalai dihukum di halaman pos di bawah ": "玩忽职守的信使在驿站庭院受罚，由",
+  "Kurir yang menunda surat dicambuk di halaman pos: wibawa naik sesaat, tetapi rakyat dan Pedagang menggerutu.": "延误信件的信使在驿站庭院受鞭刑：威望一时上升，但百姓与商人怨声载道。",
+  "Maafkan gubernur dan rakyat provinsi": "宽恕总督与该省百姓",
+  "Periksa siapa menahan surat itu": "查清是谁扣下了那封信",
+  "Pos pergantian kuda dibangun di jalan menuju ": "驿马站已建于通往",
+  "Segel ganda diwajibkan untuk surat istana oleh ": "宫廷信件实行双重封印，由",
+  "Setiap titah disegel juru tulis dan kepala pos: pemalsuan dan surat hilang berkurang, legitimasi naik, kas membayar juru segel.": "每道诏令由书记官与驿站总管共同封印：伪造与遗失减少，合法性上升，国库支付掌印人员。",
+  "Surat Perintah Terlambat": "迟到的诏令",
+  "Takhta mengakui keterlambatan suratnya sendiri: legitimasi naik dan keresahan turun, pungutan musim itu hangus.": "王座承认自己的信迟到了：合法性上升，动荡下降，该季税款一笔勾销。",
+  "Takhta mengakui suratnya sendiri terlambat ke ": "王座承认自己的信迟到于",
+  "Tidak ada titah baru; gubernur dan rakyat provinsi menanggung musim yang terlewat sendiri.": "没有新诏令；总督与该省百姓独自承担错过的季节。",
+  "Titah dikirim ulang dengan kurir kilat ke ": "诏令由快马信使重送至",
+  "Titah istana tiba di provinsi sesudah musimnya lewat: pungutan sudah terlanjur, pengawal sudah berpindah, dan gubernur menunggu siapa yang disalahkan.": "宫廷诏令在季节过后才抵达省份：税已征收，卫兵已调动，总督等着看谁来背锅。",
+  "Utusan pinanganmu baru saja pulang dari ": "你的求婚使者刚从",
+  "Wajibkan segel ganda surat istana": "宫廷信件实行双重封印",
 });
 
 /* Urutan tahun Cina: angka tahun wajib diikuti 年 sebelum titik akhir. */
@@ -39064,6 +39403,22 @@ CivitasI18N.register('zh', 'ui', {
   "tawanan di sel atau kerabat ditawan": "牢中有囚犯或亲族被囚",
   "Tuanmu": "你的宗主",
   "Usulkan Pakta Pertahanan · ": "提议防御盟约 · ",
+  " emas bila diterima · prestise ": "金币（若被接受）· 威望",
+  " kerabat dinasti lajang dewasa menunggu jodoh. Pinangan bisa ditolak istana asal — reputasi, relasi, embargo, dan casus belli menentukan; mahar dan aliansi hanya lahir bila diterima.": "位成年未婚的王朝亲族等待姻缘。求婚可能被对方宫廷拒绝——声望、关系、禁运与宣战理由共同决定；嫁妆与同盟只在接受后诞生。",
+  "Buku Pinangan Istana": "宫廷求婚簿",
+  "calon jauh": "远方候选人",
+  "Calon Keluarga Kerajaan Teratas": "顶级王室候选人",
+  "Dubbing": "配音",
+  "Kepala Pos & Kurir Agung": "驿站与信使总管",
+  "Kurangi Gerak": "减少动态效果",
+  "lajang dinasti, umur ": "王朝未婚亲族，年龄",
+  "Musik": "音乐",
+  "pinangan berikutnya diterima sesudah ": "下一次求婚将在",
+  "pinangan ditolak": "求婚被拒",
+  "Segel & Genderang": "印章与鼓声",
+  "Tidak ada kerabat dinasti lajang dewasa saat ini.": "目前没有成年未婚的王朝亲族。",
+  "tidak bisa dipinang lagi selama ": "不可再求婚，剩余",
+  "utusan baru pulang": "使者刚返回",
 });
 
 /* Urutan tahun yang wajib berubah dan punya penutup literal yang aman;
@@ -44298,6 +44653,31 @@ function displayControls() {
     '<p class="small"><b>Spasi</b> jeda / jalan lagi · <b>1–5</b> kecepatan 1×, 2×, 4×, 8×, 16× · ' +
     '<b>0</b> jeda · <b>[</b> dan <b>]</b> pindah bagian · <b>R</b> rapat singgasana · ' +
     '<b>Esc</b> tutup jendela. Pintasan diam saat kamu mengetik atau jendela terbuka.</p>';
+}
+/* Toggle Pengaturan/Meja Penguasa diperbarui DI TEMPAT (audit UI
+ * 05:51: render ulang melempar pemain ke atas dan menghancurkan
+ * fokus tiap ketukan). Hanya tombol di halaman/sheet yang disentuh,
+ * tombol ikon HUD tidak ikut berubah jadi teks panjang. */
+function syncToggleButtons(act) {
+  var conf = {
+    'toggle-dubbing': [prefs.dubbing, 'Dubbing', true],
+    'toggle-music': [prefs.music, 'Musik', true],
+    'toggle-sfx': [prefs.sfx !== false, 'Segel & Genderang', true],
+    'toggle-motion': [!!prefs.reduceMotion, 'Kurangi Gerak', false]
+  }[act];
+  if (!conf) return;
+  document.querySelectorAll('[data-act="' + act + '"]').forEach(function (b) {
+    if (!b.closest('#dialog-root, .page')) return;
+    b.className = 'btn ' + (conf[0] ? 'primary' : 'light');
+    b.setAttribute('aria-pressed', String(!!conf[0]));
+    b.innerHTML = (conf[2] ? icon(conf[0] ? 'sound' : 'mute') : '') +
+      conf[1] + ' ' + (conf[0] ? 'Menyala' : 'Mati');
+  });
+}
+function syncTextSizeButtons() {
+  document.querySelectorAll('[data-act="text-size"]').forEach(function (b) {
+    b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === prefs.textSize));
+  });
 }
 function bindVolume() {
   var v = $('#vol');
@@ -51136,7 +51516,7 @@ function viewDiplomacy() {
         num(x.reputation) + '</div></div></div>';
     }).join('') : '<p class="small muted">Tidak ada negeri asing yang tercatat.</p>') +
     '</div>';
-  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + oathBookHTML(k) + watchHTML + sheetHTML + envoyBookHTML(k, alive) + inlawBookHTML(k) + debtCharterBookHTML(k) + landBookHTML(k) +
+  return '<div class="stack">' + wayOutHTML() + (k ? diplomacySprintHTML(k) + throneSecurityHTML(k) : intelHTML(5)) + blockadesHTML() + claimDeskHTML() + oathBookHTML(k) + watchHTML + sheetHTML + envoyBookHTML(k, alive) + inlawBookHTML(k) + proposalBookHTML(k) + debtCharterBookHTML(k) + landBookHTML(k) +
     '<div class="panel">' + (asset('throne') ? '<img class="banner-img" alt="" src="' + esc(asset('throne')) + '">' : '') +
     '<h2>Balai Para Duta</h2>' +
     '<p class="small muted">' + (k ? 'Aliansi, pernikahan politik, vasal, dan perang — semua diputuskan dari meja ini.'
@@ -51410,7 +51790,8 @@ var AUDIENCE_BOOK = [
   ['weighmasterAudience', 'Juru Timbang Agung', 'dua tingkat pasar atau lebih'],
   ['gatekeeperAudience', 'Kepala Penjaga Gerbang Kota', 'negeri dua provinsi atau lebih'],
   ['creditorEnvoyAudience', 'Utusan Kreditur Agung', 'utang istana menekan'],
-  ['jailerAudience', 'Kepala Penjara Istana', 'tawanan di sel atau kerabat ditawan']
+  ['jailerAudience', 'Kepala Penjara Istana', 'tawanan di sel atau kerabat ditawan'],
+  ['courierAudience', 'Kepala Pos & Kurir Agung', 'negeri dua provinsi atau lebih']
 ];
 /* Buku Sumpah & Janji Diplomasi: semua janji hidup takhta dalam satu
  * daftar dari state nyata — aliansi, pakta, vasal/tuan, gencatan,
@@ -51476,6 +51857,65 @@ function oathBookHTML(k) {
         '</div></div></div>'; }).join('')
       : '<p class="small muted">Belum ada janji diplomasi yang hidup. Aliansi, pakta, gencatan, upeti, dan embargo akan tercatat di sini.</p>') +
     '</div>';
+}
+/* Buku Pinangan Istana: lajang dinasti dewasa, calon royal teratas
+ * dengan mahar nyata, istana yang baru didatangi utusan pinangan
+ * (jeda 6 bulan), dan calon yang menolak (terkunci 12 bulan) —
+ * semua dari state yang sama dengan mesin marryCandidate. */
+function proposalBookHTML(k) {
+  if (!k) return '';
+  var now = S.date.year * 12 + S.date.month;
+  var singles = (S.characters || []).filter(function (c) {
+    return c.alive && !c.spouseId && !c.imprisoned &&
+      c.dynastyId === S.player.dynastyId &&
+      S.date.year - (c.birthYear || S.date.year) >= 16;
+  });
+  var cands = marriageList().filter(function (x) { return x.royal; })
+    .slice(0, 4);
+  var refused = objOf(S.player.proposalRefused);
+  var refusedRows = Object.keys(refused).filter(function (id) {
+    return Number(refused[id]) > now;
+  }).map(function (id) {
+    var c = (S.characters || []).filter(function (x) {
+      return String(x.id) === String(id); })[0];
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(c ? c.name : 'calon jauh') +
+      ' <span class="chip red">pinangan ditolak</span></div>' +
+      '<div class="small muted">tidak bisa dipinang lagi selama ' +
+      fmt1(Number(refused[id]) - now) + ' bulan</div></div></div>';
+  }).join('');
+  var at = objOf(S.player.proposalAt);
+  var waitRows = Object.keys(at).filter(function (id) {
+    return now - Number(at[id]) < 6;
+  }).map(function (id) {
+    var x = (S.kingdoms || []).filter(function (y) {
+      return String(y.id) === String(id); })[0];
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(x ? x.name : 'negeri jauh') +
+      ' <span class="chip">utusan baru pulang</span></div>' +
+      '<div class="small muted">pinangan berikutnya diterima sesudah ' +
+      fmt1(6 - (now - Number(at[id]))) + ' bulan</div></div></div>';
+  }).join('');
+  return '<div class="panel" id="proposal-book"><h2>Buku Pinangan Istana</h2>' +
+    '<p class="small muted">' + fmt1(singles.length) +
+    ' kerabat dinasti lajang dewasa menunggu jodoh. Pinangan bisa ' +
+    'ditolak istana asal — reputasi, relasi, embargo, dan casus ' +
+    'belli menentukan; mahar dan aliansi hanya lahir bila diterima.</p>' +
+    (singles.slice(0, 4).map(function (c) {
+      return '<div class="row-item"><div class="grow"><div class="t">' +
+        esc(c.name) + '</div><div class="small muted">lajang dinasti, ' +
+        'umur ' + fmt1(S.date.year - (c.birthYear || S.date.year)) +
+        ' tahun</div></div></div>'; }).join('') ||
+      '<p class="small muted">Tidak ada kerabat dinasti lajang dewasa saat ini.</p>') +
+    (cands.length ? '<h3>Calon Keluarga Kerajaan Teratas</h3>' +
+      cands.map(function (x) {
+        return '<div class="row-item"><div class="grow"><div class="t">' +
+          esc(x.name) + (x.kingdomName
+            ? ' <span class="chip green">' + esc(x.kingdomName) + '</span>' : '') +
+          '</div><div class="small muted">mahar ' + fmt1(x.dowry) +
+          ' emas bila diterima · prestise ' + fmt1(x.prestige) +
+          '</div></div></div>'; }).join('') : '') +
+    refusedRows + waitRows + '</div>';
 }
 function audienceBookHTML() {
   var last = objOf(objOf(S.throne).audienceLast);
@@ -51924,24 +52364,19 @@ document.addEventListener('click', function (ev) {
     case 'toggle-dubbing':
       prefs.dubbing = !prefs.dubbing; savePrefs();
       if (!prefs.dubbing) stopDubbing();
-      if (screen === 'settings') renderSettings();
-      else if (document.getElementById('dialog-root').children.length && S) gameMenu();
+      syncToggleButtons('toggle-dubbing');
       toast('Dubbing ' + (prefs.dubbing ? 'menyala.' : 'mati.')); break;
     case 'toggle-music':
       prefs.music = !prefs.music; savePrefs(); updateMusic(); refreshHUD();
-      if (screen === 'settings') renderSettings();
-      else if (document.getElementById('dialog-root').children.length && S && screen === 'game') gameMenu();
+      syncToggleButtons('toggle-music');
       toast('Musik latar ' + (prefs.music ? 'menyala.' : 'mati.')); break;
     case 'text-size':
       prefs.textSize = ['kecil', 'normal', 'besar'].indexOf(v) >= 0 ? v : 'normal';
-      savePrefs(); applyDisplayPrefs();
-      if (screen === 'settings') renderSettings();
-      else if (document.getElementById('dialog-root').children.length && S) gameMenu();
+      savePrefs(); applyDisplayPrefs(); syncTextSizeButtons();
       toast('Ukuran teks: ' + prefs.textSize + '.'); break;
     case 'toggle-motion':
       prefs.reduceMotion = !prefs.reduceMotion; savePrefs(); applyDisplayPrefs();
-      if (screen === 'settings') renderSettings();
-      else if (document.getElementById('dialog-root').children.length && S) gameMenu();
+      syncToggleButtons('toggle-motion');
       toast('Kurangi gerak ' + (prefs.reduceMotion ? 'menyala.' : 'mati.')); break;
     case 'sync-score': if (S) queueScore(S); trySyncScore(true); break;
     case 'submit-score':
@@ -52235,8 +52670,7 @@ document.addEventListener('click', function (ev) {
     }
     case 'toggle-sfx':
       prefs.sfx = prefs.sfx === false; savePrefs();
-      if (screen === 'settings') renderSettings();
-      else if (document.getElementById('dialog-root').children.length && S && screen === 'game') gameMenu();
+      syncToggleButtons('toggle-sfx');
       toast('Bunyi istana ' + (prefs.sfx ? 'menyala.' : 'mati.')); break;
     case 'open-search': if (S) openSearch(); break;
     case 'goto-panel': {
