@@ -1648,7 +1648,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'anonymousLetter', name: 'Surat Kaleng Menuduh Gubernur', icon: '✉', desc: 'Surat tanpa nama menuduh gubernur provinsi ini memeras rakyat lewat pungutan gelap; tetua desa menunggu apakah takhta menyelidiki, memecat, atau membakar suratnya.' },
     { id: 'desertWellDry', name: 'Desa Gurun Kehabisan Sumur', icon: '🏜', desc: 'Sumur utama desa gurun provinsi ini kering di musim panas; ternak mengembik di bak kosong, kafilah menawar air dengan harga emas, dan tetua desa menunggu titah takhta.' },
     { id: 'smithClose', name: 'Pandai Besi Menutup Bengkel', icon: '⚒', desc: 'Pandai besi terakhir provinsi ini menutup bengkelnya karena bijih besi tak pernah sampai; landasannya dingin, mata bajak dan tapal kuda menipis, dan tetua kota menunggu titah takhta.' },
-    { id: 'paperFire', name: 'Gudang Kertas & Tinta Terbakar', icon: '📜', desc: 'Gudang kertas dan tinta di provinsi berbengkel ini terbakar pada musim kemarau; gulungan piagam, tinta jelaga, dan arsip salinan menghitam, juru tulis menunggu titah takhta sebelum api menjalar.' }
+    { id: 'paperFire', name: 'Gudang Kertas & Tinta Terbakar', icon: '📜', desc: 'Gudang kertas dan tinta di provinsi berbengkel ini terbakar pada musim kemarau; gulungan piagam, tinta jelaga, dan arsip salinan menghitam, juru tulis menunggu titah takhta sebelum api menjalar.' },
+    { id: 'fieldChannelDispute', name: 'Sengketa Saluran Air Antar-Desa', icon: '🌊', desc: 'Desa hulu membendung saluran air bersama dan desa hilir ladangnya mengering; dua tetua desa berebut giliran air di hadapan gubernur dan menunggu titah takhta.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -2471,8 +2472,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     /* Jalan damai hanya dipilih bila sungguh bisa tercapai: melawan
      * pemberontak jauh lebih kuat, AI bertahan/blokade, bukan membayar
      * konsesi yang pasti gagal (audit 21:51: 1 settled dari 33). */
-    if (k.gold > 180 && ratio <= 1.9 &&
-        ((pers.diplomacy || 0.5) >= 0.6 || ratio > 1.5)) return 'negotiate';
+    if (k.gold > 150 && ratio <= 2.1 &&
+        ((pers.diplomacy || 0.5) >= 0.55 || ratio > 1.5)) return 'negotiate';
     if (ratio <= 0.8 && k.gold > 350) return 'crush';
     if ((pers.aggression || 0.5) >= 0.75 && k.gold > 140) return 'crush';
     return 'blockade';
@@ -2528,6 +2529,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var pk = playerKingdom(state);
     if (!pk || pk.id !== kingdom.id) {
       reb.stance = aiRebellionStance(state, kingdom, reb);
+      if (reb.stance === 'negotiate') reb.negotiateSince = 0;
       refreshRebellionPowers(state, reb);
     }
     kingdom.legitimacy = clamp(kingdom.legitimacy - 5, 1, 100);
@@ -2566,7 +2568,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var names = provs.map(function (p) { return p.name; }).join(', ');
     if (outcome === 'won') {
       reb.outcome = 'won'; reb.progress = Math.max(reb.progress, 55);
-      provs.forEach(function (p) { delete k.governors[p.id]; });
+      provs.forEach(function (p) { delete k.governors[p.id];
+        if (k.governorSince) delete k.governorSince[p.id]; });
       var d = newDynasty(state);
       var ruler = newCharacter(state, { dynastyId: d.id, name: reb.leaderName,
         nameSource: 'builtin', gender: reb.leaderGender || 'm',
@@ -2636,9 +2639,17 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       reb.provinceIds = provs.map(function (p) { return p.id; });
       reb.months++;
       refreshRebellionPowers(state, reb);
-      /* AI menimbang ulang tiap tiga bulan; titah pemain tidak disentuh. */
-      if ((!pk || pk.id !== k.id) && reb.months % 3 === 0) {
-        reb.stance = aiRebellionStance(state, k, reb);
+      /* AI menimbang ulang tiap tiga bulan; titah pemain tidak disentuh.
+       * Perundingan yang baru dipilih dikunci enam bulan supaya
+       * kemajuan konsesi tidak di-reset pergantian sikap triwulanan
+       * (audit 06:51: settled 0/24). */
+      if ((!pk || pk.id !== k.id) && reb.months % 3 === 0 &&
+          !(reb.stance === 'negotiate' &&
+            reb.months - (reb.negotiateSince || 0) < 6)) {
+        var newStance = aiRebellionStance(state, k, reb);
+        if (newStance === 'negotiate' && reb.stance !== 'negotiate')
+          reb.negotiateSince = reb.months;
+        reb.stance = newStance;
       }
       var n = provs.length;
       var cost = (reb.stance === 'crush' ? 9 + 5 * n + reb.loyalPower / 300
@@ -2668,9 +2679,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         /* Lantai positif: perundingan melawan pemberontak lebih kuat
          * lambat dan mahal, bukan mustahil secara aritmetika. */
         reb.settlement = clamp((reb.settlement || 0) + clamp(
-          12 + ((ruler ? ruler.stats.diplomacy : 10) - 10) * 0.5 +
+          15 + ((ruler ? ruler.stats.diplomacy : 10) - 10) * 0.5 +
           (k.gold > 200 ? 2 : 0) - Math.max(0, ratio - 1.1) * 7 -
-          Math.max(0, reb.progress - 50) / 5, 4, 16), 0, 100);
+          Math.max(0, reb.progress - 50) / 5,
+          ratio <= 1.5 ? 7 : 4, 16), 0, 100);
         provs.forEach(function (p) { p.unrest = clamp(p.unrest - 2, 0, 100); });
       } else {
         delta -= 0.3 + reb.months * 0.07;
@@ -2688,9 +2700,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       else if (reb.progress >= 100) finishRebellion(state, reb, 'won');
       else if (reb.progress <= 0) finishRebellion(state, reb, 'crushed');
       else if (reb.months >= reb.maxMonths) {
-        finishRebellion(state, reb, reb.progress >= 55 ? 'won'
-          : (reb.stance === 'negotiate' && reb.settlement >= 50)
-            ? 'settled' : 'crushed');
+        finishRebellion(state, reb, reb.progress >= 65 ? 'won'
+          : reb.settlement >= 35 ? 'settled' : 'crushed');
       }
     });
   }
@@ -10661,7 +10672,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     sacredTreeFallen: 2, irrigationBreach: 3, whaleStranded: 2, skyStone: 2,
     fishRain: 2, beeSwarm: 2, wildHorses: 2, glassFurnaceBlast: 2,
     leatherRot: 2, mineCollapse: 3, statueCrack: 3, lineageDispute: 3,
-    migrantShrine: 4, anonymousLetter: 3, desertWellDry: 4, smithClose: 4, paperFire: 3 };
+    migrantShrine: 4, anonymousLetter: 3, desertWellDry: 4, smithClose: 4, paperFire: 3,
+    fieldChannelDispute: 4 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -10677,7 +10689,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'freeLandDispute', 'prisonerFamily', 'uninvitedGuest', 'marketFire',
     'irrigationBreach', 'glassFurnaceBlast', 'leatherRot', 'mineCollapse',
     'statueCrack', 'lineageDispute', 'migrantShrine', 'anonymousLetter',
-    'desertWellDry', 'smithClose', 'paperFire'];
+    'desertWellDry', 'smithClose', 'paperFire', 'fieldChannelDispute'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -11016,6 +11028,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'paperGuard', label: 'Kerahkan penjaga kota dan bak air', desc: 'Penjaga kota, bak air, dan tangga dikerahkan sekarang: kas membayar, gudang selamat dan legitimasi naik, keresahan naik tipis karena kerumunan.' },
       { id: 'paperBurn', label: 'Biarkan gudang terbakar', desc: 'Tidak ada titah; api menghabiskan gudang, tingkat bengkel atau akademi provinsi turun dan prestise negeri jatuh.' },
       { id: 'paperRecopy', label: 'Salin ulang arsip yang selamat', desc: 'Juru salin istana menyalin ulang arsip yang selamat dengan biaya besar: legitimasi dan prestise naik, Pendeta senang.' }];
+    if (kind === 'marketWardenAudience') return [
+      { id: 'wardenSeize', label: 'Sita timbangan palsu dan dendai pemiliknya', desc: 'Timbangan curang disita dan pemilik lapak didenda di depan pasar: emas masuk kas dan legitimasi naik, faksi Pedagang menggerutu.' },
+      { id: 'wardenSeal', label: 'Segel timbangan resmi istana', desc: 'Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.' },
+      { id: 'wardenTolerate', label: 'Biarkan demi bea pasar', desc: 'Takhta pura-pura tidak melihat timbangan miring: bea pasar masuk kas sekarang, tetapi rakyat pasar makin gelisah.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala pengawas pasar pulang ke lapaknya; timbangan negeri tetap urusan pedagang.' }];
+    if (kind === 'fieldChannelDispute') return [
+      { id: 'channelSchedule', label: 'Tetapkan giliran air tertulis', desc: 'Juru air istana menulis giliran air hulu dan hilir di patok saluran: keresahan turun dan keamanan pangan naik, kas membayar juru airnya.' },
+      { id: 'channelBuild', label: 'Bangun saluran bersama kedua desa', desc: 'Saluran baru digali bersama kedua desa dengan dana istana: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.' },
+      { id: 'channelUpstream', label: 'Menangkan desa hulu yang setia', desc: 'Desa hulu yang setia pada takhta dibiarkan membendung: legitimasi naik di mata pendukung, tetapi desa hilir makin gelisah dan pangannya menipis.' },
+      { id: 'ignore', label: 'Biarkan dua desa berebut air', desc: 'Tidak ada titah; bendungan kecil dan cangkul terus berhadapan di saluran itu.' }];
     if (kind === 'familyAudience') return [
       { id: 'familyFeast', label: 'Jamuan keluarga takhta di balairung', desc: 'Pasangan, pewaris, dan kerabat dinasti dijamu di balairung: legitimasi naik, stres penguasa reda, Bangsawan senang melihat garis takhta utuh, kas membayar jamuannya.' },
       { id: 'familyAllowance', label: 'Tunjangan kerabat dinasti', desc: 'Kerabat dinasti yang hidup menerima tunjangan istana: stres mereka reda dan prestise naik, kas membayar tunjangannya.' },
@@ -11319,6 +11341,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextFamilyAudience !== 'number') th.nextFamilyAudience = now + 18;
     if (typeof th.nextFactionChiefsAudience !== 'number') th.nextFactionChiefsAudience = now + 16;
     if (typeof th.nextPaperAudience !== 'number') th.nextPaperAudience = now + 22;
+    if (typeof th.nextMarketWardenAudience !== 'number') th.nextMarketWardenAudience = now + 24;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
     if (!th.historyAt || typeof th.historyAt !== 'object') th.historyAt = {};
     return th;
@@ -14649,6 +14672,62 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextPaperAudience = now + 54;
     return true;
   }
+  /* Audiensi Kepala Pengawas Pasar Istana: tingkat pasar negeri,
+   * pasar ibu kota, harga pangan lokal ibu kota, kesetiaan Pedagang,
+   * dan segel timbangan resmi yang berjalan — semua dari state. */
+  function maybeMarketWardenDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextMarketWardenAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'marketWardenAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var marketLevels = provs.reduce(function (a, x) {
+      return a + ((x.buildings && x.buildings.market) || 0); }, 0);
+    var cap = prov(state, k.capitalId);
+    var capMarket = cap && cap.buildings ? cap.buildings.market || 0 : 0;
+    if (capMarket < 1 && marketLevels < 3) {
+      th.nextMarketWardenAudience = now + 12; return false; }
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.stewardship || 0) >
+            (chief.stats.stewardship || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala pengawas pasar istana';
+    var grainPrice = cap ? localPriceOf(state, cap, 'grain') : null;
+    var merch = (k.factions || []).filter(function (f) {
+      return f.name === 'Pedagang'; })[0];
+    var sealLeft = typeof k.marketSealUntil === 'number'
+      ? k.marketSealUntil - now : 0;
+    var text = 'Baginda, timbangan pasar negeri saya periksa sendiri. ' +
+      'Tingkat pasar negeri ada ' + marketLevels +
+      ', pasar ibu kota ' + (cap ? cap.name : k.name) +
+      ' tingkat ' + capMarket +
+      ', harga pangan lokal ibu kota ' +
+      (grainPrice == null ? 'belum tercatat'
+        : Math.round(grainPrice * 100) / 100 + ' emas') +
+      ', dan kesetiaan Pedagang ' +
+      Math.round(merch ? merch.loyalty : 50) + ' dari seratus' +
+      '; ' + (sealLeft > 0
+        ? 'segel timbangan resmi masih berjalan ' + sealLeft +
+          ' bulan lagi'
+        : 'belum ada segel timbangan resmi yang berjalan') +
+      '. Sita timbangan palsu, segel timbangan resmi, atau biarkan ' +
+      'demi bea — rakyat pasar menunggu titah.';
+    var d = addDecision(state, { kind: 'marketWardenAudience',
+      key: 'marketWardenAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '⚖',
+      provinceId: cap ? cap.id : k.capitalId,
+      choices: decisionChoices('marketWardenAudience'),
+      title: 'Audiensi Kepala Pengawas Pasar ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala pengawas pasar istana, ' +
+        'menghadap langsung di singgasana.' });
+    if (!d) { th.nextMarketWardenAudience = now + 3; return false; }
+    th.nextMarketWardenAudience = now + 54;
+    return true;
+  }
   /* Audiensi Keluarga Takhta: kerabat dinasti hidup, anak penguasa,
    * pewaris, pasangan, kerabat ditawan/di negeri asing, dan stres
    * penguasa — semua dari state, bukan teks hiasan. */
@@ -15017,7 +15096,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['spymasterAudience', maybeSpymasterDecision],
       ['familyAudience', maybeFamilyDecision],
       ['factionChiefsAudience', maybeFactionChiefsDecision],
-      ['paperAudience', maybePaperDecision]
+      ['paperAudience', maybePaperDecision],
+      ['marketWardenAudience', maybeMarketWardenDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -15037,7 +15117,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var def = byId(EVENT_TYPES, type), p = prov(state, provinceId);
     /* Plafon event aktif di atas jumlah tipe (95) supaya tipe terakhir
      * tidak mati diam-diam saat dunia ramai. */
-    if (!def || !p || state.events.length >= 106) return null;
+    if (!def || !p || state.events.length >= 108) return null;
     var k = kg(state, p.ownerId);
     /* Pewaris Sakit hanya lahir bila ada pewaris/anak penguasa yang
      * hidup; pewarisnya diikat ke event (field opsional heirId/
@@ -15609,6 +15689,12 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         p.stocks && (p.stocks.wood || 0) >= 10) {
       add('paperFire', (p.stocks.wood || 0) >= 40 ? 3 : 2);
     }
+    /* Sengketa saluran air hanya di provinsi berladang nyata yang
+     * rakyatnya sudah gelisah berebut giliran air. */
+    if (ownerK && ownerK.alive && p.buildings &&
+        (p.buildings.farm || 0) >= 2 && (p.unrest || 0) >= 35) {
+      add('fieldChannelDispute', (p.unrest || 0) >= 55 ? 4 : 3);
+    }
     /* Tambang hanya runtuh di provinsi bertambang nyata. */
     if (ownerK && ownerK.alive && p.buildings &&
         (p.buildings.mine || 0) >= 1) {
@@ -16031,6 +16117,11 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.unrest = clamp(p.unrest + 0.7 * s, 0, 100);
           if (p.stocks) p.stocks.wood =
             round2(Math.max(0, (p.stocks.wood || 0) * (1 - 0.06 * s)));
+        } else if (e.type === 'fieldChannelDispute') {
+          p.unrest = clamp(p.unrest + 0.9 * s, 0, 100);
+          p.foodSecurity = clamp((p.foodSecurity || 60) - 0.7 * s, 0, 100);
+          if (p.stocks) p.stocks.grain =
+            round2(Math.max(0, (p.stocks.grain || 0) * (1 - 0.03 * s)));
         } else if (e.type === 'desertWellDry') {
           p.unrest = clamp(p.unrest + 1.1 * s, 0, 100);
           p.foodSecurity = clamp((p.foodSecurity || 60) - 1.2 * s, 0, 100);
@@ -16445,6 +16536,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
        * kayu + besi + kain yang benar-benar ada di stok. */
       var potential = labor * (0.027 + bWorkshop * 0.045) *
         (kd0 && kd0.engineering ? 1.25 : 1) * work *
+        /* Segel timbangan resmi (marketSealUntil) menaikkan produksi
+         * barang olahan negeri pemiliknya sepersepuluh selama berlaku. */
+        (k && typeof k.marketSealUntil === 'number' &&
+         k.marketSealUntil > absMonth(state) ? 1.10 : 1) *
         (evs.length ? eventProdMod(state, p, 'goods', k, evs) : 1);
       /* Gudang penuh: bengkel melambat sebatas konsumsi sebulan,
        * kayu/besi/kain tidak dibakar untuk surplus yang dibuang
@@ -20699,6 +20794,80 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         msg = 'Arsip yang selamat dari api di ' +
           (pfProv ? pfProv.name : k.name) +
           ' disalin ulang juru tulis istana; takhta terlihat menjaga ingatannya.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
+    } else if (choiceId === 'wardenSeize' || choiceId === 'wardenSeal' ||
+        choiceId === 'wardenTolerate') {
+      var mwCap = prov(state, k.capitalId);
+      var mwLevels = kingdomProvinces(state, k.id).reduce(
+        function (a, x) {
+          return a + ((x.buildings && x.buildings.market) || 0); }, 0);
+      if (choiceId === 'wardenSeize') {
+        var mwFine = 30 + mwLevels * 4;
+        k.gold = round1(k.gold + mwFine);
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        if (mwCap) mwCap.unrest = clamp(mwCap.unrest - 2, 0, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty - 4, 0, 100); });
+        msg = 'Timbangan palsu disita di pasar ' +
+          (mwCap ? mwCap.name : k.name) + ' dan denda ' + mwFine +
+          ' emas masuk kas; pedagang curang menggerutu di lapaknya.';
+      } else if (choiceId === 'wardenSeal') {
+        payOrCredit(state, k, 60);
+        k.marketSealUntil = absMonth(state) + 60;
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        k.factions.forEach(function (f) {
+          if (f.name === 'Pedagang') f.loyalty = clamp(f.loyalty + 2, 0, 100); });
+        msg = 'Segel timbangan resmi istana dipasang di pasar negeri ' +
+          'selama lima tahun; barang olahan negeri naik sepersepuluh ' +
+          'selama segel itu berlaku.';
+      } else {
+        var mwToll = 25 + mwLevels * 3;
+        k.gold = round1(k.gold + mwToll);
+        if (mwCap) mwCap.unrest = clamp(mwCap.unrest + 3, 0, 100);
+        k.legitimacy = clamp(k.legitimacy - 1, 1, 100);
+        msg = 'Bea pasar ' + mwToll + ' emas masuk kas dan timbangan ' +
+          'miring dibiarkan; rakyat pasar membaca titah itu dengan jelas.';
+      }
+    } else if (choiceId === 'channelSchedule' ||
+        choiceId === 'channelBuild' || choiceId === 'channelUpstream') {
+      var fcProv = p || prov(state, k.capitalId);
+      if (choiceId === 'channelSchedule') {
+        payOrCredit(state, k, 40);
+        if (fcProv) {
+          fcProv.unrest = clamp(fcProv.unrest - 6, 0, 100);
+          fcProv.foodSecurity =
+            clamp((fcProv.foodSecurity || 60) + 4, 0, 100);
+        }
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        msg = 'Giliran air tertulis dipasang di patok saluran ' +
+          (fcProv ? fcProv.name : k.name) +
+          '; desa hulu dan hilir menimba menurut jadwal takhta.';
+      } else if (choiceId === 'channelBuild') {
+        payOrCredit(state, k, 95);
+        if (fcProv) {
+          fcProv.infrastructure =
+            clamp((fcProv.infrastructure || 0) + 3, 0, 100);
+          fcProv.prosperity = clamp(fcProv.prosperity + 3, 5, 100);
+          fcProv.unrest = clamp(fcProv.unrest - 4, 0, 100);
+          fcProv.foodSecurity =
+            clamp((fcProv.foodSecurity || 60) + 5, 0, 100);
+        }
+        msg = 'Saluran bersama digali kedua desa di ' +
+          (fcProv ? fcProv.name : k.name) +
+          '; air mengalir ke ladang hulu dan hilir tanpa berebut.';
+      } else {
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        if (fcProv) {
+          fcProv.unrest = clamp(fcProv.unrest + 5, 0, 100);
+          fcProv.foodSecurity =
+            clamp((fcProv.foodSecurity || 60) - 4, 0, 100);
+        }
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 2, 0, 100); });
+        msg = 'Desa hulu di ' + (fcProv ? fcProv.name : k.name) +
+          ' dibiarkan membendung saluran; desa hilir menatap ladang ' +
+          'keringnya dan mengingat titah itu.';
       }
       if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'familyFeast' ||
@@ -27910,7 +28079,6 @@ CivitasI18N.register('ms', 'engine', {
   " emas. Blokade murah dan lambat: pemberontak kelaparan, provinsi ikut menderita.": " emas. Sekatan murah dan lambat: pemberontak kebuluran, wilayah turut menderita.",
   " emas. Kekuatan pemberontak ": " emas. Kekuatan pemberontak ",
   " hanya membawa satu kalimat: \"Dengarkan kami, atau tanah ini memilih penguasanya sendiri.\" Konflik ini selesai paling lama ": " hanya membawa satu ayat: \"Dengarkan kami, atau tanah ini memilih penguasanya sendiri.\" Konflik ini selesai paling lama ",
-  " melawan pasukan setia ": " menentang pasukan setia ",
   " memenangkan pemberontakannya sesudah ": " memenangi pemberontakannya selepas ",
   " mengangkat bendera pemberontakan melawan ": " mengangkat bendera pemberontakan menentang ",
   " menurunkan bendera, wilayah tetap milik ": " menurunkan bendera, kawasan kekal milik ",
@@ -30426,6 +30594,49 @@ CivitasI18N.register('ms', 'engine', {
  "Penjaga kota, bak air, dan tangga dikerahkan sekarang: kas membayar, gudang selamat dan legitimasi naik, keresahan naik tipis karena kerumunan.": "Penjaga bandar, takungan air, dan tangga dikerahkan sekarang: perbendaharaan membayar, gudang selamat dan keabsahan naik, keresahan naik sedikit kerana kerumunan.",
  "Salin ulang arsip yang selamat": "Salin semula arkib yang selamat",
  "Tidak ada titah; api menghabiskan gudang, tingkat bengkel atau akademi provinsi turun dan prestise negeri jatuh.": "Tiada titah; api menghabiskan gudang, tahap bengkel atau akademi wilayah turun dan prestij negeri jatuh.",
+});
+
+CivitasI18N.register('ms', 'engine', {
+ " dan denda ": " dan denda ",
+ " dari seratus; ": " daripada seratus; ",
+ " dibiarkan membendung saluran; desa hilir menatap ladang keringnya dan mengingat titah itu.": " dibiarkan membendung saluran; desa hilir menatap ladang keringnya dan mengingati titah itu.",
+ " emas masuk kas dan timbangan miring dibiarkan; rakyat pasar membaca titah itu dengan jelas.": " emas masuk perbendaharaan dan timbangan senget dibiarkan; rakyat pasar membaca titah itu dengan jelas.",
+ " emas masuk kas; pedagang curang menggerutu di lapaknya.": " emas masuk perbendaharaan; pedagang curang menggerutu di gerainya.",
+ ", dan kesetiaan Pedagang ": ", dan kesetiaan Pedagang ",
+ ", harga pangan lokal ibu kota ": ", harga makanan tempatan ibu kota ",
+ ", kepala pengawas pasar istana, menghadap langsung di singgasana.": ", ketua pengawas pasar istana, menghadap terus di singgahsana.",
+ ", pasar ibu kota ": ", pasar ibu kota ",
+ ". Sita timbangan palsu, segel timbangan resmi, atau biarkan demi bea — rakyat pasar menunggu titah.": ". Rampas timbangan palsu, meterai timbangan rasmi, atau biarkan demi duti — rakyat pasar menunggu titah.",
+ "; air mengalir ke ladang hulu dan hilir tanpa berebut.": "; air mengalir ke ladang hulu dan hilir tanpa berebut.",
+ "; desa hulu dan hilir menimba menurut jadwal takhta.": "; desa hulu dan hilir menimba mengikut jadual takhta.",
+ "Audiensi Kepala Pengawas Pasar ": "Audiensi Ketua Pengawas Pasar ",
+ "Baginda, timbangan pasar negeri saya periksa sendiri. Tingkat pasar negeri ada ": "Tuanku, timbangan pasar negeri saya periksa sendiri. Tahap pasar negeri ada ",
+ "Bangun saluran bersama kedua desa": "Bina saluran bersama kedua-dua desa",
+ "Bea pasar ": "Duti pasar ",
+ "belum ada segel timbangan resmi yang berjalan": "belum ada meterai timbangan rasmi yang berjalan",
+ "Biarkan demi bea pasar": "Biarkan demi duti pasar",
+ "Biarkan dua desa berebut air": "Biarkan dua desa berebut air",
+ "Desa hulu di ": "Desa hulu di ",
+ "Desa hulu membendung saluran air bersama dan desa hilir ladangnya mengering; dua tetua desa berebut giliran air di hadapan gubernur dan menunggu titah takhta.": "Desa hulu membendung saluran air bersama dan ladang desa hilir mengering; dua ketua desa berebut giliran air di hadapan gabenor dan menunggu titah takhta.",
+ "Desa hulu yang setia pada takhta dibiarkan membendung: legitimasi naik di mata pendukung, tetapi desa hilir makin gelisah dan pangannya menipis.": "Desa hulu yang setia pada takhta dibiarkan membendung: keabsahan naik di mata penyokong, tetapi desa hilir makin gelisah dan makanannya menipis.",
+ "Giliran air tertulis dipasang di patok saluran ": "Giliran air bertulis dipasang di pancang saluran ",
+ "Juru air istana menulis giliran air hulu dan hilir di patok saluran: keresahan turun dan keamanan pangan naik, kas membayar juru airnya.": "Juru air istana menulis giliran air hulu dan hilir di pancang saluran: keresahan turun dan keselamatan makanan naik, perbendaharaan membayar juru airnya.",
+ "Kepala pengawas pasar istana": "Ketua pengawas pasar istana",
+ "Kepala pengawas pasar pulang ke lapaknya; timbangan negeri tetap urusan pedagang.": "Ketua pengawas pasar pulang ke gerainya; timbangan negeri tetap urusan pedagang.",
+ "Menangkan desa hulu yang setia": "Menangkan desa hulu yang setia",
+ "Saluran baru digali bersama kedua desa dengan dana istana: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "Saluran baharu digali bersama kedua-dua desa dengan dana istana: infrastruktur dan kemakmuran wilayah naik, perbendaharaan membayar mahal.",
+ "Saluran bersama digali kedua desa di ": "Saluran bersama digali kedua-dua desa di ",
+ "Segel timbangan resmi istana": "Meterai timbangan rasmi istana",
+ "Segel timbangan resmi istana dipasang di pasar negeri selama lima tahun; barang olahan negeri naik sepersepuluh selama segel itu berlaku.": "Meterai timbangan rasmi istana dipasang di pasar negeri selama lima tahun; barangan olahan negeri naik sepersepuluh selama meterai itu berkuat kuasa.",
+ "segel timbangan resmi masih berjalan ": "meterai timbangan rasmi masih berjalan ",
+ "Sengketa Saluran Air Antar-Desa": "Pertikaian Saluran Air Antara Desa",
+ "Sita timbangan palsu dan dendai pemiliknya": "Rampas timbangan palsu dan denda pemiliknya",
+ "Takhta pura-pura tidak melihat timbangan miring: bea pasar masuk kas sekarang, tetapi rakyat pasar makin gelisah.": "Takhta pura-pura tidak melihat timbangan senget: duti pasar masuk perbendaharaan sekarang, tetapi rakyat pasar makin gelisah.",
+ "Tetapkan giliran air tertulis": "Tetapkan giliran air bertulis",
+ "Tidak ada titah; bendungan kecil dan cangkul terus berhadapan di saluran itu.": "Tiada titah; empangan kecil dan cangkul terus berhadapan di saluran itu.",
+ "Timbangan curang disita dan pemilik lapak didenda di depan pasar: emas masuk kas dan legitimasi naik, faksi Pedagang menggerutu.": "Timbangan curang dirampas dan pemilik gerai didenda di hadapan pasar: emas masuk perbendaharaan dan keabsahan naik, puak Pedagang menggerutu.",
+ "Timbangan palsu disita di pasar ": "Timbangan palsu dirampas di pasar ",
+ "Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.": "Timbangan rasmi bermeterai istana dipasang di pasar negeri selama lima tahun: pengeluaran barangan olahan naik sepersepuluh dan keabsahan naik, perbendaharaan membayar meterai dan pengawasnya."
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -33542,6 +33753,30 @@ CivitasI18N.register('ms', 'ui', {
  "Tingkat bengkel negeri ada ": "Tahap bengkel negeri ada ",
 });
 
+CivitasI18N.register('ms', 'ui', {
+ " (rasio ": " (nisbah ",
+ " bulan · kendali pemberontak ": " bulan · kawalan pemberontak ",
+ " dari seratus · kekuatan pemberontak ": " daripada seratus · kekuatan pemberontak ",
+ " dipatahkan. Perundingan yang berjalan enam bulan tidak ditinggalkan di tengah jalan, dan pada batas bulannya wilayah hanya lepas bila kendali pemberontak sungguh tinggi; konsesi yang sudah jauh mengakhiri pemberontakan dengan damai.": " dipatahkan. Perundingan yang berjalan enam bulan tidak ditinggalkan di tengah jalan, dan pada batas bulannya wilayah hanya lepas jika kawalan pemberontak sungguh tinggi; konsesi yang sudah jauh mengakhiri pemberontakan dengan damai.",
+ " Kas ": " Perbendaharaan ",
+ " melawan pasukan setia ": " menentang pasukan setia ",
+ " menang dan memisahkan diri, dan ": " menang dan memisahkan diri, dan ",
+ " menjadi utang.": " menjadi hutang.",
+ " pemberontakan berdamai dengan konsesi, ": " pemberontakan berdamai dengan konsesi, ",
+ " pemberontakan lain tercatat di kronik.": " pemberontakan lain tercatat dalam kronik.",
+ "% · progres konsesi ": "% · kemajuan konsesi ",
+ ") · sikap ": ") · sikap ",
+ "; kekurangan ": "; kekurangan ",
+ "Belum ada pemberontakan tercatat di negerimu atau tetanggamu. Buku ini terisi sendiri bila panji pemberontak naik.": "Belum ada pemberontakan tercatat di negerimu atau jiranmu. Buku ini terisi sendiri apabila panji pemberontak naik.",
+ "berdamai dengan konsesi": "berdamai dengan konsesi",
+ "Buku Pemberontakan & Konsesi": "Buku Pemberontakan & Konsesi",
+ "Di dunia yang tercatat ada ": "Di dunia yang tercatat ada ",
+ "Kepala Pengawas Pasar": "Ketua Pengawas Pasar",
+ "masih berkibar": "masih berkibar",
+ "menang dan memisahkan diri": "menang dan memisahkan diri",
+ "pasar ibu kota atau negeri hidup": "pasar ibu kota atau negeri hidup"
+});
+
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map".
    Melayu Malaysia baku kerajaan: cukai, kos, akaun, kata laluan, tetapan,
@@ -35343,7 +35578,6 @@ CivitasI18N.register('en', 'engine', {
   " emas. Blokade murah dan lambat: pemberontak kelaparan, provinsi ikut menderita.": " gold. The blockade is cheap and slow: the rebels starve, and the provinces suffer with them.",
   " emas. Kekuatan pemberontak ": " gold. Rebel strength ",
   " hanya membawa satu kalimat: \"Dengarkan kami, atau tanah ini memilih penguasanya sendiri.\" Konflik ini selesai paling lama ": " brings only one sentence: \"Hear us, or this land will choose its own ruler.\" This conflict will end within ",
-  " melawan pasukan setia ": " against loyal troops ",
   " memenangkan pemberontakannya sesudah ": " won their rebellion after ",
   " mengangkat bendera pemberontakan melawan ": " raised the banner of rebellion against ",
   " menurunkan bendera, wilayah tetap milik ": " lowers the banner, and the territory remains with ",
@@ -37882,6 +38116,49 @@ CivitasI18N.register('en', 'engine', {
  "Penjaga kota, bak air, dan tangga dikerahkan sekarang: kas membayar, gudang selamat dan legitimasi naik, keresahan naik tipis karena kerumunan.": "The city guard, water cisterns, and ladders are sent at once: the treasury pays, the storehouse is saved and legitimacy rises, unrest rises slightly from the crowd.",
  "Salin ulang arsip yang selamat": "Recopy the surviving archives",
  "Tidak ada titah; api menghabiskan gudang, tingkat bengkel atau akademi provinsi turun dan prestise negeri jatuh.": "No decree; the fire consumes the storehouse, the province's workshop or academy level falls, and the realm's prestige drops.",
+});
+
+CivitasI18N.register('en', 'engine', {
+ " dan denda ": " and a fine of ",
+ " dari seratus; ": " of a hundred; ",
+ " dibiarkan membendung saluran; desa hilir menatap ladang keringnya dan mengingat titah itu.": " was allowed to dam the channel; the downstream village stares at its dry fields and remembers that decree.",
+ " emas masuk kas dan timbangan miring dibiarkan; rakyat pasar membaca titah itu dengan jelas.": " gold entered the treasury and the crooked scales were left alone; the market folk read that decree clearly.",
+ " emas masuk kas; pedagang curang menggerutu di lapaknya.": " gold entered the treasury; the cheating merchants grumble at their stalls.",
+ ", dan kesetiaan Pedagang ": ", and Merchant loyalty ",
+ ", harga pangan lokal ibu kota ": ", the capital's local food price ",
+ ", kepala pengawas pasar istana, menghadap langsung di singgasana.": ", chief palace market warden, appears in person at the throne.",
+ ", pasar ibu kota ": ", the capital market of ",
+ ". Sita timbangan palsu, segel timbangan resmi, atau biarkan demi bea — rakyat pasar menunggu titah.": ". Seize the false scales, seal official scales, or let it pass for the tolls — the market folk await your decree.",
+ "; air mengalir ke ladang hulu dan hilir tanpa berebut.": "; water flows to upstream and downstream fields without a fight.",
+ "; desa hulu dan hilir menimba menurut jadwal takhta.": "; upstream and downstream villages draw water by the throne's schedule.",
+ "Audiensi Kepala Pengawas Pasar ": "Audience of Chief Market Warden ",
+ "Baginda, timbangan pasar negeri saya periksa sendiri. Tingkat pasar negeri ada ": "Majesty, I have inspected the realm's market scales myself. The realm's market levels total ",
+ "Bangun saluran bersama kedua desa": "Build a shared channel for both villages",
+ "Bea pasar ": "Market tolls of ",
+ "belum ada segel timbangan resmi yang berjalan": "no official scale seal is in force yet",
+ "Biarkan demi bea pasar": "Let it pass for the market tolls",
+ "Biarkan dua desa berebut air": "Let the two villages fight over water",
+ "Desa hulu di ": "The upstream village at ",
+ "Desa hulu membendung saluran air bersama dan desa hilir ladangnya mengering; dua tetua desa berebut giliran air di hadapan gubernur dan menunggu titah takhta.": "The upstream village dammed the shared water channel and the downstream village's fields are drying; two village elders fight over water turns before the governor and await the throne's decree.",
+ "Desa hulu yang setia pada takhta dibiarkan membendung: legitimasi naik di mata pendukung, tetapi desa hilir makin gelisah dan pangannya menipis.": "The upstream village loyal to the throne is allowed to dam: legitimacy rises in supporters' eyes, but the downstream village grows restless and its food thins.",
+ "Giliran air tertulis dipasang di patok saluran ": "A written water schedule was posted at the channel marker of ",
+ "Juru air istana menulis giliran air hulu dan hilir di patok saluran: keresahan turun dan keamanan pangan naik, kas membayar juru airnya.": "The palace water-keeper writes upstream and downstream water turns at the channel marker: unrest falls and food security rises, and the treasury pays the water-keeper.",
+ "Kepala pengawas pasar istana": "Chief palace market warden",
+ "Kepala pengawas pasar pulang ke lapaknya; timbangan negeri tetap urusan pedagang.": "The chief market warden returns to his stall; the realm's scales remain the merchants' affair.",
+ "Menangkan desa hulu yang setia": "Side with the loyal upstream village",
+ "Saluran baru digali bersama kedua desa dengan dana istana: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "A new channel is dug together by both villages with palace funds: the province's infrastructure and prosperity rise, and the treasury pays dearly.",
+ "Saluran bersama digali kedua desa di ": "A shared channel was dug by both villages at ",
+ "Segel timbangan resmi istana": "Seal the palace's official scales",
+ "Segel timbangan resmi istana dipasang di pasar negeri selama lima tahun; barang olahan negeri naik sepersepuluh selama segel itu berlaku.": "The palace's official scale seal was installed in the realm's markets for five years; the realm's manufactured goods rise by a tenth while the seal holds.",
+ "segel timbangan resmi masih berjalan ": "the official scale seal still runs for ",
+ "Sengketa Saluran Air Antar-Desa": "Water Channel Dispute Between Villages",
+ "Sita timbangan palsu dan dendai pemiliknya": "Seize the false scales and fine their owners",
+ "Takhta pura-pura tidak melihat timbangan miring: bea pasar masuk kas sekarang, tetapi rakyat pasar makin gelisah.": "The throne pretends not to see the crooked scales: market tolls enter the treasury now, but the market folk grow restless.",
+ "Tetapkan giliran air tertulis": "Set a written water schedule",
+ "Tidak ada titah; bendungan kecil dan cangkul terus berhadapan di saluran itu.": "No decree; small dams and hoes keep facing off at that channel.",
+ "Timbangan curang disita dan pemilik lapak didenda di depan pasar: emas masuk kas dan legitimasi naik, faksi Pedagang menggerutu.": "Cheating scales are seized and stall owners fined before the market: gold enters the treasury and legitimacy rises, and the Merchants grumble.",
+ "Timbangan palsu disita di pasar ": "False scales were seized at the market of ",
+ "Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.": "Official palace-sealed scales are installed in the realm's markets for five years: manufactured goods production rises by a tenth and legitimacy rises, and the treasury pays for the seal and its wardens."
 });
 
 /* CIVITAS: DYNASTIES — kamus English / ui (Corinth Interactive)
@@ -41096,6 +41373,30 @@ CivitasI18N.register('en', 'ui', {
  "Tingkat bengkel negeri ada ": "The realm's workshop levels total ",
 });
 
+CivitasI18N.register('en', 'ui', {
+ " (rasio ": " (ratio ",
+ " bulan · kendali pemberontak ": " months · rebel control ",
+ " dari seratus · kekuatan pemberontak ": " of a hundred · rebel strength ",
+ " dipatahkan. Perundingan yang berjalan enam bulan tidak ditinggalkan di tengah jalan, dan pada batas bulannya wilayah hanya lepas bila kendali pemberontak sungguh tinggi; konsesi yang sudah jauh mengakhiri pemberontakan dengan damai.": " crushed. A negotiation under way for six months is not abandoned midway, and at its month limit territory only breaks away if rebel control is truly high; concessions already far advanced end a rebellion in peace.",
+ " Kas ": " Treasury ",
+ " melawan pasukan setia ": " against loyal troops ",
+ " menang dan memisahkan diri, dan ": " won and broke away, and ",
+ " menjadi utang.": " becomes debt.",
+ " pemberontakan berdamai dengan konsesi, ": " rebellions settled with concessions, ",
+ " pemberontakan lain tercatat di kronik.": " more rebellions are recorded in the chronicle.",
+ "% · progres konsesi ": "% · concession progress ",
+ ") · sikap ": ") · stance ",
+ "; kekurangan ": "; the shortfall of ",
+ "Belum ada pemberontakan tercatat di negerimu atau tetanggamu. Buku ini terisi sendiri bila panji pemberontak naik.": "No rebellion is recorded yet in your realm or your neighbours'. This book fills itself when a rebel banner rises.",
+ "berdamai dengan konsesi": "settled with concessions",
+ "Buku Pemberontakan & Konsesi": "Book of Rebellions & Concessions",
+ "Di dunia yang tercatat ada ": "In the recorded world there are ",
+ "Kepala Pengawas Pasar": "Chief Market Warden",
+ "masih berkibar": "still flying",
+ "menang dan memisahkan diri": "won and broke away",
+ "pasar ibu kota atau negeri hidup": "the capital or realm market is alive"
+});
+
 /* CIVITAS: DYNASTIES — kamus English / map (Corinth Interactive)
    Kunci = teks sumber Indonesia PERSIS dari src/i18n-keys.json seksi "map"
    (jangan karang kunci, jangan ubah kunci; "where"/"dyn" di sana konteksnya).
@@ -42898,7 +43199,6 @@ CivitasI18N.register('zh', 'engine', {
   " emas. Blokade murah dan lambat: pemberontak kelaparan, provinsi ikut menderita.": "黄金。封锁便宜而缓慢：叛军挨饿，省份也一同受苦。",
   " emas. Kekuatan pemberontak ": "黄金。叛军力量",
   " hanya membawa satu kalimat: \"Dengarkan kami, atau tanah ini memilih penguasanya sendiri.\" Konflik ini selesai paling lama ": "的使者只带来一句话：“听我们的，否则这片土地将自己选择统治者。”这场冲突最迟在",
-  " melawan pasukan setia ": "，对忠诚军队",
   " memenangkan pemberontakannya sesudah ": "赢得叛乱，历时",
   " mengangkat bendera pemberontakan melawan ": "举起叛乱旗帜，反对",
   " menurunkan bendera, wilayah tetap milik ": "降下旗帜，领土仍属于",
@@ -45448,6 +45748,49 @@ CivitasI18N.register('zh', 'engine', {
  "Penjaga kota, bak air, dan tangga dikerahkan sekarang: kas membayar, gudang selamat dan legitimasi naik, keresahan naik tipis karena kerumunan.": "立即派城市守卫、水槽与梯子：国库出资，仓库得救、合法性上升，人群使骚动略升。",
  "Salin ulang arsip yang selamat": "重新抄录幸存档案",
  "Tidak ada titah; api menghabiskan gudang, tingkat bengkel atau akademi provinsi turun dan prestise negeri jatuh.": "没有旨意；大火吞噬仓库，该省工坊或学院等级下降，王国威望受损。",
+});
+
+CivitasI18N.register('zh', 'engine', {
+ " dan denda ": "，罚款",
+ " dari seratus; ": "/100；",
+ " dibiarkan membendung saluran; desa hilir menatap ladang keringnya dan mengingat titah itu.": "被允许筑坝拦渠；下游村庄望着干涸的田地，记住了这道谕旨。",
+ " emas masuk kas dan timbangan miring dibiarkan; rakyat pasar membaca titah itu dengan jelas.": "金币入了国库，歪秤被放任不管；市集百姓把这道谕旨看得清清楚楚。",
+ " emas masuk kas; pedagang curang menggerutu di lapaknya.": "金币入了国库；作弊的商人在摊位前嘟囔。",
+ ", dan kesetiaan Pedagang ": "，商人忠诚度",
+ ", harga pangan lokal ibu kota ": "，首都本地粮价",
+ ", kepala pengawas pasar istana, menghadap langsung di singgasana.": "，宫廷市集总监察，亲自觐见王座。",
+ ", pasar ibu kota ": "，首都",
+ ". Sita timbangan palsu, segel timbangan resmi, atau biarkan demi bea — rakyat pasar menunggu titah.": "。没收假秤、封印官秤，或为市税放任不管——市集百姓等待谕旨。",
+ "; air mengalir ke ladang hulu dan hilir tanpa berebut.": "；水流向上下游田地，不再争抢。",
+ "; desa hulu dan hilir menimba menurut jadwal takhta.": "；上下游村庄按王座排定的时辰取水。",
+ "Audiensi Kepala Pengawas Pasar ": "市集总监察觐见 ",
+ "Baginda, timbangan pasar negeri saya periksa sendiri. Tingkat pasar negeri ada ": "陛下，全国市集的秤我亲自查过。全国市集等级共",
+ "Bangun saluran bersama kedua desa": "为两村共建水渠",
+ "Bea pasar ": "市税",
+ "belum ada segel timbangan resmi yang berjalan": "尚无生效的官秤封印",
+ "Biarkan demi bea pasar": "为市税放任不管",
+ "Biarkan dua desa berebut air": "任两村争水",
+ "Desa hulu di ": "上游村庄位于",
+ "Desa hulu membendung saluran air bersama dan desa hilir ladangnya mengering; dua tetua desa berebut giliran air di hadapan gubernur dan menunggu titah takhta.": "上游村庄筑坝拦住共用水渠，下游村庄的田地正在干涸；两位村老在总督面前争抢用水时辰，等待王座谕旨。",
+ "Desa hulu yang setia pada takhta dibiarkan membendung: legitimasi naik di mata pendukung, tetapi desa hilir makin gelisah dan pangannya menipis.": "忠于王座的上游村庄被允许筑坝：支持者眼中合法性上升，但下游村庄愈发不安，粮食日渐稀少。",
+ "Giliran air tertulis dipasang di patok saluran ": "用水时辰表张贴在水渠界桩上，位于",
+ "Juru air istana menulis giliran air hulu dan hilir di patok saluran: keresahan turun dan keamanan pangan naik, kas membayar juru airnya.": "宫廷水官在水渠界桩上写明上下游用水时辰：动荡下降，粮食安全上升，国库支付水官费用。",
+ "Kepala pengawas pasar istana": "宫廷市集总监察",
+ "Kepala pengawas pasar pulang ke lapaknya; timbangan negeri tetap urusan pedagang.": "市集总监察回到摊位；全国的秤仍是商人的事。",
+ "Menangkan desa hulu yang setia": "偏袒忠诚的上游村庄",
+ "Saluran baru digali bersama kedua desa dengan dana istana: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.": "两村以宫廷资金共挖新渠：行省基建与繁荣上升，国库付出高昂代价。",
+ "Saluran bersama digali kedua desa di ": "两村共挖水渠，位于",
+ "Segel timbangan resmi istana": "封印宫廷官秤",
+ "Segel timbangan resmi istana dipasang di pasar negeri selama lima tahun; barang olahan negeri naik sepersepuluh selama segel itu berlaku.": "宫廷官秤封印在全国市集施行五年；封印有效期间，全国制成品产量提高一成。",
+ "segel timbangan resmi masih berjalan ": "官秤封印仍有效",
+ "Sengketa Saluran Air Antar-Desa": "村庄水渠之争",
+ "Sita timbangan palsu dan dendai pemiliknya": "没收假秤并罚款其主",
+ "Takhta pura-pura tidak melihat timbangan miring: bea pasar masuk kas sekarang, tetapi rakyat pasar makin gelisah.": "王座假装没看见歪秤：市税即刻入国库，但市集百姓愈发不安。",
+ "Tetapkan giliran air tertulis": "制定用水时辰表",
+ "Tidak ada titah; bendungan kecil dan cangkul terus berhadapan di saluran itu.": "没有谕旨；小坝与锄头继续在水渠边对峙。",
+ "Timbangan curang disita dan pemilik lapak didenda di depan pasar: emas masuk kas dan legitimasi naik, faksi Pedagang menggerutu.": "作弊的秤被没收，摊主在市集前被罚款：金币入国库，合法性上升，商人派系嘟囔不满。",
+ "Timbangan palsu disita di pasar ": "假秤在市集被没收，位于",
+ "Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.": "带宫廷封印的官秤在全国市集施行五年：制成品产量提高一成，合法性上升，国库支付封印与监察费用。"
 });
 
 /* CIVITAS: DYNASTIES — kamus 中文 / ui (Corinth Interactive)
@@ -48616,6 +48959,30 @@ CivitasI18N.register('zh', 'ui', {
  "Provinsi paling siap menyalin kronik adalah ": "最适合抄录编年史的省份是",
  "Sepuluh tahun terbaru ditampilkan dari ": "显示最近十年，共",
  "Tingkat bengkel negeri ada ": "全国工坊等级总计",
+});
+
+CivitasI18N.register('zh', 'ui', {
+ " (rasio ": "（比率",
+ " bulan · kendali pemberontak ": "个月 · 叛军控制",
+ " dari seratus · kekuatan pemberontak ": "/100 · 叛军力量",
+ " dipatahkan. Perundingan yang berjalan enam bulan tidak ditinggalkan di tengah jalan, dan pada batas bulannya wilayah hanya lepas bila kendali pemberontak sungguh tinggi; konsesi yang sudah jauh mengakhiri pemberontakan dengan damai.": "被镇压。已进行六个月的谈判不会半途而废；到期时，只有叛军控制真正很高，领土才会脱离；已深入的让步会和平结束叛乱。",
+ " Kas ": " 国库",
+ " melawan pasukan setia ": "，对忠诚军队",
+ " menang dan memisahkan diri, dan ": "获胜并脱离，",
+ " menjadi utang.": "成为债务。",
+ " pemberontakan berdamai dengan konsesi, ": "场叛乱以让步和解，",
+ " pemberontakan lain tercatat di kronik.": "场叛乱记于编年史。",
+ "% · progres konsesi ": "% · 让步进度",
+ ") · sikap ": "）· 态度",
+ "; kekurangan ": "；不足的",
+ "Belum ada pemberontakan tercatat di negerimu atau tetanggamu. Buku ini terisi sendiri bila panji pemberontak naik.": "你的国家或邻国尚无叛乱记录。叛旗升起时，本书会自行填写。",
+ "berdamai dengan konsesi": "以让步和解",
+ "Buku Pemberontakan & Konsesi": "叛乱与让步之书",
+ "Di dunia yang tercatat ada ": "有记录的世界里有",
+ "Kepala Pengawas Pasar": "市集总监察",
+ "masih berkibar": "仍在飘扬",
+ "menang dan memisahkan diri": "获胜并脱离",
+ "pasar ibu kota atau negeri hidup": "首都或全国市集活跃"
 });
 
 /* CIVITAS: DYNASTIES — kamus 中文 / map (Corinth Interactive)
@@ -59501,9 +59868,24 @@ function rebellionCardHTML(r) {
     'style="margin-top:9px">' +
     REBELLION_STANCES.map(function (x) {
       var now = r.stance === x[0];
+      var nProv = Math.max(1, provs.length);
+      var cost = x[0] === 'crush' ? 55 + 20 * nProv
+        : x[0] === 'negotiate' ? 110 + 45 * nProv : 18 + 6 * nProv;
+      var me = myKingdom();
+      var gold = me ? Math.round(me.gold || 0) : 0;
+      var short = Math.max(0, cost - gold);
+      var nowM = S.date.year * 12 + S.date.month;
+      var lockLeft = (typeof r.stanceAt === 'number')
+        ? Math.max(0, 3 - (nowM - r.stanceAt)) : 0;
+      var dis = now || lockLeft > 0;
       return '<button class="policy-btn" data-act="rebellion-stance" data-id="' +
-        esc(r.id) + '" data-choice="' + x[0] + '" aria-pressed="' + now + '"><b>' + x[1] +
-        (now ? ' · sikap kini' : '') + '</b><small>' + x[2] + '</small></button>';
+        esc(r.id) + '" data-choice="' + x[0] + '" aria-pressed="' + now + '"' +
+        (dis ? ' disabled' : '') + '><b>' + x[1] + ' · ' + num(cost) + ' emas' +
+        (now ? ' · sikap kini'
+          : lockLeft > 0 ? ' · ' + num(lockLeft) + ' bulan lagi' : '') +
+        '</b><small>' + x[2] + ' Kas ' + num(gold) + ' emas' +
+        (short > 0 ? '; kekurangan ' + num(short) + ' menjadi utang.' : '.') +
+        '</small></button>';
     }).join('') + '</div></div></div>';
 }
 function rebellionsHTML(k) {
@@ -59537,6 +59919,65 @@ function rebellionsHTML(k) {
             num(arrOf(r.provinceIds).length) + ' provinsi diperebutkan.</div>';
         }).join('')
       : '') + '</div>';
+}
+/* Buku Pemberontakan & Konsesi: pemberontakan aktif dan riwayat
+ * terakhir negeri pemain + tetangga — bulan berjalan dari batasnya,
+ * rasio kekuatan, progres konsesi, dan hasil sebelumnya, supaya
+ * pilihan Rundingkan dinilai dari bukti, bukan tebakan. */
+function rebellionBookHTML(k) {
+  if (!k) return '';
+  var all = arrOf(S.rebellions).slice().sort(function (a, b) {
+    return ((b.active !== false) - (a.active !== false)) ||
+      ((b.endedAt || 0) - (a.endedAt || 0)) || (b.id - a.id);
+  });
+  var mine = all.filter(function (r) {
+    return String(r.kingdomId) === String(k.id); });
+  var relevant = neighborKingdomIds(k);
+  var foreign = all.filter(function (r) {
+    return String(r.kingdomId) !== String(k.id) && relevant[r.kingdomId]; });
+  var rows = mine.concat(foreign).slice(0, 8);
+  var settled = all.filter(function (r) { return r.outcome === 'settled'; }).length;
+  var won = all.filter(function (r) { return r.outcome === 'won'; }).length;
+  var crushed = all.filter(function (r) { return r.outcome === 'crushed'; }).length;
+  var body = rows.map(function (r) {
+    var owner = byId(S.kingdoms, r.kingdomId);
+    var provNames = arrOf(r.provinceIds).map(function (id) {
+      var pv = byId(S.provinces, id); return pv ? pv.name : null;
+    }).filter(Boolean).join(', ');
+    var ratio = (r.loyalPower > 0)
+      ? Math.round((r.rebelPower || 0) / r.loyalPower * 100) / 100 : 0;
+    var outcome = r.active !== false ? 'masih berkibar'
+      : r.outcome === 'settled' ? 'berdamai dengan konsesi'
+      : r.outcome === 'won' ? 'menang dan memisahkan diri'
+      : 'dipatahkan';
+    return '<div class="row-item"><div class="grow"><div class="t">' +
+      esc(r.leaderName || 'pemimpin yang belum diumumkan') +
+      ' <span class="chip">' + outcome + '</span></div>' +
+      '<div class="small muted">' + esc(owner ? owner.name : 'negeri jauh') +
+      (provNames ? ' · ' + esc(provNames) : '') +
+      ' · berjalan ' + num(r.months) + ' dari batas ' +
+      num(r.maxMonths || 18) + ' bulan · kendali pemberontak ' +
+      num(rebellionProgress(r)) + '% · progres konsesi ' +
+      num(Math.round(r.settlement || 0)) + ' dari seratus' +
+      ' · kekuatan pemberontak ' + num(r.rebelPower) +
+      ' melawan pasukan setia ' + num(r.loyalPower) +
+      ' (rasio ' + ratio + ') · sikap ' +
+      esc(rebellionStanceLabel(r.stance)) + '</div></div></div>';
+  }).join('');
+  return '<div class="panel" id="rebellion-book"><h2>Buku Pemberontakan &amp; Konsesi</h2>' +
+    '<p class="small muted">Di dunia yang tercatat ada ' + num(settled) +
+    ' pemberontakan berdamai dengan konsesi, ' + num(won) +
+    ' menang dan memisahkan diri, dan ' + num(crushed) +
+    ' dipatahkan. Perundingan yang berjalan enam bulan tidak ' +
+    'ditinggalkan di tengah jalan, dan pada batas bulannya wilayah ' +
+    'hanya lepas bila kendali pemberontak sungguh tinggi; konsesi ' +
+    'yang sudah jauh mengakhiri pemberontakan dengan damai.</p>' +
+    (body || '<p class="small muted">Belum ada pemberontakan tercatat di negerimu atau tetanggamu. Buku ini terisi sendiri bila panji pemberontak naik.</p>') +
+    (mine.length + foreign.length > 8
+      ? '<p class="small muted">…dan ' +
+        num(mine.length + foreign.length - 8) +
+        ' pemberontakan lain tercatat di kronik.</p>' : '') +
+    '</div>';
 }
 /* Album Potret Dinasti: wajah-wajah dinasti dalam satu panel —
    penguasa bertakhta, pewaris, dan kerabat hidup tertua, ketuk untuk
@@ -60649,7 +61090,8 @@ function viewMilitary() {
     return String(w.attackerId) !== String(k.id) &&
       String(w.defenderId) !== String(k.id);
   });
-  return '<div class="stack">' + wayOutHTML() + rebellionsHTML(k) + '<div class="cols"><div class="stack">' +
+  return '<div class="stack">' + wayOutHTML() + rebellionsHTML(k) +
+    rebellionBookHTML(k) + '<div class="cols"><div class="stack">' +
     '<div class="panel">' + (asset('battle') ? '<img class="banner-img" alt="" src="' + esc(asset('battle')) + '">' : '') +
     '<h2>Pasukan ' + esc(k.name) + '</h2>' +
     '<div class="stat-grid">' +
@@ -61790,7 +62232,8 @@ var AUDIENCE_BOOK = [
   ['spymasterAudience', 'Kepala Mata-Mata Istana', 'intel dan makar perlu dibaca'],
   ['familyAudience', 'Keluarga Takhta', 'kerabat dinasti hidup di istana'],
   ['factionChiefsAudience', 'Ketua Faksi', 'tiga ketua faksi menghadap bersama'],
-  ['paperAudience', 'Kepala Pembuat Kertas', 'bengkel atau akademi ibu kota hidup']
+  ['paperAudience', 'Kepala Pembuat Kertas', 'bengkel atau akademi ibu kota hidup'],
+  ['marketWardenAudience', 'Kepala Pengawas Pasar', 'pasar ibu kota atau negeri hidup']
 ];
 /* Buku Sumpah Perlindungan: riwayat sumpah vasal pemain sendiri —
  * tuan, lama sumpah, bonus diterima, upeti yang sungguh terbayar,
