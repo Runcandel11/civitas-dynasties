@@ -1649,7 +1649,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     { id: 'desertWellDry', name: 'Desa Gurun Kehabisan Sumur', icon: '🏜', desc: 'Sumur utama desa gurun provinsi ini kering di musim panas; ternak mengembik di bak kosong, kafilah menawar air dengan harga emas, dan tetua desa menunggu titah takhta.' },
     { id: 'smithClose', name: 'Pandai Besi Menutup Bengkel', icon: '⚒', desc: 'Pandai besi terakhir provinsi ini menutup bengkelnya karena bijih besi tak pernah sampai; landasannya dingin, mata bajak dan tapal kuda menipis, dan tetua kota menunggu titah takhta.' },
     { id: 'paperFire', name: 'Gudang Kertas & Tinta Terbakar', icon: '📜', desc: 'Gudang kertas dan tinta di provinsi berbengkel ini terbakar pada musim kemarau; gulungan piagam, tinta jelaga, dan arsip salinan menghitam, juru tulis menunggu titah takhta sebelum api menjalar.' },
-    { id: 'fieldChannelDispute', name: 'Sengketa Saluran Air Antar-Desa', icon: '🌊', desc: 'Desa hulu membendung saluran air bersama dan desa hilir ladangnya mengering; dua tetua desa berebut giliran air di hadapan gubernur dan menunggu titah takhta.' }
+    { id: 'fieldChannelDispute', name: 'Sengketa Saluran Air Antar-Desa', icon: '🌊', desc: 'Desa hulu membendung saluran air bersama dan desa hilir ladangnya mengering; dua tetua desa berebut giliran air di hadapan gubernur dan menunggu titah takhta.' },
+    { id: 'falseBorderMap', name: 'Peta Perbatasan Palsu Beredar di Pasar', icon: '🗺', desc: 'Pedagang keliling menjual peta yang menggeser garis batas ladang provinsi ini ke tanah negeri tetangga; petani perbatasan mulai memanen ladang seberang dan penjaga patok menunggu titah takhta sebelum tetangga membalas.' }
   ];
   var TECHNOLOGIES = [
     { id: 'irrigation', name: 'Irigasi & Bendungan', cost: 45, desc: 'Hasil pangan +18% dan kekeringan lebih ringan.' },
@@ -10673,7 +10674,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     fishRain: 2, beeSwarm: 2, wildHorses: 2, glassFurnaceBlast: 2,
     leatherRot: 2, mineCollapse: 3, statueCrack: 3, lineageDispute: 3,
     migrantShrine: 4, anonymousLetter: 3, desertWellDry: 4, smithClose: 4, paperFire: 3,
-    fieldChannelDispute: 4 };
+    fieldChannelDispute: 4, falseBorderMap: 3 };
   var NEGATIVE_EVENTS = ['drought', 'cropFailure', 'flood', 'plague', 'fire',
     'quake', 'storm', 'pests', 'harshWinter', 'scandal', 'bandits', 'pirates',
     'counterfeit', 'livestockPlague', 'guildStrike', 'borderDispute',
@@ -10689,7 +10690,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     'freeLandDispute', 'prisonerFamily', 'uninvitedGuest', 'marketFire',
     'irrigationBreach', 'glassFurnaceBlast', 'leatherRot', 'mineCollapse',
     'statueCrack', 'lineageDispute', 'migrantShrine', 'anonymousLetter',
-    'desertWellDry', 'smithClose', 'paperFire', 'fieldChannelDispute'];
+    'desertWellDry', 'smithClose', 'paperFire', 'fieldChannelDispute',
+    'falseBorderMap'];
 
   function decisionChoices(kind) {
     /* Krisis: pilihan persis crisisPolicies() (satu teks, satu jalur
@@ -11038,6 +11040,16 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       { id: 'channelBuild', label: 'Bangun saluran bersama kedua desa', desc: 'Saluran baru digali bersama kedua desa dengan dana istana: infrastruktur dan kemakmuran provinsi naik, kas membayar mahal.' },
       { id: 'channelUpstream', label: 'Menangkan desa hulu yang setia', desc: 'Desa hulu yang setia pada takhta dibiarkan membendung: legitimasi naik di mata pendukung, tetapi desa hilir makin gelisah dan pangannya menipis.' },
       { id: 'ignore', label: 'Biarkan dua desa berebut air', desc: 'Tidak ada titah; bendungan kecil dan cangkul terus berhadapan di saluran itu.' }];
+    if (kind === 'borderMarkerAudience') return [
+      { id: 'markerSurvey', label: 'Survei ulang batas resmi bersama tetangga', desc: 'Juru ukur kedua istana berjalan menyusuri patok dan menulis batas resmi: kas membayar survei, legitimasi naik, dan hubungan tetangga perbatasan membaik.' },
+      { id: 'markerShift', label: 'Geser patok diam-diam semalam', desc: 'Patok digeser semalam ke ladang tetangga: panen ladang baru masuk kas dan lumbung, tetapi hubungan tetangga jatuh dan provinsi perbatasan memanas.' },
+      { id: 'markerFreeze', label: 'Bekukan patok adat lama', desc: 'Patok adat lama dinyatakan tidak boleh disentuh: faksi Bangsawan senang adat dijaga, tetapi petani perbatasan yang ladangnya sempit makin gelisah.' },
+      { id: 'ignore', label: 'Dengarkan saja, tanpa titah', desc: 'Kepala penjaga patok pulang ke perbatasan; patok negeri tetap urusan tetua desa.' }];
+    if (kind === 'falseBorderMap') return [
+      { id: 'mapSeize', label: 'Sita dan bakar peta palsu di pasar', desc: 'Semua salinan peta palsu disita dan dibakar di pasar provinsi ini: kas membayar penjaga, keresahan turun, dan hubungan tetangga membaik.' },
+      { id: 'mapArchive', label: 'Beli semua salinan untuk arsip istana', desc: 'Istana membeli semua salinan dengan harga tinggi untuk arsip dan pelajaran juru peta: poin ilmu naik dan prestise naik, kas membayar mahal.' },
+      { id: 'mapTolerate', label: 'Biarkan beredar demi bea pasar', desc: 'Peta palsu dibiarkan dijual: bea pasar masuk kas sekarang, tetapi keresahan perbatasan naik dan tetangga membaca niat takhta.' },
+      { id: 'ignore', label: 'Biarkan peta itu beredar', desc: 'Tidak ada titah; peta palsu terus berpindah tangan dari lapak ke lapak.' }];
     if (kind === 'familyAudience') return [
       { id: 'familyFeast', label: 'Jamuan keluarga takhta di balairung', desc: 'Pasangan, pewaris, dan kerabat dinasti dijamu di balairung: legitimasi naik, stres penguasa reda, Bangsawan senang melihat garis takhta utuh, kas membayar jamuannya.' },
       { id: 'familyAllowance', label: 'Tunjangan kerabat dinasti', desc: 'Kerabat dinasti yang hidup menerima tunjangan istana: stres mereka reda dan prestise naik, kas membayar tunjangannya.' },
@@ -11342,6 +11354,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (typeof th.nextFactionChiefsAudience !== 'number') th.nextFactionChiefsAudience = now + 16;
     if (typeof th.nextPaperAudience !== 'number') th.nextPaperAudience = now + 22;
     if (typeof th.nextMarketWardenAudience !== 'number') th.nextMarketWardenAudience = now + 24;
+    if (typeof th.nextBorderMarkerAudience !== 'number') th.nextBorderMarkerAudience = now + 26;
     if (!th.audienceLast || typeof th.audienceLast !== 'object') th.audienceLast = {};
     if (!th.historyAt || typeof th.historyAt !== 'object') th.historyAt = {};
     return th;
@@ -14728,6 +14741,70 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     th.nextMarketWardenAudience = now + 54;
     return true;
   }
+  /* Audiensi Kepala Penjaga Patok Batas Istana: provinsi perbatasan
+   * negeri, negeri tetangga di seberang patok, hubungan penguasa
+   * terdingin dengan tetangga itu, dan provinsi perbatasan paling
+   * gelisah — semua dari state, terikat audit peta beku 08:51. */
+  function maybeBorderMarkerDecision(state, k, th) {
+    var now = absMonth(state);
+    if (now < th.nextBorderMarkerAudience ||
+        state.pendingDecisions.some(function (d) {
+          return d.kind === 'borderMarkerAudience'; })) return false;
+    var provs = kingdomProvinces(state, k.id);
+    var ruler = ch(state, k.rulerId);
+    var border = [], neighborIds = {}, worst = null, worstRel = null;
+    provs.forEach(function (x) {
+      var touches = false;
+      (x.neighbors || []).forEach(function (nid) {
+        var q = prov(state, nid);
+        if (q && q.ownerId && q.ownerId !== k.id) {
+          touches = true; neighborIds[q.ownerId] = 1;
+        }
+      });
+      if (touches) border.push(x);
+    });
+    Object.keys(neighborIds).forEach(function (id) {
+      var nk = kg(state, +id);
+      if (!nk || !nk.alive) return;
+      var rel = (ruler && ruler.relations)
+        ? Math.round(ruler.relations[nk.rulerId] || 0) : 0;
+      if (worstRel == null || rel < worstRel) { worstRel = rel; worst = nk; }
+    });
+    if (border.length < 1 || !worst) {
+      th.nextBorderMarkerAudience = now + 12; return false; }
+    var hot = border.slice().sort(function (a, b) {
+      return (b.unrest || 0) - (a.unrest || 0); })[0];
+    var chief = null;
+    state.characters.forEach(function (c) {
+      if (c.alive && !c.imprisoned && c.locationKingdomId === k.id &&
+          c.id !== k.rulerId && ageOf(state, c) >= 25 &&
+          (!chief || (c.stats.martial || 0) >
+            (chief.stats.martial || 0))) chief = c;
+    });
+    var chiefName = chief ? chief.name : 'Kepala penjaga patok batas istana';
+    var text = 'Baginda, patok batas negeri saya kelilingi sendiri. ' +
+      'Provinsi perbatasan kita ada ' + border.length +
+      ' menghadap ' + Object.keys(neighborIds).length +
+      ' negeri tetangga; hubungan terdingin dengan ' + worst.name +
+      ' pada ' + worstRel + ' dari seratus' +
+      ', dan patok paling gelisah di ' + hot.name +
+      ' dengan keresahan ' + Math.round(hot.unrest || 0) +
+      ' dari seratus, benteng tingkat ' + (hot.fort || 0) +
+      '. Survei ulang resmi, geser patok diam-diam, atau bekukan ' +
+      'patok adat — petani perbatasan menunggu titah.';
+    var d = addDecision(state, { kind: 'borderMarkerAudience',
+      key: 'borderMarkerAudience', kingdomId: k.id,
+      characterId: chief ? chief.id : k.rulerId, icon: '🪨',
+      provinceId: hot.id, targetKingdomId: worst.id,
+      choices: decisionChoices('borderMarkerAudience'),
+      title: 'Audiensi Kepala Penjaga Patok Batas ' + chiefName,
+      text: '"' + text + '" — ' + chiefName +
+        ', kepala penjaga patok batas istana, ' +
+        'menghadap langsung di singgasana.' });
+    if (!d) { th.nextBorderMarkerAudience = now + 3; return false; }
+    th.nextBorderMarkerAudience = now + 54;
+    return true;
+  }
   /* Audiensi Keluarga Takhta: kerabat dinasti hidup, anak penguasa,
    * pewaris, pasangan, kerabat ditawan/di negeri asing, dan stres
    * penguasa — semua dari state, bukan teks hiasan. */
@@ -15097,7 +15174,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       ['familyAudience', maybeFamilyDecision],
       ['factionChiefsAudience', maybeFactionChiefsDecision],
       ['paperAudience', maybePaperDecision],
-      ['marketWardenAudience', maybeMarketWardenDecision]
+      ['marketWardenAudience', maybeMarketWardenDecision],
+      ['borderMarkerAudience', maybeBorderMarkerDecision]
     ].map(function (row, idx) { return { kind: row[0], fn: row[1], idx: idx }; });
     periodic.sort(function (a, b) {
       var la = typeof th.audienceLast[a.kind] === 'number'
@@ -15117,7 +15195,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var def = byId(EVENT_TYPES, type), p = prov(state, provinceId);
     /* Plafon event aktif di atas jumlah tipe (95) supaya tipe terakhir
      * tidak mati diam-diam saat dunia ramai. */
-    if (!def || !p || state.events.length >= 108) return null;
+    if (!def || !p || state.events.length >= 110) return null;
     var k = kg(state, p.ownerId);
     /* Pewaris Sakit hanya lahir bila ada pewaris/anak penguasa yang
      * hidup; pewarisnya diikat ke event (field opsional heirId/
@@ -15695,6 +15773,24 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         (p.buildings.farm || 0) >= 2 && (p.unrest || 0) >= 35) {
       add('fieldChannelDispute', (p.unrest || 0) >= 55 ? 4 : 3);
     }
+    /* Peta perbatasan palsu hanya beredar di provinsi perbatasan
+     * berpasar yang tetangga seberangnya berrelasi dingin dengan
+     * penguasa negeri ini — peta itu menggeser ladang ke tanahnya. */
+    if (ownerK && ownerK.alive && p.buildings &&
+        (p.buildings.market || 0) >= 1 && p.neighbors) {
+      var fmRuler = ch(state, ownerK.rulerId);
+      var fmCold = false;
+      p.neighbors.forEach(function (nid) {
+        var nq = prov(state, nid);
+        if (!nq || !nq.ownerId || nq.ownerId === ownerK.id) return;
+        var nk = kg(state, nq.ownerId);
+        if (!nk || !nk.alive) return;
+        var rel = (fmRuler && fmRuler.relations)
+          ? (fmRuler.relations[nk.rulerId] || 0) : 0;
+        if (rel < -10) fmCold = true;
+      });
+      if (fmCold) add('falseBorderMap', (p.unrest || 0) >= 45 ? 3 : 2);
+    }
     /* Tambang hanya runtuh di provinsi bertambang nyata. */
     if (ownerK && ownerK.alive && p.buildings &&
         (p.buildings.mine || 0) >= 1) {
@@ -16122,6 +16218,10 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           p.foodSecurity = clamp((p.foodSecurity || 60) - 0.7 * s, 0, 100);
           if (p.stocks) p.stocks.grain =
             round2(Math.max(0, (p.stocks.grain || 0) * (1 - 0.03 * s)));
+        } else if (e.type === 'falseBorderMap') {
+          p.unrest = clamp(p.unrest + 0.8 * s, 0, 100);
+          p.prosperity = clamp(p.prosperity - 0.4 * s, 5, 100);
+          if (k && k.alive) k.legitimacy = clamp(k.legitimacy - 0.3 * s, 1, 100);
         } else if (e.type === 'desertWellDry') {
           p.unrest = clamp(p.unrest + 1.1 * s, 0, 100);
           p.foodSecurity = clamp((p.foodSecurity || 60) - 1.2 * s, 0, 100);
@@ -18305,8 +18405,34 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
           }
         }
         var monCost = monumentCostOf(k, state);
-        if (k.gold > 3500 + monCost && (k.debt || 0) <= 0 &&
+        if (k.gold > 2000 + monCost && (k.debt || 0) <= 0 &&
             !kingdomAtWar(state, k.id)) buildMonumentFor(state, k, null);
+        /* Sink sukarela negeri kaya (audit 08:51 kas bimodal):
+         * monumen jenuh di tingkat 3-4 karena biaya eksponensial,
+         * jadi kas di atas 6.000 yang damai dan tanpa utang mendanai
+         * jalan raya provinsi berinfrastruktur terendah setahun
+         * sekali — timbunan berubah jadi pembangunan yang terlihat
+         * pemain di peta dan Buku Peta, bukan angka diam. */
+        if (k.gold > 6000 && (k.debt || 0) <= 0 &&
+            !kingdomAtWar(state, k.id) &&
+            absMonth(state) - ((k.envoyAt || {}).roadWorksAt || -99999) >= 12) {
+          var roadProv = null;
+          provs.forEach(function (rp) {
+            if ((rp.infrastructure || 0) < 90 &&
+                (!roadProv || (rp.infrastructure || 0) <
+                  (roadProv.infrastructure || 0))) roadProv = rp;
+          });
+          if (roadProv) {
+            if (!k.envoyAt) k.envoyAt = {};
+            k.envoyAt.roadWorksAt = absMonth(state);
+            k.gold = round1(k.gold - 700);
+            roadProv.infrastructure =
+              clamp((roadProv.infrastructure || 0) + 6, 0, 100);
+            addHistory(state, 'ekonomi', k.name +
+              ' mendanai jalan raya istana di ' + roadProv.name +
+              ' dari kas yang melimpah.', k.id, k.dynastyId);
+          }
+        }
         var spyCap = 2, spyRuler = ch(state, k.rulerId);
         if (spyRuler && spyRuler.ambition === 'shadow') spyCap = 3;
         if (k.spies < spyCap && k.gold > 420 && chance(state, 0.02)) { k.spies++; k.gold = round1(k.gold - 80); }
@@ -18463,10 +18589,18 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         Math.max(0, Math.min(12, academies) - 7) * 0.03 +
         (ruler ? ruler.stats.learning / 300 : 0));
       k.granary = round1((k.granary || 0) * 0.992);
-      /* Istana megah memakan kas: di atas 8.000 emas, kemewahan
-       * istana/garnisun kehormatan menyerap 0,6% kelebihan sebulan
-       * supaya kas raksasa tidak menumpuk tanpa guna. */
-      if (k.gold > 8000) k.gold = round1(k.gold - (k.gold - 8000) * 0.006);
+      /* Istana megah memakan kas bertingkat: di atas 8.000 emas
+       * kemewahan istana/garnisun kehormatan menyerap 0,6% kelebihan
+       * sebulan, dan di atas 12.000 tambahan 1,2% atas kelebihan di
+       * atas 12.000 — audit 08:51 kas bimodal: separuh negeri AI
+       * duduk di 8.000-14.000 dan peluruhan datar lama (±24/bulan
+       * pada 12.000) jauh di bawah surplus bulanannya, jadi timbunan
+       * tidak pernah menyusut. Negeri di bawah 8.000 tidak disentuh. */
+      if (k.gold > 8000) {
+        var luxury = (k.gold - 8000) * 0.006 +
+          Math.max(0, k.gold - 12000) * 0.012;
+        k.gold = round1(k.gold - luxury);
+      }
       if (k.austerityMonths > 0) k.austerityMonths--;
       /* Bebas bea semusim untuk gilda berakhir sendiri: tarif lama
        * dipulihkan persis seperti dijanjikan di kartu audiensi. */
@@ -20829,6 +20963,77 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         msg = 'Bea pasar ' + mwToll + ' emas masuk kas dan timbangan ' +
           'miring dibiarkan; rakyat pasar membaca titah itu dengan jelas.';
       }
+    } else if (choiceId === 'markerSurvey' || choiceId === 'markerShift' ||
+        choiceId === 'markerFreeze') {
+      var mkProv = p || prov(state, k.capitalId);
+      var mkTarget = d.targetKingdomId ? kg(state, d.targetKingdomId) : null;
+      if (choiceId === 'markerSurvey') {
+        payOrCredit(state, k, 70);
+        k.legitimacy = clamp(k.legitimacy + 2, 1, 100);
+        if (mkProv) mkProv.unrest = clamp(mkProv.unrest - 4, 0, 100);
+        if (mkTarget && mkTarget.alive)
+          shiftRulerRelation(state, k, mkTarget, 8);
+        msg = 'Juru ukur kedua istana menyusuri patok di ' +
+          (mkProv ? mkProv.name : k.name) +
+          ' dan menulis batas resmi; tetangga menandatangani gulungannya.';
+      } else if (choiceId === 'markerShift') {
+        var mkGain = 45 + Math.round((mkProv ? mkProv.population : 20000) / 2000);
+        k.gold = round1(k.gold + mkGain);
+        k.granary = round1((k.granary || 0) + 25);
+        k.legitimacy = clamp(k.legitimacy - 1, 1, 100);
+        if (mkProv) mkProv.unrest = clamp(mkProv.unrest + 5, 0, 100);
+        if (mkTarget && mkTarget.alive)
+          shiftRulerRelation(state, k, mkTarget, -14);
+        msg = 'Patok di ' + (mkProv ? mkProv.name : k.name) +
+          ' bergeser semalam; panen ladang baru ' + mkGain +
+          ' emas masuk kas, dan istana tetangga membaca jejak cangkulnya.';
+      } else {
+        k.factions.forEach(function (f) {
+          if (f.name === 'Bangsawan') f.loyalty = clamp(f.loyalty + 3, 0, 100); });
+        if (mkProv) mkProv.unrest = clamp(mkProv.unrest + 4, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        msg = 'Patok adat lama di ' + (mkProv ? mkProv.name : k.name) +
+          ' dinyatakan tidak boleh disentuh; Bangsawan senang, petani sempit menggerutu.';
+      }
+    } else if (choiceId === 'mapSeize' || choiceId === 'mapArchive' ||
+        choiceId === 'mapTolerate') {
+      var fmProv = p || prov(state, k.capitalId);
+      var fmNeighbor = null;
+      if (fmProv) (fmProv.neighbors || []).forEach(function (nid) {
+        var q = prov(state, nid);
+        if (!fmNeighbor && q && q.ownerId && q.ownerId !== k.id) {
+          var nk2 = kg(state, q.ownerId);
+          if (nk2 && nk2.alive) fmNeighbor = nk2;
+        }
+      });
+      if (choiceId === 'mapSeize') {
+        payOrCredit(state, k, 45);
+        if (fmProv) fmProv.unrest = clamp(fmProv.unrest - 5, 0, 100);
+        k.legitimacy = clamp(k.legitimacy + 1, 1, 100);
+        if (fmNeighbor) shiftRulerRelation(state, k, fmNeighbor, 6);
+        msg = 'Peta perbatasan palsu disita dan dibakar di pasar ' +
+          (fmProv ? fmProv.name : k.name) +
+          '; petani kembali memanen ladangnya sendiri.';
+      } else if (choiceId === 'mapArchive') {
+        payOrCredit(state, k, 120);
+        ensureKingdomV2(state, k);
+        k.tech.points = round1((k.tech.points || 0) + 6);
+        k.prestige = (k.prestige || 0) + 3;
+        if (fmProv) fmProv.unrest = clamp(fmProv.unrest - 3, 0, 100);
+        msg = 'Semua salinan peta palsu dibeli istana untuk arsip; ' +
+          'juru peta mempelajari cara garis batas dipalsukan.';
+      } else {
+        var fmToll = 30 + ((fmProv && fmProv.buildings &&
+          fmProv.buildings.market) || 0) * 8;
+        k.gold = round1(k.gold + fmToll);
+        if (fmProv) fmProv.unrest = clamp(fmProv.unrest + 6, 0, 100);
+        k.legitimacy = clamp(k.legitimacy - 1, 1, 100);
+        if (fmNeighbor) shiftRulerRelation(state, k, fmNeighbor, -8);
+        msg = 'Bea pasar ' + fmToll + ' emas masuk kas dan peta palsu ' +
+          'dibiarkan beredar di ' + (fmProv ? fmProv.name : k.name) +
+          '; tetangga membaca niat takhta dari lapak itu.';
+      }
+      if (ev) state.events = state.events.filter(function (e) { return e.id !== ev.id; });
     } else if (choiceId === 'channelSchedule' ||
         choiceId === 'channelBuild' || choiceId === 'channelUpstream') {
       var fcProv = p || prov(state, k.capitalId);
@@ -28792,7 +28997,6 @@ CivitasI18N.register('ms', 'engine', {
   "Upacara penenang di ": "Upacara penenang di ",
   "Utusan dan hadiah aliansi ke ": "Utusan dan hadiah perikatan ke ",
   "Wajibkan karantina dan periksa muatan": "Wajibkan kuarantin dan periksa muatan",
-  " dengan keresahan ": " dengan keresahan ",
   " dibiarkan apa adanya; jalan tertimbun, tambang seret, dan kampung kaki bukit menggerutu.": " dibiarkan apa adanya; jalan tertimbus, lombong tersekat, dan kampung kaki bukit merungut.",
   " dijamu di bawah ": " dijamu di bawah ",
   " dipindah ke lembah yang aman; sebagian keluarga pergi, yang tinggal membangun di tanah yang lebih subur.": " dipindah ke lembah yang selamat; sebahagian keluarga pergi, yang tinggal membina di tanah yang lebih subur.",
@@ -30636,7 +30840,46 @@ CivitasI18N.register('ms', 'engine', {
  "Tidak ada titah; bendungan kecil dan cangkul terus berhadapan di saluran itu.": "Tiada titah; empangan kecil dan cangkul terus berhadapan di saluran itu.",
  "Timbangan curang disita dan pemilik lapak didenda di depan pasar: emas masuk kas dan legitimasi naik, faksi Pedagang menggerutu.": "Timbangan curang dirampas dan pemilik gerai didenda di hadapan pasar: emas masuk perbendaharaan dan keabsahan naik, puak Pedagang menggerutu.",
  "Timbangan palsu disita di pasar ": "Timbangan palsu dirampas di pasar ",
- "Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.": "Timbangan rasmi bermeterai istana dipasang di pasar negeri selama lima tahun: pengeluaran barangan olahan naik sepersepuluh dan keabsahan naik, perbendaharaan membayar meterai dan pengawasnya."
+ "Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.": "Timbangan rasmi bermeterai istana dipasang di pasar negeri selama lima tahun: pengeluaran barangan olahan naik sepersepuluh dan keabsahan naik, perbendaharaan membayar meterai dan pengawasnya.",
+ " bergeser semalam; panen ladang baru ": " bergeser semalaman; hasil ladang baharu ",
+ " dan menulis batas resmi; tetangga menandatangani gulungannya.": " dan menulis sempadan rasmi; jiran menandatangani gulungannya.",
+ " dari kas yang melimpah.": " daripada perbendaharaan yang melimpah.",
+ " dari seratus, benteng tingkat ": " daripada seratus, kubu tahap ",
+ " dari seratus, dan patok paling gelisah di ": " daripada seratus, dan pancang paling gelisah di ",
+ " dinyatakan tidak boleh disentuh; Bangsawan senang, petani sempit menggerutu.": " dinyatakan tidak boleh disentuh; Bangsawan gembira, petani sempit menggerutu.",
+ " emas masuk kas dan peta palsu dibiarkan beredar di ": " emas masuk perbendaharaan dan peta palsu dibiarkan beredar di ",
+ " emas masuk kas, dan istana tetangga membaca jejak cangkulnya.": " emas masuk perbendaharaan, dan istana jiran membaca kesan cangkulnya.",
+ " mendanai jalan raya istana di ": " membiayai jalan raya istana di ",
+ " negeri tetangga; hubungan terdingin dengan ": " negeri jiran; hubungan paling dingin dengan ",
+ ", kepala penjaga patok batas istana, menghadap langsung di singgasana.": ", ketua penjaga pancang sempadan istana, menghadap terus di singgahsana.",
+ ". Survei ulang resmi, geser patok diam-diam, atau bekukan patok adat — petani perbatasan menunggu titah.": ". Ukur semula secara rasmi, alih pancang diam-diam, atau bekukan pancang adat — petani sempadan menunggu titah.",
+ "; petani kembali memanen ladangnya sendiri.": "; petani kembali menuai ladangnya sendiri.",
+ "; tetangga membaca niat takhta dari lapak itu.": "; jiran membaca niat takhta daripada gerai itu.",
+ "Audiensi Kepala Penjaga Patok Batas ": "Audiensi Ketua Penjaga Pancang Sempadan ",
+ "Baginda, patok batas negeri saya kelilingi sendiri. Provinsi perbatasan kita ada ": "Baginda, pancang sempadan negeri saya kelilingi sendiri. Wilayah sempadan kita ada ",
+ "Bekukan patok adat lama": "Bekukan pancang adat lama",
+ "Beli semua salinan untuk arsip istana": "Beli semua salinan untuk arkib istana",
+ "Biarkan beredar demi bea pasar": "Biarkan beredar demi duti pasar",
+ "Biarkan peta itu beredar": "Biarkan peta itu beredar",
+ "Geser patok diam-diam semalam": "Alih pancang diam-diam semalaman",
+ "Istana membeli semua salinan dengan harga tinggi untuk arsip dan pelajaran juru peta: poin ilmu naik dan prestise naik, kas membayar mahal.": "Istana membeli semua salinan dengan harga tinggi untuk arkib dan pengajaran juru peta: mata ilmu naik dan prestij naik, perbendaharaan membayar mahal.",
+ "Juru ukur kedua istana berjalan menyusuri patok dan menulis batas resmi: kas membayar survei, legitimasi naik, dan hubungan tetangga perbatasan membaik.": "Juru ukur kedua istana berjalan menyusuri pancang dan menulis sempadan rasmi: perbendaharaan membayar ukuran, keabsahan naik, dan hubungan jiran sempadan bertambah baik.",
+ "Juru ukur kedua istana menyusuri patok di ": "Juru ukur kedua istana menyusuri pancang di ",
+ "Kepala penjaga patok batas istana": "Ketua penjaga pancang sempadan istana",
+ "Kepala penjaga patok pulang ke perbatasan; patok negeri tetap urusan tetua desa.": "Ketua penjaga pancang pulang ke sempadan; pancang negeri kekal urusan ketua kampung.",
+ "Patok adat lama di ": "Pancang adat lama di ",
+ "Patok adat lama dinyatakan tidak boleh disentuh: faksi Bangsawan senang adat dijaga, tetapi petani perbatasan yang ladangnya sempit makin gelisah.": "Pancang adat lama dinyatakan tidak boleh disentuh: puak Bangsawan gembira adat dijaga, tetapi petani sempadan yang ladangnya sempit makin gelisah.",
+ "Patok di ": "Pancang di ",
+ "Patok digeser semalam ke ladang tetangga: panen ladang baru masuk kas dan lumbung, tetapi hubungan tetangga jatuh dan provinsi perbatasan memanas.": "Pancang dialih semalaman ke ladang jiran: hasil ladang baharu masuk perbendaharaan dan jelapang, tetapi hubungan jiran jatuh dan wilayah sempadan memanas.",
+ "Pedagang keliling menjual peta yang menggeser garis batas ladang provinsi ini ke tanah negeri tetangga; petani perbatasan mulai memanen ladang seberang dan penjaga patok menunggu titah takhta sebelum tetangga membalas.": "Pedagang keliling menjual peta yang mengalih garis sempadan ladang wilayah ini ke tanah negeri jiran; petani sempadan mula menuai ladang seberang dan penjaga pancang menunggu titah takhta sebelum jiran membalas.",
+ "Peta palsu dibiarkan dijual: bea pasar masuk kas sekarang, tetapi keresahan perbatasan naik dan tetangga membaca niat takhta.": "Peta palsu dibiarkan dijual: duti pasar masuk perbendaharaan sekarang, tetapi keresahan sempadan naik dan jiran membaca niat takhta.",
+ "Peta Perbatasan Palsu Beredar di Pasar": "Peta Sempadan Palsu Beredar di Pasar",
+ "Peta perbatasan palsu disita dan dibakar di pasar ": "Peta sempadan palsu dirampas dan dibakar di pasar ",
+ "Semua salinan peta palsu dibeli istana untuk arsip; juru peta mempelajari cara garis batas dipalsukan.": "Semua salinan peta palsu dibeli istana untuk arkib; juru peta mempelajari cara garis sempadan dipalsukan.",
+ "Semua salinan peta palsu disita dan dibakar di pasar provinsi ini: kas membayar penjaga, keresahan turun, dan hubungan tetangga membaik.": "Semua salinan peta palsu dirampas dan dibakar di pasar wilayah ini: perbendaharaan membayar penjaga, keresahan turun, dan hubungan jiran bertambah baik.",
+ "Sita dan bakar peta palsu di pasar": "Rampas dan bakar peta palsu di pasar",
+ "Survei ulang batas resmi bersama tetangga": "Ukur semula sempadan rasmi bersama jiran",
+ "Tidak ada titah; peta palsu terus berpindah tangan dari lapak ke lapak.": "Tiada titah; peta palsu terus berpindah tangan dari gerai ke gerai.",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / ui (Corinth Interactive)
@@ -33774,7 +34017,26 @@ CivitasI18N.register('ms', 'ui', {
  "Kepala Pengawas Pasar": "Ketua Pengawas Pasar",
  "masih berkibar": "masih berkibar",
  "menang dan memisahkan diri": "menang dan memisahkan diri",
- "pasar ibu kota atau negeri hidup": "pasar ibu kota atau negeri hidup"
+ "pasar ibu kota atau negeri hidup": "pasar ibu kota atau negeri hidup",
+ " (hubungan ": " (hubungan ",
+ " dari seratus": " daripada seratus",
+ " dari seratus · benteng tingkat ": " daripada seratus · kubu tahap ",
+ " dari seratus. ": " daripada seratus. ",
+ " dengan keresahan ": " dengan keresahan ",
+ " menghadap ": " menghadap ",
+ " negeri tetangga. ": " negeri jiran. ",
+ " provinsi perbatasan lain tercatat di peta istana.": " wilayah sempadan lain tercatat di peta istana.",
+ " · infrastruktur ": " · infrastruktur ",
+ "Belum ada provinsi yang menghadap negeri lain. ": "Belum ada wilayah yang menghadap negeri lain. ",
+ "Buku ini terisi sendiri bila negerimu berbatasan dengan negeri lain.": "Buku ini terisi sendiri bila negerimu bersempadan dengan negeri lain.",
+ "Buku Peta & Batas Negeri": "Buku Peta & Sempadan Negeri",
+ "Kepala Penjaga Patok Batas": "Ketua Penjaga Pancang Sempadan",
+ "Kepala Penjaga Patok Batas menghadap berkala membawa angka patok ini ke singgasana; survei resmi menenangkan tetangga, patok yang digeser diam-diam membayar hubungan.": "Ketua Penjaga Pancang Sempadan menghadap berkala membawa angka pancang ini ke singgahsana; ukuran rasmi menenangkan jiran, pancang yang dialih diam-diam membayar hubungan.",
+ "menghadap ": "menghadap ",
+ "patok paling gelisah": "pancang paling gelisah",
+ "Patok paling gelisah ada di ": "Pancang paling gelisah ada di ",
+ "provinsi perbatasan menghadap negeri tetangga": "wilayah sempadan menghadap negeri jiran",
+ "Provinsi perbatasan negerimu ada ": "Wilayah sempadan negerimu ada ",
 });
 
 /* CIVITAS: DYNASTIES — kamus Bahasa Melayu (ms-MY) / map (Corinth Interactive)
@@ -36291,7 +36553,6 @@ CivitasI18N.register('en', 'engine', {
   "Upacara penenang di ": "The calming rite in ",
   "Utusan dan hadiah aliansi ke ": "Envoys and alliance gifts to ",
   "Wajibkan karantina dan periksa muatan": "Require quarantine and inspect cargo",
-  " dengan keresahan ": " with unrest ",
   " dibiarkan apa adanya; jalan tertimbun, tambang seret, dan kampung kaki bukit menggerutu.": " was left as it was; roads stayed buried, mines stalled, and the foothill villages grumbled.",
   " dijamu di bawah ": " was feasted under ",
   " dipindah ke lembah yang aman; sebagian keluarga pergi, yang tinggal membangun di tanah yang lebih subur.": " was moved to a safe valley; some families left, those who stayed built on more fertile land.",
@@ -38158,7 +38419,46 @@ CivitasI18N.register('en', 'engine', {
  "Tidak ada titah; bendungan kecil dan cangkul terus berhadapan di saluran itu.": "No decree; small dams and hoes keep facing off at that channel.",
  "Timbangan curang disita dan pemilik lapak didenda di depan pasar: emas masuk kas dan legitimasi naik, faksi Pedagang menggerutu.": "Cheating scales are seized and stall owners fined before the market: gold enters the treasury and legitimacy rises, and the Merchants grumble.",
  "Timbangan palsu disita di pasar ": "False scales were seized at the market of ",
- "Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.": "Official palace-sealed scales are installed in the realm's markets for five years: manufactured goods production rises by a tenth and legitimacy rises, and the treasury pays for the seal and its wardens."
+ "Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.": "Official palace-sealed scales are installed in the realm's markets for five years: manufactured goods production rises by a tenth and legitimacy rises, and the treasury pays for the seal and its wardens.",
+ " bergeser semalam; panen ladang baru ": " shifted in the night; the new field's harvest of ",
+ " dan menulis batas resmi; tetangga menandatangani gulungannya.": " and wrote the official border; the neighbour signed the scroll.",
+ " dari kas yang melimpah.": " from its overflowing treasury.",
+ " dari seratus, benteng tingkat ": " of a hundred, fort level ",
+ " dari seratus, dan patok paling gelisah di ": " of a hundred, and the most restless marker is at ",
+ " dinyatakan tidak boleh disentuh; Bangsawan senang, petani sempit menggerutu.": " is declared untouchable; the Nobles are pleased, the cramped farmers grumble.",
+ " emas masuk kas dan peta palsu dibiarkan beredar di ": " gold enters the treasury and the false map is left circulating at ",
+ " emas masuk kas, dan istana tetangga membaca jejak cangkulnya.": " gold enters the treasury, and the neighbour's court reads the hoe marks.",
+ " mendanai jalan raya istana di ": " funded a palace highway at ",
+ " negeri tetangga; hubungan terdingin dengan ": " neighbouring realms; the coldest relation is with ",
+ ", kepala penjaga patok batas istana, menghadap langsung di singgasana.": ", chief keeper of the palace border markers, stands in person before the throne.",
+ ". Survei ulang resmi, geser patok diam-diam, atau bekukan patok adat — petani perbatasan menunggu titah.": ". Survey the border officially, shift the marker in secret, or freeze the customary marker — the border farmers await your decree.",
+ "; petani kembali memanen ladangnya sendiri.": "; the farmers harvest their own fields again.",
+ "; tetangga membaca niat takhta dari lapak itu.": "; the neighbour reads the throne's intent from that stall.",
+ "Audiensi Kepala Penjaga Patok Batas ": "Audience of Chief Border Marker Keeper ",
+ "Baginda, patok batas negeri saya kelilingi sendiri. Provinsi perbatasan kita ada ": "Majesty, I have walked the realm's border markers myself. Our border provinces number ",
+ "Bekukan patok adat lama": "Freeze the old customary marker",
+ "Beli semua salinan untuk arsip istana": "Buy every copy for the palace archive",
+ "Biarkan beredar demi bea pasar": "Let it circulate for the market toll",
+ "Biarkan peta itu beredar": "Let the map circulate",
+ "Geser patok diam-diam semalam": "Shift the marker secretly overnight",
+ "Istana membeli semua salinan dengan harga tinggi untuk arsip dan pelajaran juru peta: poin ilmu naik dan prestise naik, kas membayar mahal.": "The palace buys every copy at a high price for the archive and the mapmakers' lesson: learning points and prestige rise, the treasury pays dearly.",
+ "Juru ukur kedua istana berjalan menyusuri patok dan menulis batas resmi: kas membayar survei, legitimasi naik, dan hubungan tetangga perbatasan membaik.": "Surveyors of both courts walk the markers and write the official border: the treasury pays for the survey, legitimacy rises, and border relations improve.",
+ "Juru ukur kedua istana menyusuri patok di ": "Surveyors of both courts walked the markers at ",
+ "Kepala penjaga patok batas istana": "Chief keeper of the palace border markers",
+ "Kepala penjaga patok pulang ke perbatasan; patok negeri tetap urusan tetua desa.": "The chief marker keeper returns to the border; the realm's markers remain the village elders' affair.",
+ "Patok adat lama di ": "The old customary marker at ",
+ "Patok adat lama dinyatakan tidak boleh disentuh: faksi Bangsawan senang adat dijaga, tetapi petani perbatasan yang ladangnya sempit makin gelisah.": "The old customary marker is declared untouchable: the Noble faction is glad custom is kept, but border farmers whose fields are cramped grow restless.",
+ "Patok di ": "The marker at ",
+ "Patok digeser semalam ke ladang tetangga: panen ladang baru masuk kas dan lumbung, tetapi hubungan tetangga jatuh dan provinsi perbatasan memanas.": "The marker is shifted overnight into the neighbour's field: the new field's harvest enters treasury and granary, but relations with the neighbour fall and the border province heats up.",
+ "Pedagang keliling menjual peta yang menggeser garis batas ladang provinsi ini ke tanah negeri tetangga; petani perbatasan mulai memanen ladang seberang dan penjaga patok menunggu titah takhta sebelum tetangga membalas.": "Travelling merchants sell a map that shifts this province's field border into the neighbouring realm; border farmers begin harvesting the far field and the marker keepers await the throne's decree before the neighbour answers.",
+ "Peta palsu dibiarkan dijual: bea pasar masuk kas sekarang, tetapi keresahan perbatasan naik dan tetangga membaca niat takhta.": "The false map is left on sale: market toll enters the treasury now, but border unrest rises and the neighbour reads the throne's intent.",
+ "Peta Perbatasan Palsu Beredar di Pasar": "False Border Map Circulates in the Market",
+ "Peta perbatasan palsu disita dan dibakar di pasar ": "The false border map was seized and burned in the market of ",
+ "Semua salinan peta palsu dibeli istana untuk arsip; juru peta mempelajari cara garis batas dipalsukan.": "Every copy of the false map was bought by the palace for the archive; the mapmakers study how border lines are forged.",
+ "Semua salinan peta palsu disita dan dibakar di pasar provinsi ini: kas membayar penjaga, keresahan turun, dan hubungan tetangga membaik.": "Every copy of the false map is seized and burned in this province's market: the treasury pays the guards, unrest falls, and relations with the neighbour improve.",
+ "Sita dan bakar peta palsu di pasar": "Seize and burn the false map in the market",
+ "Survei ulang batas resmi bersama tetangga": "Resurvey the official border with the neighbour",
+ "Tidak ada titah; peta palsu terus berpindah tangan dari lapak ke lapak.": "No decree; the false map keeps changing hands from stall to stall.",
 });
 
 /* CIVITAS: DYNASTIES — kamus English / ui (Corinth Interactive)
@@ -41394,7 +41694,26 @@ CivitasI18N.register('en', 'ui', {
  "Kepala Pengawas Pasar": "Chief Market Warden",
  "masih berkibar": "still flying",
  "menang dan memisahkan diri": "won and broke away",
- "pasar ibu kota atau negeri hidup": "the capital or realm market is alive"
+ "pasar ibu kota atau negeri hidup": "the capital or realm market is alive",
+ " (hubungan ": " (relation ",
+ " dari seratus": " of a hundred",
+ " dari seratus · benteng tingkat ": " of a hundred · fort level ",
+ " dari seratus. ": " of a hundred. ",
+ " dengan keresahan ": " with unrest ",
+ " menghadap ": " facing ",
+ " negeri tetangga. ": " neighbouring realms. ",
+ " provinsi perbatasan lain tercatat di peta istana.": " more border provinces are recorded on the palace map.",
+ " · infrastruktur ": " · infrastructure ",
+ "Belum ada provinsi yang menghadap negeri lain. ": "No province faces another realm yet. ",
+ "Buku ini terisi sendiri bila negerimu berbatasan dengan negeri lain.": "This book fills itself when your realm borders another realm.",
+ "Buku Peta & Batas Negeri": "Book of Maps & Realm Borders",
+ "Kepala Penjaga Patok Batas": "Chief Border Marker Keeper",
+ "Kepala Penjaga Patok Batas menghadap berkala membawa angka patok ini ke singgasana; survei resmi menenangkan tetangga, patok yang digeser diam-diam membayar hubungan.": "The Chief Border Marker Keeper regularly brings these marker figures before the throne; an official survey calms the neighbour, a secretly shifted marker costs relations.",
+ "menghadap ": "facing ",
+ "patok paling gelisah": "most restless marker",
+ "Patok paling gelisah ada di ": "The most restless marker is at ",
+ "provinsi perbatasan menghadap negeri tetangga": "border provinces face a neighbouring realm",
+ "Provinsi perbatasan negerimu ada ": "Your realm's border provinces number ",
 });
 
 /* CIVITAS: DYNASTIES — kamus English / map (Corinth Interactive)
@@ -43912,7 +44231,6 @@ CivitasI18N.register('zh', 'engine', {
   "Upacara penenang di ": "以下地点的安抚仪式",
   "Utusan dan hadiah aliansi ke ": "前往以下王国的使者与结盟礼物需要 ",
   "Wajibkan karantina dan periksa muatan": "强制检疫并检查货物",
-  " dengan keresahan ": "，不安程度 ",
   " dibiarkan apa adanya; jalan tertimbun, tambang seret, dan kampung kaki bukit menggerutu.": " 被置之不理；道路仍被掩埋，矿山停滞，山脚村庄怨声载道。",
   " dijamu di bawah ": " 在以下官员主持下设宴款待：",
   " dipindah ke lembah yang aman; sebagian keluarga pergi, yang tinggal membangun di tanah yang lebih subur.": " 被迁往安全的山谷；一些家庭离去，留下的人在更肥沃的土地上重建。",
@@ -45790,7 +46108,46 @@ CivitasI18N.register('zh', 'engine', {
  "Tidak ada titah; bendungan kecil dan cangkul terus berhadapan di saluran itu.": "没有谕旨；小坝与锄头继续在水渠边对峙。",
  "Timbangan curang disita dan pemilik lapak didenda di depan pasar: emas masuk kas dan legitimasi naik, faksi Pedagang menggerutu.": "作弊的秤被没收，摊主在市集前被罚款：金币入国库，合法性上升，商人派系嘟囔不满。",
  "Timbangan palsu disita di pasar ": "假秤在市集被没收，位于",
- "Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.": "带宫廷封印的官秤在全国市集施行五年：制成品产量提高一成，合法性上升，国库支付封印与监察费用。"
+ "Timbangan resmi bersegel istana dipasang di pasar negeri selama lima tahun: produksi barang olahan naik sepersepuluh dan legitimasi naik, kas membayar segel dan pengawasnya.": "带宫廷封印的官秤在全国市集施行五年：制成品产量提高一成，合法性上升，国库支付封印与监察费用。",
+ " bergeser semalam; panen ladang baru ": "一夜之间移了位；新田地的收成",
+ " dan menulis batas resmi; tetangga menandatangani gulungannya.": "并写下正式边界；邻国在卷轴上签了字。",
+ " dari kas yang melimpah.": "，出自其充盈的国库。",
+ " dari seratus, benteng tingkat ": "（满分一百），堡垒等级",
+ " dari seratus, dan patok paling gelisah di ": "（满分一百），最不安的界桩在",
+ " dinyatakan tidak boleh disentuh; Bangsawan senang, petani sempit menggerutu.": "被宣布不可触碰；贵族满意，田地狭窄的农民抱怨。",
+ " emas masuk kas dan peta palsu dibiarkan beredar di ": "金币入国库，假地图任其在",
+ " emas masuk kas, dan istana tetangga membaca jejak cangkulnya.": "金币入国库，邻国宫廷看出了锄头的痕迹。",
+ " mendanai jalan raya istana di ": "出资在",
+ " negeri tetangga; hubungan terdingin dengan ": "个邻国；关系最冷的是",
+ ", kepala penjaga patok batas istana, menghadap langsung di singgasana.": "，宫廷界桩总管，亲自来到王座前。",
+ ". Survei ulang resmi, geser patok diam-diam, atau bekukan patok adat — petani perbatasan menunggu titah.": "。正式重测边界、暗中移动界桩，或冻结旧俗界桩——边境农民等待您的旨意。",
+ "; petani kembali memanen ladangnya sendiri.": "；农民重新收割自己的田地。",
+ "; tetangga membaca niat takhta dari lapak itu.": "；邻国从那个摊位看出了王座的意图。",
+ "Audiensi Kepala Penjaga Patok Batas ": "界桩总管觐见 ",
+ "Baginda, patok batas negeri saya kelilingi sendiri. Provinsi perbatasan kita ada ": "陛下，我亲自巡视了王国的界桩。我们的边境省份有",
+ "Bekukan patok adat lama": "冻结旧俗界桩",
+ "Beli semua salinan untuk arsip istana": "买下全部副本存入宫廷档案",
+ "Biarkan beredar demi bea pasar": "为市场税任其流通",
+ "Biarkan peta itu beredar": "任地图流通",
+ "Geser patok diam-diam semalam": "连夜暗中移动界桩",
+ "Istana membeli semua salinan dengan harga tinggi untuk arsip dan pelajaran juru peta: poin ilmu naik dan prestise naik, kas membayar mahal.": "宫廷高价买下全部副本存入档案并供制图师研习：学识点与威望上升，国库付出高价。",
+ "Juru ukur kedua istana berjalan menyusuri patok dan menulis batas resmi: kas membayar survei, legitimasi naik, dan hubungan tetangga perbatasan membaik.": "两国测量员沿界桩行走并写下正式边界：国库支付测量费用，合法性上升，边境关系改善。",
+ "Juru ukur kedua istana menyusuri patok di ": "两国测量员巡视了",
+ "Kepala penjaga patok batas istana": "宫廷界桩总管",
+ "Kepala penjaga patok pulang ke perbatasan; patok negeri tetap urusan tetua desa.": "界桩总管回到边境；王国的界桩仍是村中长老的事。",
+ "Patok adat lama di ": "旧俗界桩在",
+ "Patok adat lama dinyatakan tidak boleh disentuh: faksi Bangsawan senang adat dijaga, tetapi petani perbatasan yang ladangnya sempit makin gelisah.": "旧俗界桩被宣布不可触碰：贵族派系乐见旧俗得保，但田地狭窄的边境农民愈发不安。",
+ "Patok di ": "界桩在",
+ "Patok digeser semalam ke ladang tetangga: panen ladang baru masuk kas dan lumbung, tetapi hubungan tetangga jatuh dan provinsi perbatasan memanas.": "界桩连夜移入邻国的田地：新田地的收成进入国库与粮仓，但与邻国的关系恶化，边境省份升温。",
+ "Pedagang keliling menjual peta yang menggeser garis batas ladang provinsi ini ke tanah negeri tetangga; petani perbatasan mulai memanen ladang seberang dan penjaga patok menunggu titah takhta sebelum tetangga membalas.": "行商出售将本省田地边界移入邻国的地图；边境农民开始收割对面的田地，界桩守卫等待王座的旨意，以免邻国报复。",
+ "Peta palsu dibiarkan dijual: bea pasar masuk kas sekarang, tetapi keresahan perbatasan naik dan tetangga membaca niat takhta.": "假地图任其出售：市场税即刻入国库，但边境不安上升，邻国看出了王座的意图。",
+ "Peta Perbatasan Palsu Beredar di Pasar": "假边境地图在市场流传",
+ "Peta perbatasan palsu disita dan dibakar di pasar ": "假边境地图在",
+ "Semua salinan peta palsu dibeli istana untuk arsip; juru peta mempelajari cara garis batas dipalsukan.": "假地图的全部副本被宫廷买下存入档案；制图师研究边界线如何被伪造。",
+ "Semua salinan peta palsu disita dan dibakar di pasar provinsi ini: kas membayar penjaga, keresahan turun, dan hubungan tetangga membaik.": "假地图的全部副本在本省市场被没收焚烧：国库支付守卫费用，不安下降，与邻国的关系改善。",
+ "Sita dan bakar peta palsu di pasar": "在市场没收焚烧假地图",
+ "Survei ulang batas resmi bersama tetangga": "与邻国重测正式边界",
+ "Tidak ada titah; peta palsu terus berpindah tangan dari lapak ke lapak.": "没有旨意；假地图继续在摊位间转手。",
 });
 
 /* CIVITAS: DYNASTIES — kamus 中文 / ui (Corinth Interactive)
@@ -48982,7 +49339,26 @@ CivitasI18N.register('zh', 'ui', {
  "Kepala Pengawas Pasar": "市集总监察",
  "masih berkibar": "仍在飘扬",
  "menang dan memisahkan diri": "获胜并脱离",
- "pasar ibu kota atau negeri hidup": "首都或全国市集活跃"
+ "pasar ibu kota atau negeri hidup": "首都或全国市集活跃",
+ " (hubungan ": "（关系",
+ " dari seratus": "（满分一百）",
+ " dari seratus · benteng tingkat ": "（满分一百）· 堡垒等级",
+ " dari seratus. ": "（满分一百）。",
+ " dengan keresahan ": "，不安程度",
+ " menghadap ": "面对",
+ " negeri tetangga. ": "个邻国。",
+ " provinsi perbatasan lain tercatat di peta istana.": "个其他边境省份记录在宫廷地图上。",
+ " · infrastruktur ": " · 基础设施",
+ "Belum ada provinsi yang menghadap negeri lain. ": "尚无省份面对其他国家。",
+ "Buku ini terisi sendiri bila negerimu berbatasan dengan negeri lain.": "当你的王国与他国接壤时，本册会自动填写。",
+ "Buku Peta & Batas Negeri": "王国地图与边界册",
+ "Kepala Penjaga Patok Batas": "界桩总管",
+ "Kepala Penjaga Patok Batas menghadap berkala membawa angka patok ini ke singgasana; survei resmi menenangkan tetangga, patok yang digeser diam-diam membayar hubungan.": "界桩总管定期将这些界桩数字带到王座前；正式测量能安抚邻国，暗中移动界桩则要付出关系代价。",
+ "menghadap ": "面对",
+ "patok paling gelisah": "最不安的界桩",
+ "Patok paling gelisah ada di ": "最不安的界桩在",
+ "provinsi perbatasan menghadap negeri tetangga": "边境省份面对邻国",
+ "Provinsi perbatasan negerimu ada ": "你的王国的边境省份有",
 });
 
 /* CIVITAS: DYNASTIES — kamus 中文 / map (Corinth Interactive)
@@ -61599,6 +61975,7 @@ function viewDiplomacy() {
     watchHTML + sheetHTML + oathBookHTML(k) + envoyBookHTML(k, alive) +
     inlawBookHTML(k) + proposalBookHTML(k) + vassalOathBookHTML(k) +
     protectionBookHTML(k) + debtCharterBookHTML(k) + landBookHTML(k) +
+    borderMapBookHTML(k) +
     intelBookHTML(k) + allianceBookHTML(k) +
     claimBookHTML() +
     '</div>';
@@ -61871,6 +62248,70 @@ function intelBookHTML(k) {
 /* Buku Kertas & Tinta Istana: provinsi berbengkel/berakademi milikmu,
  * stok kayu, kesiapan menyalin kronik, dan bengkel kertas istana yang
  * berjalan — angka yang sama dengan Audiensi Kepala Pembuat Kertas. */
+/* Buku Peta & Batas Negeri: provinsi perbatasan pemain, negeri di
+ * seberang patoknya, hubungan penguasa, keresahan, benteng, dan
+ * infrastruktur — patok paling gelisah ditandai, baris ketuk ke
+ * provinsi. Terikat audit peta beku 08:51. */
+function borderMapBookHTML(k) {
+  if (!k) return '';
+  var ruler = byId(S.characters, k.rulerId);
+  var rows = provsOf(k.id).map(function (p) {
+    var across = {};
+    (p.neighbors || []).forEach(function (nid) {
+      var q = byId(S.provinces, nid);
+      if (q && q.ownerId && String(q.ownerId) !== String(k.id))
+        across[q.ownerId] = 1;
+    });
+    var ids = Object.keys(across);
+    if (!ids.length) return null;
+    var names = ids.map(function (id) {
+      var nk = byId(S.kingdoms, +id);
+      var rel = (nk && ruler && ruler.relations)
+        ? Math.round(ruler.relations[nk.rulerId] || 0) : 0;
+      return (nk ? nk.name : 'negeri jauh') + ' (hubungan ' + rel + ')';
+    }).join(', ');
+    return { p: p, names: names, n: ids.length };
+  }).filter(Boolean).sort(function (a, b) {
+    return ((b.p.unrest || 0) - (a.p.unrest || 0)) || (b.n - a.n);
+  });
+  var neighbors = {};
+  rows.forEach(function (r) {
+    (r.p.neighbors || []).forEach(function (nid) {
+      var q = byId(S.provinces, nid);
+      if (q && q.ownerId && String(q.ownerId) !== String(k.id))
+        neighbors[q.ownerId] = 1;
+    });
+  });
+  var body = rows.slice(0, 8).map(function (r, i) {
+    var p = r.p;
+    return '<div class="row-item clickable" tabindex="0" role="button" data-act="goto-province" data-id="' +
+      esc(p.id) + '"><div class="grow"><div class="t">' + esc(p.name) +
+      (i === 0 && rows.length > 1
+        ? ' <span class="chip">patok paling gelisah</span>' : '') +
+      '</div><div class="small muted">menghadap ' + esc(r.names) +
+      ' · keresahan ' + num(Math.round(p.unrest || 0)) +
+      ' dari seratus · benteng tingkat ' + num(p.fort || 0) +
+      ' · infrastruktur ' + num(Math.round(p.infrastructure || 0)) +
+      ' dari seratus</div></div></div>';
+  }).join('');
+  return '<div class="panel" id="border-map-book"><h2>Buku Peta &amp; Batas Negeri</h2>' +
+    '<p class="small muted">Provinsi perbatasan negerimu ada ' +
+    num(rows.length) + ' menghadap ' +
+    num(Object.keys(neighbors).length) + ' negeri tetangga. ' +
+    (rows.length
+      ? 'Patok paling gelisah ada di ' + esc(rows[0].p.name) +
+        ' dengan keresahan ' + num(Math.round(rows[0].p.unrest || 0)) +
+        ' dari seratus. '
+      : 'Belum ada provinsi yang menghadap negeri lain. ') +
+    'Kepala Penjaga Patok Batas menghadap berkala membawa angka ' +
+    'patok ini ke singgasana; survei resmi menenangkan tetangga, ' +
+    'patok yang digeser diam-diam membayar hubungan.</p>' +
+    (body || '<p class="small muted">Buku ini terisi sendiri bila negerimu berbatasan dengan negeri lain.</p>') +
+    (rows.length > 8
+      ? '<p class="small muted">…dan ' + num(rows.length - 8) +
+        ' provinsi perbatasan lain tercatat di peta istana.</p>' : '') +
+    '</div>';
+}
 function paperBookHTML(k) {
   if (!k) return '';
   var provs = provsOf(k.id);
@@ -62233,7 +62674,8 @@ var AUDIENCE_BOOK = [
   ['familyAudience', 'Keluarga Takhta', 'kerabat dinasti hidup di istana'],
   ['factionChiefsAudience', 'Ketua Faksi', 'tiga ketua faksi menghadap bersama'],
   ['paperAudience', 'Kepala Pembuat Kertas', 'bengkel atau akademi ibu kota hidup'],
-  ['marketWardenAudience', 'Kepala Pengawas Pasar', 'pasar ibu kota atau negeri hidup']
+  ['marketWardenAudience', 'Kepala Pengawas Pasar', 'pasar ibu kota atau negeri hidup'],
+  ['borderMarkerAudience', 'Kepala Penjaga Patok Batas', 'provinsi perbatasan menghadap negeri tetangga']
 ];
 /* Buku Sumpah Perlindungan: riwayat sumpah vasal pemain sendiri —
  * tuan, lama sumpah, bonus diterima, upeti yang sungguh terbayar,
