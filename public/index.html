@@ -1428,7 +1428,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 <div style="font-size:15px;letter-spacing:7px;color:#c9a86a">DYNASTIES</div>
 <div style="width:46px;height:46px;border-radius:50%;border:4px solid rgba(201,168,106,.25);border-top-color:#e8cf9a;animation:bootspin 1s linear infinite"></div>
 <div style="font-size:14px;color:#bfae8d">Memuat istana… berkas pertama memang besar, sesudah ini tersimpan di perangkat.</div>
-<div style="font-size:12px;color:#8d7c5c">Corinth Interactive · v2026.12.27.2</div>
+<div style="font-size:12px;color:#8d7c5c">Corinth Interactive · v2026.12.27.3</div>
 <style>@keyframes bootspin{to{transform:rotate(360deg)}}</style>
 </div>
 <main id="app"></main>
@@ -1772,7 +1772,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       state.nextHistorySeq = state.history.length;
     }
     var h = { seq: ++state.nextHistorySeq, year: state.date.year,
-      month: state.date.month, type: type, text: text };
+      month: state.date.month, type: type, text: cleanRealmText(text) };
     if (kingdomId) h.kingdomId = kingdomId;
     if (dynastyId) h.dynastyId = dynastyId;
     state.history.push(h);
@@ -1871,12 +1871,25 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
    * tertimpa jabatan lain (gubernur/pemimpin faksi) dan karakter pemain
    * dalam pengasingan belum tentu pernah memerintah. */
   function markRuler(c) { if (c) c.everRuled = true; return c; }
+  var REALM_PREFIX = 'kerajaan|kekaisaran|kesultanan|kepangeranan|kadipaten|' +
+    'keemiran|kekhanan|kedatuan|kemaharajaan|republik|konfederasi|imperium';
   function kingdomLabel(name) {
     /* Nama ketikan pemain bisa sudah berawalan Kerajaan/Kekaisaran/dll:
        jangan ditambah lagi ("Kerajaan Kerajaan Ardhana"). */
     var n = String(name || '');
-    return /^(kerajaan|kekaisaran|kesultanan|kadipaten|republik|konfederasi|imperium)\s/i.test(n)
+    return new RegExp('^(' + REALM_PREFIX + ')\\s', 'i').test(n)
       ? n : 'Kerajaan ' + n;
+  }
+  /* Sapu label dobel dari SEMUA teks kabar/berita/sejarah/keputusan,
+     termasuk entri save lama yang ditulis sebelum kingdomLabel ada:
+     "Kerajaan Kerajaan Ardhana" -> "Kerajaan Ardhana",
+     "Kerajaan Kekaisaran X" -> "Kekaisaran X". */
+  function cleanRealmText(text) {
+    var re = new RegExp('\\b(?:' + REALM_PREFIX + ')\\s+(?=(?:' +
+      REALM_PREFIX + ')\\s)', 'gi');
+    var out = String(text == null ? '' : text), prev;
+    do { prev = out; out = out.replace(re, ''); } while (out !== prev);
+    return out;
   }
   function fullName(state, c) {
     if (!c) return 'Seseorang';
@@ -8420,8 +8433,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 
   /* ---------------- Aksi pemain ---------------- */
 
-  function ok(msg) { return { ok: true, msg: msg }; }
-  function no(msg) { return { ok: false, msg: msg }; }
+  function ok(msg) { return { ok: true, msg: cleanRealmText(msg) }; }
+  function no(msg) { return { ok: false, msg: cleanRealmText(msg) }; }
   function asRate(v, max) {
     v = +v;
     if (!isFinite(v)) return null;
@@ -10871,6 +10884,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     if (!state.events) state.events = [];
     if (!state.pendingDecisions) state.pendingDecisions = [];
     if (!state.intel) state.intel = [];
+    /* Save lama: kabar/keputusan/intel yang terlanjur memuat label dobel
+       ("Kerajaan Kerajaan Ardhana") dibersihkan sekali di migrasi. */
+    (state.history || []).forEach(function (h) { h.text = cleanRealmText(h.text); });
+    state.pendingDecisions.forEach(function (d) {
+      d.title = cleanRealmText(d.title); d.text = cleanRealmText(d.text);
+    });
+    state.intel.forEach(function (r) { r.text = cleanRealmText(r.text); });
     if (!state.achievements) state.achievements = [];
     if (!state.plots) state.plots = [];
     if (!state.blockades) state.blockades = [];
@@ -10944,7 +10964,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
     var item = { id: state.nextIds.intel++, year: state.date.year,
       month: state.date.month, kind: kind, kingdomId: kingdomId || null,
       victimId: victimId || null,
-      severity: clamp(severity || 1, 1, 3), text: text };
+      severity: clamp(severity || 1, 1, 3), text: cleanRealmText(text) };
     state.intel.push(item);
     /* Intel kedaluwarsa lima tahun (audit 02:51 #1): panel mata-mata
      * bukan koran dunia abadi; arsip sejarah tetap menyimpan kabarnya. */
@@ -11679,7 +11699,8 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       state.pendingDecisions = state.pendingDecisions.filter(function (d) { return d.id !== evict.id; });
     }
     var d = { id: state.nextIds.decision++, eventId: o.eventId || null,
-      kind: o.kind, title: o.title, text: o.text, icon: o.icon || '✦',
+      kind: o.kind, title: cleanRealmText(o.title), text: cleanRealmText(o.text),
+      icon: o.icon || '✦',
       year: state.date.year, month: state.date.month,
       provinceId: o.provinceId || null, choices: o.choices || decisionChoices(o.kind) };
     ['plotId', 'key', 'warId', 'kingdomId', 'offer', 'amount', 'cost',
@@ -26656,7 +26677,7 @@ function protectEntries(lang) {
       add('dari Dinasti ' + r.name, lang === 'zh' ? '来自' + r.name + '王朝' : lang === 'ms' ? 'dari Dinasti ' + r.name : 'of Dynasty ' + r.name);
       add('Dinasti ' + r.name, lang === 'zh' ? r.name + '王朝' : lang === 'ms' ? 'Dinasti ' + r.name : 'Dynasty ' + r.name);
     } else if (r.kind === 'kingdom') {
-      var full = /^The Kingdom of /.test(r.name) || /^Kerajaan /.test(r.name) || /王国$/.test(r.name);
+      var full = /^The Kingdom of /.test(r.name) || /^(Kerajaan|Kekaisaran|Kesultanan|Kepangeranan|Kadipaten|Keemiran|Kekhanan|Kedatuan|Kemaharajaan|Republik|Konfederasi|Imperium) /.test(r.name) || /王国$/.test(r.name);
       add('Kerajaan ' + r.name,
         full ? r.name : lang === 'zh' ? r.name + '王国' : lang === 'ms' ? 'Kerajaan ' + r.name : 'The Kingdom of ' + r.name);
     }
@@ -53228,8 +53249,20 @@ var DUB_TEXT = {
 
 /* ---------------- util ---------------- */
 function $(s, r) { return (r || document).querySelector(s); }
+/* Sapu label negeri dobel di SEMUA teks tampil (kabar, berita, sejarah,
+   panel, dialog): entri save lama "Kerajaan Kerajaan Ardhana" tampil
+   "Kerajaan Ardhana"; "Kerajaan Kekaisaran X" tampil "Kekaisaran X". */
+var REALM_PREFIX_UI = 'kerajaan|kekaisaran|kesultanan|kepangeranan|kadipaten|' +
+  'keemiran|kekhanan|kedatuan|kemaharajaan|republik|konfederasi|imperium';
+function cleanRealmText(v) {
+  var re = new RegExp('\\b(?:' + REALM_PREFIX_UI + ')\\s+(?=(?:' +
+    REALM_PREFIX_UI + ')\\s)', 'gi');
+  var out = String(v == null ? '' : v), prev;
+  do { prev = out; out = out.replace(re, ''); } while (out !== prev);
+  return out;
+}
 function esc(v) {
-  return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+  return cleanRealmText(v).replace(/[&<>"']/g, function (c) {
     return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
   });
 }
@@ -65264,7 +65297,7 @@ I18N.onChange(function () {
    tidak disentuh: riwayat chat hanya hidup di sesi ini.
    ================================================================ */
 var AI_CHAT_URL = 'https://corinthinteractive.my.id/senja-ai/chat';
-var CIVITAS_BUILD = 'v2026.12.27.2';
+var CIVITAS_BUILD = 'v2026.12.27.3';
 var aiChat = null;
 var aiChatSeq = 0;
 var AI_LANG = { id: 'Bahasa Indonesia', en: 'English', zh: '中文', ms: 'Bahasa Melayu' };
@@ -65325,7 +65358,7 @@ function aiWorldContext() {
       .filter(Boolean);
   }, []);
   if (news.length) bits.push('Kabar terakhir: ' + news.join(' | '));
-  return bits.join('. ') + '.';
+  return cleanRealmText(bits.join('. ') + '.');
 }
 function aiSpeakerPersona(sp) {
   var bits = [sp.name + ' — ' + sp.title];
