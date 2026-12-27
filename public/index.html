@@ -1423,6 +1423,14 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
 </style>
 </head>
 <body>
+<div id="boot-loading" role="status" aria-label="Memuat CIVITAS: DYNASTIES" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 35%,#2a1c0d 0%,#171008 70%);color:#e8cf9a;font-family:Georgia,'Times New Roman',serif;text-align:center;padding:24px">
+<div style="font-size:34px;letter-spacing:4px;color:#f0d9a0;text-shadow:0 2px 12px rgba(0,0,0,.8)">CIVITAS</div>
+<div style="font-size:15px;letter-spacing:7px;color:#c9a86a">DYNASTIES</div>
+<div style="width:46px;height:46px;border-radius:50%;border:4px solid rgba(201,168,106,.25);border-top-color:#e8cf9a;animation:bootspin 1s linear infinite"></div>
+<div style="font-size:14px;color:#bfae8d">Memuat istana… berkas pertama memang besar, sesudah ini tersimpan di perangkat.</div>
+<div style="font-size:12px;color:#8d7c5c">Corinth Interactive · v2026.12.27.2</div>
+<style>@keyframes bootspin{to{transform:rotate(360deg)}}</style>
+</div>
 <main id="app"></main>
 <div id="sr-announce" class="sr-only" aria-live="polite"></div>
 <div id="toast-root" aria-live="assertive"></div>
@@ -1863,6 +1871,13 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
    * tertimpa jabatan lain (gubernur/pemimpin faksi) dan karakter pemain
    * dalam pengasingan belum tentu pernah memerintah. */
   function markRuler(c) { if (c) c.everRuled = true; return c; }
+  function kingdomLabel(name) {
+    /* Nama ketikan pemain bisa sudah berawalan Kerajaan/Kekaisaran/dll:
+       jangan ditambah lagi ("Kerajaan Kerajaan Ardhana"). */
+    var n = String(name || '');
+    return /^(kerajaan|kekaisaran|kesultanan|kadipaten|republik|konfederasi|imperium)\s/i.test(n)
+      ? n : 'Kerajaan ' + n;
+  }
   function fullName(state, c) {
     if (!c) return 'Seseorang';
     var d = dyn(state, c.dynastyId);
@@ -2297,7 +2312,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         k.governors[p.id] = g.id;
       });
       addHistory(state, 'pendirian',
-        'Kerajaan ' + k.name + ' berdiri di bawah ' + fullName(state, ruler) +
+        kingdomLabel(k.name) + ' berdiri di bawah ' + fullName(state, ruler) +
         ' ("' + d.motto + '"), beribu kota di ' + capitals[i].name + '.',
         k.id, d.id);
       if (isPlayer) {
@@ -3005,7 +3020,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
       if (w.active && (w.attackerId === k.id || w.defenderId === k.id)) w.active = false;
     });
     addHistory(state, 'keruntuhan',
-      'Kerajaan ' + k.name + ' runtuh' + (cause ? ' karena ' + cause : '') +
+      kingdomLabel(k.name) + ' runtuh' + (cause ? ' karena ' + cause : '') +
       ' setelah berdiri sejak tahun ' + k.foundedYear +
       '. Dinastinya tidak dihapus dari sejarah.', k.id, k.dynastyId);
     if (ruler) addClaim(ruler, k.id);
@@ -9911,7 +9926,7 @@ html[data-lang="zh"] .hero .kingdom-totals h2{letter-spacing:.04em}
         state.player.status = 'ruler';
         state.player.claimKingdomId = null; state.player.hostKingdomId = null;
         state.counters.playerKingdomsFormed++;
-        return ok('Kerajaan ' + nk.name + ' berdiri di bawah dinastimu dengan ' + cluster.length + ' provinsi.');
+        return ok(kingdomLabel(nk.name) + ' berdiri di bawah dinastimu dengan ' + cluster.length + ' provinsi.');
       }
       default:
         return no('Aksi tidak dikenal: ' + type + '.');
@@ -53490,7 +53505,7 @@ function asset(n) { return typeof ASSETS[n] === 'string' && ASSETS[n] ? ASSETS[n
   if (asset('hero')) r.setProperty('--asset-hero', 'url("' + asset('hero') + '")');
 })();
 var prefs = Object.assign({ dubbing: true, volume: 0.85, speed: 1, music: true, musicVolume: 0.32, sfx: true,
-  textSize: 'normal', reduceMotion: false }, lsJSON('civitas_prefs', {}));
+  textSize: 'normal', reduceMotion: false, aiVoice: true }, lsJSON('civitas_prefs', {}));
 function savePrefs() { ls('civitas_prefs', JSON.stringify(prefs)); }
 /* Ukuran teks men-zoom seluruh antarmuka (bukan hanya huruf warisan,
    karena sebagian besar ukuran di CSS ber-px) dan gerak kurangi
@@ -65249,7 +65264,9 @@ I18N.onChange(function () {
    tidak disentuh: riwayat chat hanya hidup di sesi ini.
    ================================================================ */
 var AI_CHAT_URL = 'https://corinthinteractive.my.id/senja-ai/chat';
+var CIVITAS_BUILD = 'v2026.12.27.2';
 var aiChat = null;
+var aiChatSeq = 0;
 var AI_LANG = { id: 'Bahasa Indonesia', en: 'English', zh: '中文', ms: 'Bahasa Melayu' };
 var AI_DIPLOMAT_STYLES = [
   ['licik', 'senyum manis, kalimat berlapis, selalu menyisakan jalan mundur, suka menguji kelemahan lawan bicara'],
@@ -65324,13 +65341,21 @@ function aiSpeakerPersona(sp) {
   if (sp.extra) bits.push(sp.extra);
   return bits.join(', ');
 }
-function aiSystemPrompt() {
+function aiSystemPrompt(opening) {
   var names = aiChat.speakers.map(function (s) { return s.id; }).join(', ');
   return 'Kamu menghidupkan tokoh-tokoh istana dalam game grand strategy dinasti abad pertengahan ' +
     'CIVITAS: DYNASTIES. Balas HANYA JSON valid berbentuk ' +
     '{"lines":[{"speaker":"id","text":"ucapan"}],"proposal":"usulan singkat atau kosong"}. ' +
+    'Tanpa code fence, tanpa teks di luar JSON. ' +
     'id pembicara yang sah: ' + names + '. ' +
-    (aiChat.speakers.length > 1
+    (opening && aiChat.speakers.length > 1
+      ? 'Ini PEMBUKA sidang: TEPAT ' + aiChat.speakers.length + ' baris, SATU baris untuk ' +
+        'SETIAP tokoh (' + names + '), berurutan, masing-masing 1-2 kalimat PENDEK melaporkan ' +
+        'bidangnya dan menyanggah/menambah tokoh sebelumnya. Jangan ada tokoh yang diam. '
+      : opening
+      ? 'Ini PEMBUKA dialog: tokoh menyambut pemain lebih dulu dalam 1 baris berisi 2-3 kalimat, ' +
+        'memperkenalkan diri/situasinya, lalu mengundang pemain bicara. '
+      : aiChat.speakers.length > 1
       ? 'Ini rapat: 2 sampai 4 tokoh bergantian bicara dan SALING MENANGGAPI/menyanggah dengan ' +
         'kepribadian berbeda, jangan semua setuju. '
       : 'Satu tokoh membalas dengan kepribadiannya sendiri. ') +
@@ -65343,32 +65368,61 @@ function aiSystemPrompt() {
     'Konteks dunia: ' + aiWorldContext() + ' Situasi: ' + aiChat.situation + ' ' +
     'Tokoh: ' + aiChat.speakers.map(aiSpeakerPersona).join(' || ');
 }
-function aiFallbackLines(playerText) {
-  /* Offline/gagal: template istana yang tetap memakai data nyata. */
+function aiFallbackLineFor(sp, i, opening) {
   var k = myKingdom();
   var x = k ? throneSnapshot(k) : null;
-  return aiChat.speakers.slice(0, aiChat.speakers.length > 1 ? 3 : 1).map(function (sp, i) {
-    var text;
-    if (aiChat.kind === 'council' || aiChat.kind === 'minister') {
-      var role = sp.role || 'penasihat';
-      text = (i === 0 ? 'Baginda, soal itu catatanku begini: ' : 'Menambah yang tadi, Baginda: ') +
-        (k ? throneDataLine(role, k, x, null) : 'dinasti kita sedang tanpa takhta') +
-        '. Keputusan tetap di tangan Baginda.';
-    } else if (aiChat.kind === 'diplomat' || aiChat.kind === 'king') {
-      text = 'Utusan mencatat kata-kata Baginda dengan hormat. Negeri kami menimbang ' +
+  var text;
+  if (aiChat.kind === 'council' || aiChat.kind === 'minister') {
+    var role = sp.role || 'penasihat';
+    text = (opening
+      ? (aiChat.kind === 'council' ? 'Baginda, laporan ' + sp.title + ': ' : 'Baginda, terima kasih sudah menerima saya. Catatan ' + sp.title + ': ')
+      : (i === 0 ? 'Baginda, soal itu catatanku begini: ' : 'Menambah yang tadi, Baginda: ')) +
+      (k ? throneDataLine(role, k, x, null) : 'dinasti kita sedang tanpa takhta') +
+      (opening ? '. Silakan titahkan pertanyaan Baginda.' : '. Keputusan tetap di tangan Baginda.');
+  } else if (aiChat.kind === 'diplomat') {
+    var negeri = String(sp.title || '').split('·').pop().trim();
+    text = opening
+      ? 'Salam hormat dari istana ' + negeri + ', Baginda. Saya ' + sp.name +
+        ', datang membawa kata penguasa kami. Sampaikan tawaran, keluhan, atau ancaman Baginda — ' +
+        'saya mendengarkan, tetapi kepentingan ' + negeri + ' tetap saya bela.'
+      : 'Utusan mencatat kata-kata Baginda dengan hormat. Negeri kami menimbang ' +
         'kepentingannya sendiri; tawaran resmi silakan titahkan lewat meja diplomasi ' +
         'agar tercatat dan mengikat kedua istana.';
-    } else if (aiChat.kind === 'heir') {
-      text = 'Aku mendengarkan, dan aku akan mengingat nasihat ini. Ajari aku ' +
+  } else if (aiChat.kind === 'king') {
+    var negeriK = String(sp.title || '').replace(/^Penguasa\s+/, '');
+    text = opening
+      ? 'Kita bicara setara, tanpa utusan dan tanpa basa-basi istana. Aku penguasa ' +
+        negeriK + '. Katakan maksudmu — damai, aliansi, atau perang — dan aku akan ' +
+        'menjawab sebagai sesama raja.'
+      : 'Kata-katamu kudengar. Dinastiku tidak tunduk pada titah istana lain; ' +
+        'kesepakatan resmi tetap lewat meja diplomasi agar mengikat kedua takhta.';
+  } else if (aiChat.kind === 'heir') {
+    text = opening
+      ? 'Terima kasih sudah memanggilku bicara berdua. Aku ingin mendengar langsung ' +
+        'bagaimana Baginda memandang masa depan takhta ini — dan apa yang harus kupelajari ' +
+        'sebelum giliranku tiba.'
+      : 'Aku mendengarkan, dan aku akan mengingat nasihat ini. Ajari aku ' +
         'bagaimana seorang pewaris harus bersikap saat takhta kelak berpindah.';
-    } else {
-      text = 'Terima kasih sudah mau mendengar kami, Baginda. Harga pangan, ' +
+  } else {
+    text = opening
+      ? 'Ampun, Baginda, terima kasih sudah mau mendengar orang bawah seperti saya. ' +
+        'Saya datang membawa keluhan dan kabar dari kampung halaman' +
+        (x && x.worstUnrest ? ' — di ' + x.worstUnrest.name + ' keresahan sudah ' +
+          num(x.worstUnrest.unrest) + ' dari 100.' : '.') +
+        ' Silakan tanya apa saja, saya jawab sejujurnya.'
+      : 'Terima kasih sudah mau mendengar kami, Baginda. Harga pangan, ' +
         'keamanan jalan, dan pajak yang adil — itu yang paling kami rasakan ' +
         'di bawah sini.' + (x && x.worstUnrest
           ? ' Di ' + x.worstUnrest.name + ' keresahan sudah ' + num(x.worstUnrest.unrest) + ' dari 100.' : '');
-    }
-    return { speaker: sp.id, text: text };
-  });
+  }
+  return { speaker: sp.id, text: text };
+}
+function aiFallbackLines(playerText, opening) {
+  /* Offline/gagal: template istana yang tetap memakai data nyata.
+     Pembuka sidang: SEMUA menteri bicara, satu per satu. */
+  var list = opening ? aiChat.speakers
+    : aiChat.speakers.slice(0, aiChat.speakers.length > 1 ? 3 : 1);
+  return list.map(function (sp, i) { return aiFallbackLineFor(sp, i, opening); });
 }
 function aiSpeak(text, idx) {
   if (!aiChat || !aiChat.voice || !prefs.dubbing || !window.speechSynthesis) return;
@@ -65408,6 +65462,7 @@ function aiRenderChat() {
   log.scrollTop = log.scrollHeight;
   var st = document.getElementById('ai-chat-status');
   if (st) st.textContent = aiChat.busy ? 'Tokoh sedang berpikir…'
+    : aiChat.statusNote ? aiChat.statusNote
     : aiChat.online === true ? 'AI istana tersambung — dialog hidup, keputusan tetap sistem game.'
     : aiChat.online === false ? 'Offline/gagal tersambung — dialog template istana (game tetap jalan penuh).'
     : 'Dialog AI istana — online bila internet tersedia, template bila offline.';
@@ -65416,16 +65471,96 @@ function aiRenderChat() {
   var inp = document.getElementById('ai-chat-text');
   if (inp) inp.disabled = !!aiChat.busy;
 }
-function aiPushLines(lines, proposal) {
+function aiDecodeJsonString(raw) {
+  try { return JSON.parse('"' + raw + '"'); } catch (e) { return raw; }
+}
+function aiParseReply(raw) {
+  /* Balasan AI TIDAK PERNAH tampil sebagai JSON mentah: kupas code fence,
+     ambil objek JSON pertama yang seimbang, dan bila JSON terpotong/rusak
+     ekstrak pasangan speaker/text secara longgar. Gagal total -> null
+     (pemanggil jatuh ke template, bukan menampilkan mentahnya). */
+  var text = String(raw == null ? '' : raw).trim()
+    .replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  if (!text) return null;
+  var candidates = [text];
+  var start = text.indexOf('{');
+  if (start >= 0) {
+    var depth = 0, inStr = false, escNext = false;
+    for (var i = start; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (escNext) { escNext = false; continue; }
+      if (ch === '\\') { if (inStr) escNext = true; continue; }
+      if (ch === '"') inStr = !inStr;
+      else if (!inStr && ch === '{') depth++;
+      else if (!inStr && ch === '}') { depth--; if (!depth) { candidates.push(text.slice(start, i + 1)); break; } }
+    }
+    candidates.push(text.slice(start));
+  }
+  for (var c = 0; c < candidates.length; c++) {
+    var parsed = null;
+    try { parsed = JSON.parse(candidates[c]); } catch (e) { continue; }
+    if (Array.isArray(parsed)) return { lines: parsed, proposal: '' };
+    if (parsed && Array.isArray(parsed.lines))
+      return { lines: parsed.lines, proposal: parsed.proposal || '' };
+    if (parsed && typeof (parsed.text || parsed.message || parsed.reply) === 'string')
+      return { lines: [{ speaker: parsed.speaker || '', text: parsed.text || parsed.message || parsed.reply }],
+        proposal: parsed.proposal || '' };
+  }
+  var lines = [], m;
+  var re = /"speaker"\s*:\s*"([^"]*)"[\s\S]*?"text"\s*:\s*"((?:\.|[^"\\])*)"/g;
+  while ((m = re.exec(text)) !== null)
+    lines.push({ speaker: m[1], text: aiDecodeJsonString(m[2]) });
+  if (!lines.length) {
+    var re2 = /"text"\s*:\s*"((?:\.|[^"\\])*)"/g;
+    while ((m = re2.exec(text)) !== null)
+      lines.push({ speaker: '', text: aiDecodeJsonString(m[1]) });
+  }
+  if (lines.length) {
+    var pm = text.match(/"proposal"\s*:\s*"((?:\.|[^"\\])*)"/);
+    return { lines: lines, proposal: pm ? aiDecodeJsonString(pm[1]) : '' };
+  }
+  if (/^[{[]/.test(text) || text.indexOf('"lines"') >= 0) return null;
+  return { lines: [{ speaker: '', text: text }], proposal: '' };
+}
+function aiCleanLineText(t) {
+  var text = String(t || '').trim();
+  if (/^[{[]/.test(text) || text.indexOf('"lines"') >= 0 || text.indexOf('```') === 0) {
+    var p = aiParseReply(text);
+    text = p ? p.lines.map(function (l) { return l.text; }).join(' ') : '';
+  }
+  return text.replace(/```/g, '').trim().slice(0, 600);
+}
+function aiPushLines(lines, proposal, opts) {
+  opts = opts || {};
   var valid = {};
   aiChat.speakers.forEach(function (s) { valid[s.id] = 1; });
-  var clean = (Array.isArray(lines) ? lines : []).filter(function (l) {
-    return l && typeof l.text === 'string' && l.text.trim();
-  }).slice(0, 4).map(function (l) {
-    return { who: valid[l.speaker] ? l.speaker : aiChat.speakers[0].id,
-      text: l.text.trim().slice(0, 600) };
-  });
-  if (!clean.length) clean = aiFallbackLines('').map(function (l) {
+  var limit = opts.opening ? aiChat.speakers.length : 4;
+  var seen = {};
+  var clean = (Array.isArray(lines) ? lines : []).map(function (l) {
+    return l ? { who: valid[l.speaker] ? l.speaker : aiChat.speakers[0].id,
+      text: aiCleanLineText(l.text) } : null;
+  }).filter(function (l) {
+    if (!l || !l.text) return false;
+    if (opts.opening && aiChat.speakers.length > 1) {
+      if (seen[l.who]) return false;
+      seen[l.who] = 1;
+    }
+    return true;
+  }).slice(0, limit);
+  var supplemented = false;
+  if (opts.opening && aiChat.speakers.length > 1 && clean.length < aiChat.speakers.length) {
+    /* AI memberi kurang dari 5 menteri: lengkapi yang belum bicara dengan
+       baris template berdata nyata, urutan cast dipertahankan. */
+    var byWho = {};
+    clean.forEach(function (m) { byWho[m.who] = m; });
+    clean = aiChat.speakers.map(function (sp, i) {
+      if (byWho[sp.id]) return byWho[sp.id];
+      supplemented = true;
+      var fb = aiFallbackLineFor(sp, i, true);
+      return { who: fb.speaker, text: fb.text };
+    });
+  }
+  if (!clean.length) clean = aiFallbackLines('', opts.opening).map(function (l) {
     return { who: l.speaker, text: l.text };
   });
   clean.forEach(function (m, i) {
@@ -65433,36 +65568,41 @@ function aiPushLines(lines, proposal) {
     var idx = aiChat.speakers.map(function (s) { return s.id; }).indexOf(m.who);
     aiSpeak(m.text, idx < 0 ? i : idx);
   });
-  aiChat.proposal = typeof proposal === 'string' ? proposal.trim().slice(0, 300) : '';
+  aiChat.proposal = typeof proposal === 'string' ? aiCleanLineText(proposal).slice(0, 300) : '';
+  if (supplemented)
+    aiChat.statusNote = 'AI istana tersambung — sebagian pembuka dilengkapi catatan istana berdata nyata.';
   aiRenderChat();
 }
-function aiSend(text) {
+function aiSend(text, opts) {
+  opts = opts || {};
   text = String(text || '').trim().slice(0, 500);
   if (!text || !aiChat || aiChat.busy) return;
-  aiChat.history.push({ who: 'player', text: text });
-  aiChat.busy = true; aiRenderChat();
-  var msgs = [{ role: 'system', content: aiSystemPrompt() }];
-  aiChat.history.slice(-12).forEach(function (m) {
+  var chat = aiChat;
+  if (!opts.hidden) chat.history.push({ who: 'player', text: text });
+  chat.busy = true; chat.statusNote = ''; aiRenderChat();
+  var msgs = [{ role: 'system', content: aiSystemPrompt(opts.opening) }];
+  chat.history.slice(-12).forEach(function (m) {
     if (m.who === 'player') msgs.push({ role: 'user', content: m.text });
     else {
-      var sp = aiChat.speakers.filter(function (s) { return s.id === m.who; })[0];
+      var sp = chat.speakers.filter(function (s) { return s.id === m.who; })[0];
       msgs.push({ role: 'assistant', content: (sp ? sp.name : m.who) + ': ' + m.text });
     }
   });
+  if (opts.hidden) msgs.push({ role: 'user', content: text });
   var done = function (lines, proposal, online) {
-    if (!aiChat) return;
-    aiChat.busy = false; aiChat.online = online;
-    aiPushLines(lines, proposal);
+    if (aiChat !== chat) return; /* panel sudah ditutup/diganti */
+    chat.busy = false; chat.online = online;
+    aiPushLines(lines, proposal, opts);
   };
   if (!window.fetch || navigator.onLine === false) {
-    setTimeout(function () { done(aiFallbackLines(text), '', false); }, 250);
+    setTimeout(function () { done(aiFallbackLines(text, opts.opening), '', false); }, 250);
     return;
   }
   var ctrl = window.AbortController ? new AbortController() : null;
   var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
   fetch(AI_CHAT_URL, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: msgs, max_tokens: 520, json: true }),
+    body: JSON.stringify({ messages: msgs, max_tokens: 600, json: true }),
     signal: ctrl ? ctrl.signal : undefined
   }).then(function (r) {
     if (!r.ok) throw new Error('proxy ' + r.status);
@@ -65472,22 +65612,23 @@ function aiSend(text) {
     var raw = j && j.choices && j.choices[0] && j.choices[0].message &&
       j.choices[0].message.content;
     if (!raw) throw new Error('kosong');
-    var parsed = null;
-    try { parsed = JSON.parse(raw); } catch (e) {
-      var m = String(raw).match(/\{[\s\S]*\}/);
-      if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) {} }
+    var parsed = aiParseReply(raw);
+    if (parsed && parsed.lines.length) done(parsed.lines, parsed.proposal, true);
+    else {
+      /* AI menjawab tetapi bentuknya rusak: jangan tampilkan mentahnya. */
+      if (aiChat === chat)
+        chat.statusNote = 'Balasan AI rusak bentuknya — ditampilkan catatan template istana.';
+      done(aiFallbackLines(text, opts.opening), '', false);
     }
-    if (parsed && Array.isArray(parsed.lines)) done(parsed.lines, parsed.proposal, true);
-    else done([{ speaker: aiChat.speakers[0].id, text: String(raw).slice(0, 600) }], '', true);
   }).catch(function () {
     if (timer) clearTimeout(timer);
-    done(aiFallbackLines(text), '', false);
+    done(aiFallbackLines(text, opts.opening), '', false);
   });
 }
 function openAiChat(cfg) {
-  aiChat = { kind: cfg.kind, title: cfg.title, subtitle: cfg.subtitle || '',
+  aiChat = { id: ++aiChatSeq, kind: cfg.kind, title: cfg.title, subtitle: cfg.subtitle || '',
     situation: cfg.situation || '', speakers: cfg.speakers, history: [],
-    busy: false, online: null, proposal: '', voice: true };
+    busy: false, online: null, proposal: '', voice: prefs.aiVoice !== false, statusNote: '' };
   var root = openSheet(
     '<h2>' + esc(cfg.title) + '</h2>' +
     (cfg.subtitle ? '<p class="small muted">' + esc(cfg.subtitle) + '</p>' : '') +
@@ -65500,7 +65641,9 @@ function openAiChat(cfg) {
     '<div class="ai-chat-input"><input id="ai-chat-text" type="text" maxlength="500" ' +
     'placeholder="' + esc(cfg.placeholder || 'Ketik bebas…') + '" aria-label="Ketik pesan dialog" enterkeyhint="send">' +
     '<button class="btn primary" id="ai-chat-send">Kirim</button></div>' +
-    '<div class="btn-row"><button class="btn light sm" id="ai-chat-voice">Suara: Nyala</button>' +
+    '<div class="btn-row"><button class="btn light sm" id="ai-chat-voice">Suara: ' +
+    (aiChat.voice ? 'Nyala' : 'Mati') + '</button>' +
+    '<span class="small muted" id="ai-build-version">CIVITAS ' + CIVITAS_BUILD + '</span>' +
     '<button class="btn light sm" data-act="close-dialog">Tutup</button></div>');
   var input = root.querySelector('#ai-chat-text');
   var send = function () { var v = input.value; input.value = ''; aiSend(v); };
@@ -65511,6 +65654,7 @@ function openAiChat(cfg) {
   });
   root.querySelector('#ai-chat-voice').onclick = function () {
     aiChat.voice = !aiChat.voice;
+    prefs.aiVoice = aiChat.voice; savePrefs(); /* bertahan antar-dialog & antar-sesi */
     this.textContent = 'Suara: ' + (aiChat.voice ? 'Nyala' : 'Mati');
     if (!aiChat.voice && window.speechSynthesis) speechSynthesis.cancel();
   };
@@ -65519,7 +65663,7 @@ function openAiChat(cfg) {
     if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
   };
   aiRenderChat();
-  if (cfg.opening) aiSend(cfg.opening);
+  if (cfg.opening) aiSend(cfg.opening, { hidden: true, opening: true });
   /* Kolom ketik cara utama bicara: langsung fokus supaya jelas terlihat
      (di HP keyboard naik; pemain tinggal mengetik titahnya). */
   setTimeout(function () { try { input.focus({ preventScroll: false }); } catch (e) {} }, 350);
@@ -65568,7 +65712,10 @@ function openAiMinister(role) {
     subtitle: sp.name + ' menghadap berdua denganmu.',
     situation: 'Audiensi pribadi penguasa dengan ' + sp.title + ' soal bidangnya.',
     speakers: [sp],
-    placeholder: 'Ketik pertanyaan/titahmu ke menteri…' });
+    placeholder: 'Ketik pertanyaan/titahmu ke menteri…',
+    opening: 'Sambut penguasa yang memanggilmu audiensi pribadi. Laporkan keadaan ' +
+      'bidangmu dengan angka dari konteks, sebut satu hal yang paling mengkhawatirkanmu, ' +
+      'lalu undang penguasa bertanya atau menitahkan.' });
 }
 function openAiFolk() {
   var k = myKingdom();
@@ -65584,7 +65731,9 @@ function openAiFolk() {
       'Ia bukan bangsawan dan tidak tahu rahasia istana.',
     speakers: [{ id: 'rakyat', name: name, title: folk[0] + (prov ? ' · ' + prov.name : ''),
       style: folk[1] }],
-    placeholder: 'Ketik pertanyaanmu ke rakyat…' });
+    placeholder: 'Ketik pertanyaanmu ke rakyat…',
+    opening: 'Sambut penguasa yang mau mendengar rakyat. Perkenalkan dirimu, sampaikan ' +
+      'keluhan paling nyata dari hidupmu dan satu gosip dari bawah, lalu undang penguasa bertanya.' });
 }
 function openAiHeir() {
   var k = myKingdom();
@@ -65607,7 +65756,10 @@ function openAiHeir() {
     speakers: [{ id: 'pewaris', name: heir.name, title: 'Pewaris Takhta', ch: heir,
       extra: rel, style: age(heir) < 16 ? 'polos, penasaran, mengagumi orang tuanya'
         : 'berambisi membuktikan diri, kadang tidak sabar menunggu giliran' }],
-    placeholder: 'Ketik kata-katamu ke pewaris…' });
+    placeholder: 'Ketik kata-katamu ke pewaris…',
+    opening: 'Sambut penguasa dalam percakapan pribadi keluarga. Sampaikan isi hatimu soal ' +
+      'takhta yang kelak kau warisi — harapan, ketakutan, atau ambisimu — lalu undang ' +
+      'penguasa bicara.' });
 }
 function aiForeignContext(x) {
   var k = myKingdom();
@@ -65641,7 +65793,10 @@ function openAiDiplomat(kingdomId) {
       fc.text,
     speakers: [{ id: 'utusan', name: name, title: 'Diplomat ' + style[0] + ' · ' + x.name,
       style: style[1], extra: 'diutus oleh ' + (fc.ruler ? fc.ruler.name : 'penguasa ' + x.name) }],
-    placeholder: 'Ketik tawaran/ancamanmu ke utusan…' });
+    placeholder: 'Ketik tawaran/ancamanmu ke utusan…',
+    opening: 'Sampaikan salam pembuka utusan dari negerimu dengan gayamu sendiri. Sebut ' +
+      'maksud kedatanganmu secara terselubung atau terang sesuai watakmu, singgung keadaan ' +
+      'hubungan kedua negeri, lalu undang penguasa menyampaikan maksudnya.' });
 }
 function openAiKing(kingdomId) {
   var x = byId(S.kingdoms, kingdomId);
@@ -65657,14 +65812,17 @@ function openAiKing(kingdomId) {
       fc.text,
     speakers: [{ id: 'raja', name: fc.ruler.name, title: 'Penguasa ' + x.name,
       ch: fc.ruler, style: style[1] + '; berbicara sebagai sesama penguasa' }],
-    placeholder: 'Ketik kata-katamu ke raja musuh…' });
+    placeholder: 'Ketik kata-katamu ke raja musuh…',
+    opening: 'Sambut sesama penguasa dalam audiensi raja-ke-raja dengan gayamu sendiri. ' +
+      'Tunjukkan kedudukanmu setara, singgung keadaan hubungan kedua takhta, lalu undang ' +
+      'dia menyampaikan maksudnya.' });
 }
 function aiCourtPanelHTML(k, heir) {
   if (!k) return '';
   var cast = aiCouncilSpeakers(k);
   return '<div class="panel" id="ai-court-panel"><h2>Dialog Istana AI</h2>' +
     '<p class="small muted">Rapat dewan yang berdebat, audiensi rakyat dan menteri, ' +
-    'dan bicara hati-ke-hati dengan pewaris — ketik bebas, tokoh mengingat keadaan ' +
+    'dan bicara hati-hati dengan pewaris — ketik bebas, tokoh mengingat keadaan ' +
     'kerajaanmu. Keputusan tetap sistem game; offline jatuh ke dialog template.</p>' +
     '<div class="btn-row">' +
     '<button class="btn wine" data-act="ai-council">Sidang Dewan AI (ketik bebas)</button>' +
@@ -65675,19 +65833,26 @@ function aiCourtPanelHTML(k, heir) {
         '">' + esc(sp.title) + '</button>';
     }).join('') + '</div>' +
     '<p class="small muted">Diplomat dan raja negeri asing: tombol Utusan / Raja-ke-Raja ' +
-    'di tab Diplomasi, Balai Para Duta.</p></div>';
+    'di tab Diplomasi, Balai Para Duta. <span id="ai-build-version-panel">Build ' +
+    CIVITAS_BUILD + '</span></p></div>';
 }
 
 
 /* ---------------- mulai ---------------- */
+function hideBootLoading() {
+  var b = document.getElementById('boot-loading');
+  if (b && b.parentNode) b.parentNode.removeChild(b);
+}
 if (!E) {
   app.innerHTML = '<div class="page"><div class="panel"><div class="crest">' + crestSVG() + '</div>' +
     '<h2 class="center" style="border:0">CIVITAS: DYNASTIES</h2>' +
     '<div class="note warn">Game belum bisa dibuka pada salinan ini. ' +
     'Save dan pengaturan di perangkat tidak disentuh.</div>' +
     '<div class="btn-row"><button class="btn light" data-act="credits">Kredit &amp; Tentang</button></div></div></div>';
+  hideBootLoading();
 } else {
   renderHome();
+  hideBootLoading();
   updateMusic(); /* lagu menyala saat website dibuka; bila browser
     memblokir autoplay bersuara, interaksi pertama menyalakannya */
   trySyncScore(false);
